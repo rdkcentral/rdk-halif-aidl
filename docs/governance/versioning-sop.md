@@ -312,10 +312,13 @@ Release tagging proceeds only on a clean `--audit --strict` pass.
 
 #### Generated Code is Not Committed in `current/`
 
-`current/include/*.h` and `current/src/*.cpp` are toolchain output —
+For AIDL components, `current/include/*.h` and `current/src/*.cpp` are toolchain output —
 regenerated from the module's AIDL by `./build_modules.sh` (or the
 underlying linux_binder_idl) on every build. They are **`.gitignore`d
 under `current/`** and never tracked in git on develop.
+
+Header-only components do not generate bindings. Their maintained headers,
+such as `halcompat/current/include/halcompat.h`, are tracked source files.
 
 Generated bindings only enter the repo when `./release.sh` freezes a
 cohort — at release time, the script regenerates each module's bindings

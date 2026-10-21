@@ -36,11 +36,39 @@ sequenceDiagram
 
 | Path | Role |
 |---|---|
-| `halcompat/current/halcompat.h` | In-development header. Staged by `./build_modules.sh all` at `out/build/include/halcompat/current/include/halcompat.h`. |
+| `halcompat/current/include/halcompat.h` | Maintained in-development header. Staged by `./build_modules.sh all` at `out/build/include/halcompat/current/include/halcompat.h`. |
 | `halcompat/<version>/include/halcompat.h` | Released copy, cut by `scripts/release.sh` with the rest of the cohort. Staged at `out/build/include/halcompat/<version>/include/halcompat.h`. |
 
-No library is built. A client adds the `include/` directory above to its include
-path and links the binder libraries it already uses (`libbinder`, `libutils`).
+The standard CMake installation places the header at
+`<prefix>/include/halcompat/<version>/halcompat.h`. Both single-component and
+manifest builds support `current` and released versions. The existing
+`./release.sh stage halcompat` workflow copies the include tree into a versioned
+snapshot; it does not generate bindings or build a library.
+
+Clients can use the installed CMake target:
+
+```cmake
+find_package(RdkHalifAidlHalcompat CONFIG REQUIRED)
+target_link_libraries(client PRIVATE RdkHalifAidl::Halcompat-vcurrent)
+```
+
+For `current`, select the installed
+`<libdir>/cmake/RdkHalifAidlHalcompat-current` directory with
+`RdkHalifAidlHalcompat_DIR`. For a released snapshot, supply its four-part
+version and `EXACT` to `find_package()` and use the matching target suffix
+instead of `vcurrent`. Add both the HAL installation and Binder SDK to
+`CMAKE_PREFIX_PATH`.
+
+The equivalent pkg-config package is
+`rdk-halif-aidl-halcompat-<version>`, for example:
+
+```sh
+pkg-config --cflags --libs rdk-halif-aidl-halcompat-current
+```
+
+Add the installation's `<libdir>/pkgconfig` directory to `PKG_CONFIG_PATH`.
+Both package formats provide the include path and Binder dependencies
+(`libbinder`, `libutils`); neither requires a halcompat library.
 
 ## API
 
