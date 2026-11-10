@@ -2,6 +2,8 @@ aidl_interface:
   name: audiodecoder
   srcs:
     - com/rdk/hal/audiodecoder/*.aidl
-  imports: []
+    - com/rdk/hal/audiodecoder/metrics/*.aidl
+  imports:
+    - common@current
   stability: vintf
   layout: module-local

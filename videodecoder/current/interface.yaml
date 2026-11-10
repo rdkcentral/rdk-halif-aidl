@@ -2,6 +2,8 @@ aidl_interface:
   name: videodecoder
   srcs:
     - com/rdk/hal/videodecoder/*.aidl
-  imports: []
+    - com/rdk/hal/videodecoder/metrics/*.aidl
+  imports:
+    - common@current
   stability: vintf
   layout: module-local
