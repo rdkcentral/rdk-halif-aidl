@@ -29,6 +29,8 @@ import com.rdk.hal.audiodecoder.OperationalMode;
 import com.rdk.hal.audiodecoder.Property;
 import com.rdk.hal.audiodecoder.PropertyValue;
 import com.rdk.hal.audiodecoder.State;
+import com.rdk.hal.audiodecoder.metrics.Metric;
+import com.rdk.hal.audiodecoder.metrics.MetricSnapshot;
 
 /**
  *  @brief     Audio Decoder HAL interface.

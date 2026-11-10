@@ -29,6 +29,8 @@ import com.rdk.hal.videodecoder.Property;
 import com.rdk.hal.videodecoder.PropertyKVPair;
 import com.rdk.hal.videodecoder.PropertyValue;
 import com.rdk.hal.videodecoder.State;
+import com.rdk.hal.videodecoder.metrics.Metric;
+import com.rdk.hal.videodecoder.metrics.MetricSnapshot;
 
 /**
  *  @brief     Video Decoder HAL interface.
