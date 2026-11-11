@@ -30,16 +30,17 @@ hdmicec:                        # Component object begins
                             # 0x06 = Version 2.0
                             # See HDMI specification [CEC Version] operand definition.
 
-    # Metrics this product serves through IHdmiCec.getMetrics(), for
-    # every resource instance, and reported in Capabilities.supportedMetrics.
-    # Entries marked mandatory are listed by every product; optional
-    # ones only where the product serves them.
-    supportedMetrics:
-      - DIRECTED_MESSAGES_SENT  # optional
-      - BROADCAST_MESSAGES_SENT  # optional
-      - DIRECTED_MESSAGES_ACKED  # optional
-      - BROADCAST_MESSAGES_ACKED  # optional
-      - ARBITRATION_FAILURES  # optional
+    # Metrics this product serves through IHdmiCec.getMetrics(), for every
+    # resource instance, and the episodes it raises; getCapabilities() reports
+    # the same lists in Capabilities. Entries marked mandatory are listed by every
+    # product; optional ones only where the product serves them.
+    metrics:
+      supported:
+        - DIRECTED_MESSAGES_SENT    # optional
+        - BROADCAST_MESSAGES_SENT   # optional
+        - DIRECTED_MESSAGES_ACKED   # optional
+        - BROADCAST_MESSAGES_ACKED  # optional
+        - ARBITRATION_FAILURES      # optional
     MAX_LOGICAL_ADDRESSES: 2  # Property::MAX_LOGICAL_ADDRESSES
                               # The most logical addresses addLogicalAddresses() accepts in total.
                               # At least 2, enough for a device that takes two device types.
