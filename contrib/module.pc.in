@@ -8,5 +8,5 @@ Version: @MODULE_VERSION@
 URL: https://rdkcentral.github.io/rdk-halif-aidl
 Requires: @MODULE_DEPENDENCIES@
 
-Libs: -L${libdir} -l@MODULE_NAME@-v@MODULE_VERSION@-cpp
+Libs: @MODULE_LIBS@
 Cflags: -I${includedir}

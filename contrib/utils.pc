@@ -1,0 +1,11 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=${prefix}
+libdir=${prefix}/@UTILS_LIBRARY_DIR@
+includedir=${prefix}/@UTILS_INCLUDE_DIR@
+
+Name: Android utils
+Description: Android utils library for binder
+Version: 1.0.0
+Requires: cutils, log
+Libs: -L${libdir} -lutils
+Cflags: -I${includedir}

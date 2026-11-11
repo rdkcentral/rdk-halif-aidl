@@ -1,0 +1,11 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=${prefix}
+libdir=${prefix}/@BINDER_LIBRARY_DIR@
+includedir=${prefix}/@BINDER_INCLUDE_DIR@
+
+Name: binder
+Description: Binder library for Binder IPC framework
+Version: @BINDER_SDK_VERSION@
+Requires: utils, cutils, base, log
+Libs: -L${libdir} -lbinder
+Cflags: -I${includedir}
