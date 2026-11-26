@@ -31,6 +31,9 @@ package com.rdk.hal.cryptoengine;
  * KeyMint equivalent; a KeyMint TA does not support them unless the
  * vendor adds them.
  *
+ * KeyMint's reserved 4 (Keymaster's DERIVE_KEY) is not used, so a
+ * KeyMint TA never reads a value it treats as reserved.
+ *
  * KeyMint's ATTEST_KEY (7) is not defined: key attestation is owned by
  * the SoC vendor and is not part of this HAL.
  */
@@ -46,26 +49,27 @@ enum KeyPurpose {
     /** Verify a signature or MAC. KeyMint VERIFY. */
     VERIFY = 3,
     /**
-     * Derive a new key from this key (HKDF, PBKDF2, DH, NFLX-DH).
-     * Keymaster's DERIVE_KEY value; reserved, unused, in KeyMint.
-     */
-    DERIVE_KEY = 4,
-    /**
      * Wrap a key for transport or storage (AES-KW, RSA-OAEP). KeyMint WRAP_KEY.
      * KeyMint uses WRAP_KEY on the key that unwraps an imported wrapped key;
      * this HAL splits wrap and unwrap into WRAP_KEY and UNWRAP_KEY.
      */
     WRAP_KEY = 5,
-    /** Key agreement (ECDH, DH). KeyMint AGREE_KEY. */
+    /** Key agreement (ECDH, DH, NFLX-DH). KeyMint AGREE_KEY. */
     AGREE_KEY = 6,
     /** Unwrap a wrapped key. RDK addition. */
     UNWRAP_KEY = 1000,
+    /**
+     * Derive a new key from this key (HKDF, PBKDF2, CONCAT_KDF). RDK
+     * addition. KeyMint has no derive purpose; 4, Keymaster's old
+     * DERIVE_KEY, is reserved in KeyMint and left unused here.
+     */
+    DERIVE_KEY = 1001,
     /** Derive raw secret bits from a key. RDK addition. */
-    DERIVE_BITS = 1001,
+    DERIVE_BITS = 1002,
     /**
      * Keyless message digest. RDK addition. Passed to begin() only, never
      * a key usage: config.digest selects the algorithm, update() consumes
      * the message and returns empty, and finish() returns the digest.
      */
-    DIGEST = 1002,
+    DIGEST = 1003,
 }

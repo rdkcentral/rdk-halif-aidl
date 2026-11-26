@@ -76,7 +76,7 @@ The engine supports:
 | `ICryptoEngineController.aidl` | Per-session controller: streaming and one-shot crypto operations |
 | `ICryptoOperation.aidl` | In-progress operation handle: update/finish/abort |
 | `CryptoConfig.aidl` | Parcelable: full configuration for a crypto operation |
-| `EngineCapabilities.aidl` | Parcelable: advertised algorithms, modes, and limits |
+| `EngineCapabilities.aidl` | Parcelable: advertised algorithms, block modes, padding modes, digests, EC curves, key derivation functions, key sizes and limits |
 | `Algorithm.aidl` | Enum: RSA, EC, AES, HMAC, CHACHA20_POLY1305, CMAC, DH |
 | `BlockMode.aidl` | Enum: ECB, CBC, CTR, GCM, KW |
 | `PaddingMode.aidl` | Enum: NONE, RSA_OAEP, RSA_PSS, RSA_PKCS1_V1_5, PKCS7 |
@@ -109,8 +109,8 @@ The engine supports:
 | | RSA_PKCS1_V1_5 5 | RSA_PKCS1_1_5_SIGN 5 |
 | | (not offered) | RSA_PKCS1_1_5_ENCRYPT 4 |
 | `KeyPurpose` | ENCRYPT 0, DECRYPT 1, SIGN 2, VERIFY 3, WRAP_KEY 5, AGREE_KEY 6 | same |
-| | DERIVE_KEY 4 | reserved (Keymaster's DERIVE_KEY) |
-| | UNWRAP_KEY 1000, DERIVE_BITS 1001, DIGEST 1002 | none |
+| | UNWRAP_KEY 1000, DERIVE_KEY 1001, DERIVE_BITS 1002, DIGEST 1003 | none |
+| | (not used) | 4 reserved (Keymaster's DERIVE_KEY) |
 | | (vendor-owned) | ATTEST_KEY 7 |
 | `SecurityLevel` | SOFTWARE 0, TEE 1 | SOFTWARE 0, TRUSTED_ENVIRONMENT 1 |
 | | (vendor-owned) | STRONGBOX 2 |
@@ -132,6 +132,7 @@ These are supported by this HAL but have no KeyMint equivalent, so a vendor buil
 | PBKDF2 | `KeyDerivation.PBKDF2` | Supported |
 | Finite-field DH | `Algorithm.DH`, `KeyDerivation.DH` | Supported (RFC 7919 groups) |
 | AES Key Wrap, separate unwrap, raw derived bits | `BlockMode.KW`, `KeyPurpose.UNWRAP_KEY`, `KeyPurpose.DERIVE_BITS` | Supported |
+| Derive purpose | `KeyPurpose.DERIVE_KEY` (1001) | Supported. KeyMint has none; key agreement uses `AGREE_KEY` as in KeyMint. |
 
 ### Vendor-owned and optional
 
@@ -407,6 +408,8 @@ sequenceDiagram
     App->>Op: finish(wrappedKeyBytes)
     Op-->>App: unwrappedKeyBytes
 ```
+
+`begin(UNWRAP_KEY)` returns the unwrapped key to the caller. To keep it in the secure environment, unwrap it into a vault with `IKeyVaultController.importWrappedKey()` instead.
 
 ### Key Derivation (standalone)
 

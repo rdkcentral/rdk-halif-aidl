@@ -21,6 +21,9 @@ package com.rdk.hal.cryptoengine;
 import com.rdk.hal.cryptoengine.Algorithm;
 import com.rdk.hal.cryptoengine.BlockMode;
 import com.rdk.hal.cryptoengine.Digest;
+import com.rdk.hal.cryptoengine.EcCurve;
+import com.rdk.hal.cryptoengine.KeyDerivation;
+import com.rdk.hal.cryptoengine.PaddingMode;
 import com.rdk.hal.cryptoengine.SecurityLevel;
 
 /**
@@ -53,4 +56,13 @@ parcelable EngineCapabilities {
      * message until the tag verifies; see ICryptoOperation.update().
      */
     int maxAeadDecryptBytes = 0;
+    /** Supported padding modes. */
+    PaddingMode[] paddingModes = {};
+    /** Supported EC curves. */
+    EcCurve[] ecCurves = {};
+    /**
+     * Supported key derivation functions. Optional ones (NFLX_DH, CMAC_KDF)
+     * are listed only when the platform offers them; see the HFP.
+     */
+    KeyDerivation[] keyDerivations = {};
 }
