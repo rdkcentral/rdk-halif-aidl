@@ -47,6 +47,7 @@ keyvault:
       persistsAcrossSleep: true
       storageCapacityBytes: 65536
       extractable: false         # Keys in this vault are never extractable
+      wrappedKeyFormats: [RAW]
 
     - name: "app-secure-storage"
       description: "Per-application encrypted key-value storage"
@@ -56,6 +57,7 @@ keyvault:
       persistsAcrossSleep: true
       storageCapacityBytes: 1048576   # 1 MB
       extractable: false
+      wrappedKeyFormats: [RAW]
 
     - name: "drm-provisioning"
       description: "DRM key provisioning and device credentials"
@@ -65,6 +67,7 @@ keyvault:
       persistsAcrossSleep: true
       storageCapacityBytes: 131072    # 128 KB
       extractable: false
+      wrappedKeyFormats: [RAW, KEYMINT_SECURE_KEY_WRAPPER]   # KeyMint format optional
 
     - name: "msl"
       description: "Message Security Layer session keys"
@@ -74,6 +77,7 @@ keyvault:
       persistsAcrossSleep: false      # Session keys are re-derived after sleep
       storageCapacityBytes: 65536
       extractable: false
+      wrappedKeyFormats: [RAW]
 
     - name: "general-purpose"
       description: "Shared general-purpose vault for platform services"

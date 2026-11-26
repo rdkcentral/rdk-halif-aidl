@@ -132,6 +132,7 @@ These are supported by this HAL but have no KeyMint equivalent, so a vendor buil
 | PBKDF2 | `KeyDerivation.PBKDF2` | Supported |
 | Finite-field DH | `Algorithm.DH`, `KeyDerivation.DH` | Supported (RFC 7919 groups) |
 | AES Key Wrap, separate unwrap, raw derived bits | `BlockMode.KW`, `KeyPurpose.UNWRAP_KEY`, `KeyPurpose.DERIVE_BITS` | Supported |
+| Unwrap AES-KW / RSA-OAEP into a vault | `IKeyVaultController.importWrappedKey()` with `WrappedKeyFormat.RAW` | Supported. KeyMint imports only its `SecureKeyWrapper`, which the vault also takes as `KEYMINT_SECURE_KEY_WRAPPER` (optional). |
 | Derive purpose | `KeyPurpose.DERIVE_KEY` (1001) | Supported. KeyMint has none; key agreement uses `AGREE_KEY` as in KeyMint. |
 
 ### Vendor-owned and optional

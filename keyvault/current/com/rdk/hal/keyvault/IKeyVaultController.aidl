@@ -27,6 +27,7 @@ import com.rdk.hal.keyvault.KeyDescriptor;
 import com.rdk.hal.keyvault.KeyParameters;
 import com.rdk.hal.keyvault.VaultCapabilities;
 import com.rdk.hal.keyvault.VaultState;
+import com.rdk.hal.keyvault.WrappedKeyFormat;
 
 /**
  * @brief Per-session controller for a KeyVault instance.
@@ -305,40 +306,57 @@ interface IKeyVaultController {
      * @brief Unwrap a wrapped key and store it directly in this vault.
      *
      * Unwraps wrappedKeyData with the vault key wrappingKeyAlias, using the
-     * attached crypto engine, and stores the result under alias with the
-     * parameters in params. The unwrapped key material never leaves the
-     * secure environment: the caller gets only the KeyDescriptor. This is
-     * the vault counterpart of begin(UNWRAP_KEY) on the engine, which
-     * returns the unwrapped bytes to the caller.
+     * attached crypto engine, and stores the result under alias. The
+     * unwrapped key material never leaves the secure environment: the
+     * caller gets only the KeyDescriptor. This is the vault counterpart of
+     * begin(UNWRAP_KEY) on the engine, which returns the unwrapped bytes to
+     * the caller.
      *
-     * The wrapping key must have UNWRAP_KEY usage. config selects the
-     * unwrap: AES with BlockMode.KW, or RSA with PaddingMode.RSA_OAEP and
-     * its digest. config.keyData, config.keyAlias and
+     * The caller names the format; the vault does not detect it. The
+     * wrapping key must have UNWRAP_KEY usage in either format.
+     *
+     * <h4>WrappedKeyFormat.RAW</h4>
+     * config selects the unwrap: AES with BlockMode.KW, or RSA with
+     * PaddingMode.RSA_OAEP and its digest. The unwrapped bytes must be in
+     * the encoding for keyType (see Key encoding). params is bound to the
+     * stored key. maskingKey must be null.
+     *
+     * <h4>WrappedKeyFormat.KEYMINT_SECURE_KEY_WRAPPER</h4>
+     * wrappedKeyData is KeyMint's DER SecureKeyWrapper. The wrapping key
+     * must be RSA; config gives its OAEP digest. maskingKey is the 32-byte
+     * masking key. The parameters in the wrapper's KeyDescription are
+     * bound to the stored key; a field set in params that disagrees with
+     * them is rejected with EX_ILLEGAL_ARGUMENT, and fields left UNSET or
+     * 0 take the wrapper's value. keyType must match the wrapper's key
+     * format.
+     *
+     * In both formats config.keyData, config.keyAlias and
      * config.wrappedKeyData are ignored.
      *
-     * The unwrapped bytes must be in the encoding for keyType (see Key
-     * encoding). This is not KeyMint's importWrappedKey(), which takes a
-     * DER SecureKeyWrapper with its own authorisation list; a vendor
-     * backing this with a KeyMint TA converts between the two.
-     *
      * @param alias Unique name for the unwrapped key within this vault.
+     * @param format Format of wrappedKeyData.
      * @param keyType Key type of the unwrapped key (SECRET or PRIVATE).
      * @param wrappedKeyData The wrapped key.
      * @param wrappingKeyAlias Alias of the unwrapping key in this vault.
+     * @param maskingKey 32-byte masking key for KEYMINT_SECURE_KEY_WRAPPER; null for RAW.
      * @param config Unwrap configuration (algorithm, block mode or padding, digest).
      * @param params Parameters bound to the unwrapped key; keySizeBits 0 takes the size from the unwrapped key.
      * @returns KeyDescriptor for the stored key.
      * @exception binder::Status EX_ILLEGAL_ARGUMENT if alias already exists, wrappingKeyAlias does not exist, config
-     *   is invalid, unwrapping fails, or the unwrapped key does not match keyType or params.
+     *   is invalid, maskingKey is missing or present against the format, unwrapping or authentication fails, or the
+     *   unwrapped key does not match keyType or params.
      * @exception binder::Status EX_SECURITY if the wrapping key doesn't have UNWRAP_KEY usage.
+     * @exception binder::Status EX_UNSUPPORTED_OPERATION if format is not in VaultCapabilities.wrappedKeyFormats.
      * @exception binder::Status EX_ILLEGAL_STATE if no crypto engine is attached.
      * @exception binder::Status EX_SERVICE_SPECIFIC if the vault has reached its key limit.
      */
     KeyDescriptor importWrappedKey(
             in @utf8InCpp String alias,
+            in WrappedKeyFormat format,
             in KeyType keyType,
             in byte[] wrappedKeyData,
             in @utf8InCpp String wrappingKeyAlias,
+            in @nullable byte[] maskingKey,
             in CryptoConfig config,
             in KeyParameters params);
 

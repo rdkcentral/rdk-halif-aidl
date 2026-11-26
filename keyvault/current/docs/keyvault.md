@@ -408,6 +408,7 @@ The KeyVault HAL has three layers:
 | `KeyParameters.aidl` | Parcelable: parameters bound to a key at generation or import (algorithm, size, curve, digest, usages, extractability) |
 | `KeyDescriptor.aidl` | Parcelable: key alias, algorithm, type, size, usages, extractability, digest, version, timestamps |
 | `VaultState.aidl` | Enum: READY, ERROR |
+| `WrappedKeyFormat.aidl` | Enum: RAW, KEYMINT_SECURE_KEY_WRAPPER (format passed to importWrappedKey) |
 
 ---
 
@@ -511,7 +512,9 @@ An operation names a vault key by alias in `CryptoConfig.keyAlias`, on the engin
 ### Key import and export
 
 - `importKey(alias, keyType, keyData, params)` — encrypts the key material at rest using the vault's root-derived key; `params` (a `KeyParameters`) binds algorithm, size, curve, digest, usages and extractability
-- `importWrappedKey(alias, keyType, wrappedKeyData, wrappingKeyAlias, config, params)` — unwraps `wrappedKeyData` with a vault key that has `UNWRAP_KEY` usage (AES-KW, or RSA-OAEP) and stores the result under `alias`; the unwrapped material never leaves the secure environment. Use it in place of `begin(UNWRAP_KEY)` on the engine, which returns the unwrapped bytes to the caller. It is not KeyMint's `importWrappedKey()`, which takes a DER `SecureKeyWrapper`; a vendor on a KeyMint TA converts between the two
+- `importWrappedKey(alias, format, keyType, wrappedKeyData, wrappingKeyAlias, maskingKey, config, params)` — unwraps `wrappedKeyData` with a vault key that has `UNWRAP_KEY` usage and stores the result under `alias`; the unwrapped material never leaves the secure environment. Use it in place of `begin(UNWRAP_KEY)` on the engine, which returns the unwrapped bytes to the caller. The caller names the format, from those the vault lists in `wrappedKeyFormats`:
+  - `RAW` — AES Key Wrap or RSA-OAEP; `params` is bound to the key
+  - `KEYMINT_SECURE_KEY_WRAPPER` — KeyMint's DER `SecureKeyWrapper` with its 32-byte masking key (optional); the wrapper's own key parameters are bound, and `params` that disagree with them are rejected
 - `exportKey(alias)` — returns the key material only if `extractable == true`, or for a public key
 - Key material is raw bytes for secret keys, DER SubjectPublicKeyInfo for public keys and DER PKCS#8 for private keys, on import and export alike
 - `deleteKey(alias)` — securely erases key material and re-persists the keystore
@@ -566,6 +569,7 @@ Queried at runtime via `IKeyVaultController.getCapabilities()`:
 | `persistsAcrossSleep` | Whether keys survive deep sleep |
 | `storageCapacityBytes` | Total keystore partition size |
 | `storageUsedBytes` | Current usage |
+| `wrappedKeyFormats` | Formats `importWrappedKey()` accepts: `RAW` always, `KEYMINT_SECURE_KEY_WRAPPER` optionally |
 
 ---
 

@@ -19,6 +19,7 @@
 package com.rdk.hal.keyvault;
 
 import com.rdk.hal.cryptoengine.SecurityLevel;
+import com.rdk.hal.keyvault.WrappedKeyFormat;
 
 /**
  * @brief Capabilities of a vault instance.
@@ -45,4 +46,6 @@ parcelable VaultCapabilities {
     long storageCapacityBytes = 0;
     /** Current storage usage in bytes. */
     long storageUsedBytes = 0;
+    /** Wrapped key formats importWrappedKey() accepts. RAW is always listed. */
+    WrappedKeyFormat[] wrappedKeyFormats = {};
 }
