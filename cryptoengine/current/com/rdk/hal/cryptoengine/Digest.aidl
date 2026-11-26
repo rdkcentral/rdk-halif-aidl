@@ -22,26 +22,35 @@ package com.rdk.hal.cryptoengine;
  * @brief Digest algorithms.
  *
  * Aligned with W3C WebCrypto digest algorithms.
+ *
+ * Values match Android KeyMint (android-14,
+ * android.hardware.security.keymint.Digest) so a SoC vendor can reuse a
+ * KeyMint TA's identifiers. Values from 1000 up are RDK additions with no
+ * KeyMint equivalent; a KeyMint TA does not support them unless the
+ * vendor adds them.
+ *
+ * KeyMint's MD5 (1) and SHA1 (2) are left out on purpose: both are
+ * broken for new use.
  */
 @VintfStability
 @Backing(type="int")
 enum Digest {
     /** Not configured. Must be explicitly set by the caller. */
     UNSET = -1,
-    /** No digest (e.g. Ed25519, or signing a pre-hashed message). */
+    /** No digest (e.g. Ed25519, or signing a pre-hashed message). KeyMint NONE. */
     NONE = 0,
-    /** SHA-224 (FIPS 180-4). */
-    SHA_2_224 = 2,
-    /** SHA-256 (FIPS 180-4). */
-    SHA_2_256 = 3,
-    /** SHA-384 (FIPS 180-4). */
-    SHA_2_384 = 4,
-    /** SHA-512 (FIPS 180-4). */
-    SHA_2_512 = 5,
-    /** SHA3-256 (FIPS 202). */
-    SHA_3_256 = 6,
-    /** SHA3-384 (FIPS 202). */
-    SHA_3_384 = 7,
-    /** SHA3-512 (FIPS 202). */
-    SHA_3_512 = 8,
+    /** SHA-224 (FIPS 180-4). KeyMint SHA_2_224. */
+    SHA_2_224 = 3,
+    /** SHA-256 (FIPS 180-4). KeyMint SHA_2_256. */
+    SHA_2_256 = 4,
+    /** SHA-384 (FIPS 180-4). KeyMint SHA_2_384. */
+    SHA_2_384 = 5,
+    /** SHA-512 (FIPS 180-4). KeyMint SHA_2_512. */
+    SHA_2_512 = 6,
+    /** SHA3-256 (FIPS 202). RDK addition; optional per platform. */
+    SHA_3_256 = 1000,
+    /** SHA3-384 (FIPS 202). RDK addition; optional per platform. */
+    SHA_3_384 = 1001,
+    /** SHA3-512 (FIPS 202). RDK addition; optional per platform. */
+    SHA_3_512 = 1002,
 }

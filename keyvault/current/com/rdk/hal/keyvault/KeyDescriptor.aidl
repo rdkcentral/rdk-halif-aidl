@@ -21,6 +21,7 @@ package com.rdk.hal.keyvault;
 import com.rdk.hal.cryptoengine.Algorithm;
 import com.rdk.hal.cryptoengine.Digest;
 import com.rdk.hal.cryptoengine.EcCurve;
+import com.rdk.hal.cryptoengine.KeyPurpose;
 import com.rdk.hal.cryptoengine.KeyType;
 
 /**
@@ -41,8 +42,8 @@ parcelable KeyDescriptor {
     KeyType keyType = KeyType.SECRET;
     /** Key size in bits. */
     int keySizeBits = 0;
-    /** Allowed usages as a bitmask of KeyPurpose values (ENCRYPT|DECRYPT, SIGN|VERIFY, etc.). */
-    int usages = 0;
+    /** Allowed usages: the KeyPurpose values the key may be used for (e.g. {ENCRYPT, DECRYPT}). */
+    KeyPurpose[] usages = {};
     /** Whether the raw key material can be exported. */
     boolean extractable = false;
     /** Digest algorithm associated with this key (e.g. SHA_2_256 for HMAC keys). */

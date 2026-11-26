@@ -207,7 +207,7 @@ sequenceDiagram
     participant Ctrl as IKeyVaultController
     participant CE as ICryptoEngineController
 
-    App->>Ctrl: generateKeyPair("dh-pub", "dh-priv", {DH, 2048, usages=DERIVE_KEY})
+    App->>Ctrl: generateKeyPair("dh-pub", "dh-priv", {DH, 2048, usages=[DERIVE_KEY]})
     Ctrl-->>App: [pubDescriptor, privDescriptor]
     App->>Ctrl: exportKey("dh-pub")
     Ctrl-->>App: publicKey (SubjectPublicKeyInfo)
@@ -238,7 +238,7 @@ sequenceDiagram
     participant Ctrl as IKeyVaultController
     participant CE as ICryptoEngineController
 
-    App->>Ctrl: generateKey("storage-key", {AES, 256, usages=ENCRYPT|DECRYPT})
+    App->>Ctrl: generateKey("storage-key", {AES, 256, usages=[ENCRYPT, DECRYPT]})
     Ctrl-->>App: KeyDescriptor
 
     App->>Ctrl: attachCryptoEngine(engine)
@@ -467,7 +467,7 @@ sequenceDiagram
     C->>KV: open("app-secure-storage", listener)
     KV-->>C: IKeyVaultController
 
-    C->>Ctrl: generateKey("session-key", {AES, 256, usages=ENCRYPT|DECRYPT})
+    C->>Ctrl: generateKey("session-key", {AES, 256, usages=[ENCRYPT, DECRYPT]})
     Ctrl-->>C: KeyDescriptor
 
     C->>Ctrl: attachCryptoEngine(engine)

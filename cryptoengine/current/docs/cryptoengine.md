@@ -76,14 +76,45 @@ The engine supports:
 | `ICryptoOperation.aidl` | In-progress operation handle: update/finish/abort |
 | `CryptoConfig.aidl` | Parcelable: full configuration for a crypto operation |
 | `EngineCapabilities.aidl` | Parcelable: advertised algorithms, modes, and limits |
-| `Algorithm.aidl` | Enum: AES, EC, HMAC, RSA, CHACHA20_POLY1305 |
-| `BlockMode.aidl` | Enum: CBC, CTR, GCM, ECB, KW |
-| `PaddingMode.aidl` | Enum: NONE, PKCS7, RSA_OAEP, RSA_PSS, RSA_PKCS1_V1_5 |
-| `Digest.aidl` | Enum: SHA-2 family, SHA-3 family |
-| `EcCurve.aidl` | Enum: P-256, P-384, Ed25519, X25519 |
-| `KeyDerivation.aidl` | Enum: HKDF, PBKDF2, NFLX_DH, DH |
-| `KeyPurpose.aidl` | Enum: ENCRYPT, DECRYPT, SIGN, VERIFY, AGREE_KEY, WRAP_KEY, UNWRAP_KEY, DERIVE_KEY, DERIVE_BITS |
+| `Algorithm.aidl` | Enum: RSA, EC, AES, HMAC, CHACHA20_POLY1305, CMAC, DH |
+| `BlockMode.aidl` | Enum: ECB, CBC, CTR, GCM, KW |
+| `PaddingMode.aidl` | Enum: NONE, RSA_OAEP, RSA_PSS, RSA_PKCS1_V1_5, PKCS7 |
+| `Digest.aidl` | Enum: NONE, SHA-2 family (224, 256, 384, 512), SHA-3 family (256, 384, 512) |
+| `EcCurve.aidl` | Enum: P-256, P-384, P-521, Ed25519, X25519 |
+| `KeyDerivation.aidl` | Enum: HKDF, PBKDF2, NFLX_DH, DH, CONCAT_KDF, CMAC_KDF |
+| `KeyPurpose.aidl` | Enum: ENCRYPT, DECRYPT, SIGN, VERIFY, DERIVE_KEY, WRAP_KEY, AGREE_KEY, UNWRAP_KEY, DERIVE_BITS, DIGEST |
+| `KeyType.aidl` | Enum: SECRET, PUBLIC, PRIVATE |
 | `SecurityLevel.aidl` | Enum: SOFTWARE, TEE |
+
+### Enum values and Android KeyMint
+
+`Algorithm`, `BlockMode`, `Digest`, `EcCurve`, `KeyPurpose`, `PaddingMode` and `SecurityLevel` use the values of the same enums in Android KeyMint (android-14, `android.hardware.security.keymint`), so a SoC vendor with a KeyMint TA can pass identifiers through without a translation table. Values from 1000 up are RDK additions that KeyMint does not have. `UNSET = -1` is ours; KeyMint has no unset value. `KeyDerivation` and `KeyType` have no KeyMint counterpart.
+
+| Enum | This HAL | KeyMint |
+|------|----------|---------|
+| `Algorithm` | RSA 1, EC 3, AES 32, HMAC 128 | same |
+| | CHACHA20_POLY1305 1000, CMAC 1001, DH 1002 | none |
+| | (not offered) | TRIPLE_DES 33 |
+| `BlockMode` | ECB 1, CBC 2, CTR 3, GCM 32 | same |
+| | KW 1000 | none |
+| `Digest` | NONE 0, SHA_2_224 3, SHA_2_256 4, SHA_2_384 5, SHA_2_512 6 | same |
+| | SHA_3_256 1000, SHA_3_384 1001, SHA_3_512 1002 | none |
+| | (not offered) | MD5 1, SHA1 2 |
+| `EcCurve` | P_256 1, P_384 2, P_521 3 | same |
+| | ED25519 4 | CURVE_25519 4 (purpose SIGN) |
+| | X25519 1000 | CURVE_25519 4 (purpose AGREE_KEY) |
+| | (not offered) | P_224 0 |
+| `PaddingMode` | NONE 1, RSA_OAEP 2, RSA_PSS 3, PKCS7 64 | same |
+| | RSA_PKCS1_V1_5 5 | RSA_PKCS1_1_5_SIGN 5 |
+| | (not offered) | RSA_PKCS1_1_5_ENCRYPT 4 |
+| `KeyPurpose` | ENCRYPT 0, DECRYPT 1, SIGN 2, VERIFY 3, WRAP_KEY 5, AGREE_KEY 6 | same |
+| | DERIVE_KEY 4 | reserved (Keymaster's DERIVE_KEY) |
+| | UNWRAP_KEY 1000, DERIVE_BITS 1001, DIGEST 1002 | none |
+| | (vendor-owned) | ATTEST_KEY 7 |
+| `SecurityLevel` | SOFTWARE 0, TEE 1 | SOFTWARE 0, TRUSTED_ENVIRONMENT 1 |
+| | (vendor-owned) | STRONGBOX 2 |
+
+A key's usages are a list of `KeyPurpose` values, as KeyMint's repeated `Tag::PURPOSE` is, not a bitmask; `begin()` takes one purpose.
 
 ---
 

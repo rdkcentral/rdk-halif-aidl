@@ -19,41 +19,53 @@
 package com.rdk.hal.cryptoengine;
 
 /**
- * @brief Permitted purposes for a key.
+ * @brief Purposes of an operation, and the usages of a key.
  *
- * Values are power-of-two flags for use as a bitmask in KeyDescriptor.usages
- * and DerivedKeySpec.usages (e.g. ENCRYPT | DECRYPT).
+ * begin() takes one value. A key's usages (KeyParameters.usages,
+ * KeyDescriptor.usages, DerivedKeySpec.usages) are a list of values, as
+ * KeyMint's repeated Tag::PURPOSE is; the values are not bit flags.
  *
- * When used as the purpose parameter in begin(), a single value is passed.
- * When stored as key usages, values are OR'd together.
+ * Values match Android KeyMint (android-14,
+ * android.hardware.security.keymint.KeyPurpose) so a SoC vendor can reuse a
+ * KeyMint TA's identifiers. Values from 1000 up are RDK additions with no
+ * KeyMint equivalent; a KeyMint TA does not support them unless the
+ * vendor adds them.
  *
- * Aligned with W3C WebCrypto KeyUsages.
+ * KeyMint's ATTEST_KEY (7) is not defined: key attestation is owned by
+ * the SoC vendor and is not part of this HAL.
  */
 @VintfStability
 @Backing(type="int")
 enum KeyPurpose {
-    /** Encrypt data. */
-    ENCRYPT = 1 << 0,
-    /** Decrypt data. */
-    DECRYPT = 1 << 1,
-    /** Create a signature or MAC. */
-    SIGN = 1 << 2,
-    /** Verify a signature or MAC. */
-    VERIFY = 1 << 3,
-    /** Key agreement (ECDH, DH). */
-    AGREE_KEY = 1 << 4,
-    /** Wrap a key for transport or storage (AES-KW, RSA-OAEP). */
-    WRAP_KEY = 1 << 5,
-    /** Unwrap a wrapped key. */
-    UNWRAP_KEY = 1 << 6,
-    /** Derive a new key from this key (HKDF, PBKDF2, NFLX-DH). */
-    DERIVE_KEY = 1 << 7,
-    /** Derive raw secret bits from a key. */
-    DERIVE_BITS = 1 << 8,
+    /** Encrypt data. KeyMint ENCRYPT. */
+    ENCRYPT = 0,
+    /** Decrypt data. KeyMint DECRYPT. */
+    DECRYPT = 1,
+    /** Create a signature or MAC. KeyMint SIGN. */
+    SIGN = 2,
+    /** Verify a signature or MAC. KeyMint VERIFY. */
+    VERIFY = 3,
     /**
-     * Keyless message digest. Passed to begin() only, never stored as a key
-     * usage: config.digest selects the algorithm, update() consumes the
-     * message and returns empty, and finish() returns the digest.
+     * Derive a new key from this key (HKDF, PBKDF2, DH, NFLX-DH).
+     * Keymaster's DERIVE_KEY value; reserved, unused, in KeyMint.
      */
-    DIGEST = 1 << 9,
+    DERIVE_KEY = 4,
+    /**
+     * Wrap a key for transport or storage (AES-KW, RSA-OAEP). KeyMint WRAP_KEY.
+     * KeyMint uses WRAP_KEY on the key that unwraps an imported wrapped key;
+     * this HAL splits wrap and unwrap into WRAP_KEY and UNWRAP_KEY.
+     */
+    WRAP_KEY = 5,
+    /** Key agreement (ECDH, DH). KeyMint AGREE_KEY. */
+    AGREE_KEY = 6,
+    /** Unwrap a wrapped key. RDK addition. */
+    UNWRAP_KEY = 1000,
+    /** Derive raw secret bits from a key. RDK addition. */
+    DERIVE_BITS = 1001,
+    /**
+     * Keyless message digest. RDK addition. Passed to begin() only, never
+     * a key usage: config.digest selects the algorithm, update() consumes
+     * the message and returns empty, and finish() returns the digest.
+     */
+    DIGEST = 1002,
 }

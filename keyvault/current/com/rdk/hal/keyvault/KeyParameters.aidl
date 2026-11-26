@@ -21,6 +21,7 @@ package com.rdk.hal.keyvault;
 import com.rdk.hal.cryptoengine.Algorithm;
 import com.rdk.hal.cryptoengine.Digest;
 import com.rdk.hal.cryptoengine.EcCurve;
+import com.rdk.hal.cryptoengine.KeyPurpose;
 
 /**
  * @brief Parameters bound to a key when it is generated or imported.
@@ -46,8 +47,11 @@ parcelable KeyParameters {
      * keys, where it restricts the digest used.
      */
     Digest digest = Digest.UNSET;
-    /** Allowed usages as a bitmask of KeyPurpose values. For a keypair, the usages of the private key. */
-    int usages = 0;
+    /**
+     * Allowed usages: the KeyPurpose values the key may be used for (KeyMint Tag::PURPOSE).
+     * For a keypair, the usages of the private key. KeyPurpose.DIGEST is not a usage.
+     */
+    KeyPurpose[] usages = {};
     /** Whether the key material can be exported. For a keypair, applies to the private key only. */
     boolean extractable = false;
 }

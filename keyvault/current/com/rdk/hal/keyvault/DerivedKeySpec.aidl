@@ -20,6 +20,7 @@ package com.rdk.hal.keyvault;
 
 import com.rdk.hal.cryptoengine.Algorithm;
 import com.rdk.hal.cryptoengine.Digest;
+import com.rdk.hal.cryptoengine.KeyPurpose;
 import com.rdk.hal.cryptoengine.KeyType;
 
 /**
@@ -42,8 +43,8 @@ parcelable DerivedKeySpec {
     KeyType keyType = KeyType.SECRET;
     /** Key size in bits. */
     int keySizeBits = 0;
-    /** Allowed usages as a bitmask of KeyPurpose values. */
-    int usages = 0;
+    /** Allowed usages: the KeyPurpose values the derived key may be used for. */
+    KeyPurpose[] usages = {};
     /** Whether the derived key material can be exported. */
     boolean extractable = false;
     /** Digest algorithm associated with this key (for HMAC keys). */

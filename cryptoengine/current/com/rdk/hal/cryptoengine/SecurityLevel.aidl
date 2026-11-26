@@ -20,12 +20,17 @@ package com.rdk.hal.cryptoengine;
 
 /**
  * @brief Security level of the crypto environment.
+ *
+ * Values match Android KeyMint (android-14,
+ * android.hardware.security.keymint.SecurityLevel). KeyMint's STRONGBOX
+ * (2) is not defined here: a discrete secure element is an optional,
+ * vendor-owned choice, and the value is kept free for it.
  */
 @VintfStability
 @Backing(type="int")
 enum SecurityLevel {
-    /** Software-only crypto implementation (OpenSSL). */
+    /** Software-only crypto implementation (OpenSSL). KeyMint SOFTWARE. */
     SOFTWARE = 0,
-    /** Trusted Execution Environment (ARM TrustZone, OP-TEE). */
+    /** Trusted Execution Environment (ARM TrustZone, OP-TEE). KeyMint TRUSTED_ENVIRONMENT. */
     TEE = 1,
 }

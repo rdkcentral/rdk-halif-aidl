@@ -23,24 +23,30 @@ package com.rdk.hal.cryptoengine;
  *
  * Based on PRD Firebolt Cryptography Capabilities requirements and
  * W3C WebCrypto algorithm registry.
+ *
+ * Values match Android KeyMint (android-14,
+ * android.hardware.security.keymint.Algorithm) so a SoC vendor can reuse a
+ * KeyMint TA's identifiers. Values from 1000 up are RDK additions with no
+ * KeyMint equivalent; a KeyMint TA does not support them unless the
+ * vendor adds them.
  */
 @VintfStability
 @Backing(type="int")
 enum Algorithm {
     /** Not configured. Must be explicitly set by the caller. */
     UNSET = -1,
-    /** AES symmetric cipher (128, 192, 256-bit). */
-    AES = 0,
-    /** Elliptic Curve (ECDSA sign/verify, ECDH key agreement, Ed25519). */
-    EC = 1,
-    /** HMAC message authentication code. */
-    HMAC = 2,
-    /** RSA asymmetric cipher (RSA-OAEP, RSA-PSS, RSASSA-PKCS1-v1_5). */
-    RSA = 3,
-    /** ChaCha20-Poly1305 authenticated encryption. */
-    CHACHA20_POLY1305 = 4,
-    /** CMAC message authentication code (AES-128). Required by Widevine OEMCrypto for key derivation. */
-    CMAC = 5,
-    /** Finite-field Diffie-Hellman key agreement (RFC 7919 groups). Used by DH and NFLX-DH derivation. */
-    DH = 6,
+    /** RSA asymmetric cipher (RSA-OAEP, RSA-PSS, RSASSA-PKCS1-v1_5). KeyMint RSA. */
+    RSA = 1,
+    /** Elliptic Curve (ECDSA sign/verify, ECDH key agreement, Ed25519). KeyMint EC. */
+    EC = 3,
+    /** AES symmetric cipher (128, 192, 256-bit). KeyMint AES. */
+    AES = 32,
+    /** HMAC message authentication code. KeyMint HMAC. */
+    HMAC = 128,
+    /** ChaCha20-Poly1305 authenticated encryption (RFC 8439). RDK addition. */
+    CHACHA20_POLY1305 = 1000,
+    /** CMAC message authentication code (AES-128, NIST SP 800-38B). RDK addition. */
+    CMAC = 1001,
+    /** Finite-field Diffie-Hellman key agreement (RFC 7919 groups). Used by DH and NFLX-DH derivation. RDK addition. */
+    DH = 1002,
 }
