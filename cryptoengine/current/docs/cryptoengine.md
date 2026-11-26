@@ -479,7 +479,7 @@ For small payloads, clients can skip the streaming model:
 
 The CryptoEngine HAL does not emit asynchronous events. All operations are synchronous request/response over Binder.
 
-For asynchronous lifecycle events (deep sleep, key invalidation), see the [KeyVault HAL](../../keyvault/current/document.md) and its `IKeyVaultEventListener`.
+For asynchronous lifecycle events (deep sleep, key invalidation), see the [KeyVault HAL](../../keyvault/current/docs/keyvault.md) and its `IKeyVaultEventListener`.
 
 ---
 

@@ -403,6 +403,7 @@ The KeyVault HAL has three layers:
 | `IKeyVaultEventListener.aidl` | Oneway callback interface: state changes, key expiry, key invalidation, key rotation |
 | `VaultCapabilities.aidl` | Parcelable: vault name, security level, key limits, persistence, storage capacity |
 | `DerivedKeySpec.aidl` | Parcelable: output key spec for deriveIntoVault (alias, algorithm, type, size, usages) |
+| `KeyParameters.aidl` | Parcelable: parameters bound to a key at generation or import (algorithm, size, curve, digest, usages, extractability) |
 | `KeyDescriptor.aidl` | Parcelable: key alias, algorithm, type, size, usages, extractability, digest, version, timestamps |
 | `VaultState.aidl` | Enum: READY, ERROR |
 
@@ -520,7 +521,7 @@ Events are delivered via `IKeyVaultEventListener` (oneway/async):
 
 | Event | Trigger |
 |-------|---------|
-| `onVaultStateChanged(state)` | Vault seal/unseal transitions (deep sleep/resume), error conditions, initial readiness. |
+| `onVaultStateChanged(state)` | Initial readiness and error conditions (`READY`, `ERROR`). |
 | `onKeyExpired(alias)` | Key TTL reached. Key material has been purged. |
 | `onKeyInvalidated(alias)` | Key deleted or otherwise invalidated. |
 | `onKeyRotated(alias, newVersion)` | Key rotated to a new version. |
