@@ -30,10 +30,14 @@ import com.rdk.hal.cryptoengine.KeyPurpose;
  * Obtained via ICryptoEngine.open(). Provides raw cryptographic operations
  * independent of key storage. The engine operates on either:
  * - Caller-provided key material (via CryptoConfig.keyData)
- * - A vault-managed key (when attached to a KeyVault via the vault's begin())
+ * - A vault-managed key named by CryptoConfig.keyAlias, once this
+ *   controller is attached to a vault session with
+ *   IKeyVaultController.attachCryptoEngine()
  *
  * This separation ensures the crypto engine is composable — it can be
- * used standalone or attached to a vault as needed.
+ * used standalone or attached to a vault as needed. The engine treats an
+ * alias as an opaque name; the vault resolves it and enforces the
+ * parameters bound to the key.
  *
  * <h3>Exception Handling</h3>
  * Unless otherwise specified, this interface follows standard Android Binder semantics:
@@ -50,10 +54,11 @@ interface ICryptoEngineController {
     // -------------------------------------------------------------------------
 
     /**
-     * @brief Begin a crypto operation with caller-provided key material.
+     * @brief Begin a crypto operation.
      *
      * Supports all algorithm/mode combinations advertised by the engine's
-     * EngineCapabilities. The key data and operation parameters are provided
+     * EngineCapabilities. The key (config.keyData, or config.keyAlias for a
+     * key in the attached vault) and the operation parameters are provided
      * in the CryptoConfig. Returns an operation handle for streaming.
      *
      * Supported operation types:
@@ -76,10 +81,13 @@ interface ICryptoEngineController {
      * If config.iv is provided, it is used as-is and NOT prepended to the output.
      *
      * @param purpose The operation type.
-     * @param config Crypto configuration including algorithm, mode, key data, IV, AAD.
+     * @param config Crypto configuration including algorithm, mode, key data or key alias, IV, AAD.
      * @returns ICryptoOperation handle for update/finish/abort.
-     * @exception binder::Status EX_ILLEGAL_ARGUMENT if config is invalid or algorithm not supported.
-     * @exception binder::Status EX_ILLEGAL_STATE if max concurrent operations reached.
+     * @exception binder::Status EX_ILLEGAL_ARGUMENT if config is invalid or algorithm not supported, both keyData and
+     *   keyAlias are set, or keyAlias is not in the attached vault.
+     * @exception binder::Status EX_ILLEGAL_STATE if max concurrent operations reached, or keyAlias is set and this
+     *   controller is not attached to a vault.
+     * @exception binder::Status EX_SECURITY if purpose is not one of the usages of the key named by keyAlias.
      * @exception binder::Status EX_UNSUPPORTED_OPERATION if the algorithm/mode combination is not supported by this
      *   engine.
      */
@@ -129,7 +137,8 @@ interface ICryptoEngineController {
      *   output = [IV] + [ciphertext] + [auth tag if GCM/Poly1305]
      * If config.iv is provided, the output is ciphertext only (no prepended IV).
      *
-     * @param config Crypto configuration (algorithm, mode, key, IV, AAD).
+     * @param config Crypto configuration (algorithm, mode, keyData or keyAlias, IV, AAD). Key selection, and its
+     *   exceptions, are as for begin().
      * @param plaintext Data to encrypt.
      * @returns Ciphertext. If IV was auto-generated, it is prepended.
      *          Auth tag is appended for GCM/Poly1305.
@@ -148,7 +157,8 @@ interface ICryptoEngineController {
      *   input = [IV] + [ciphertext] + [auth tag if GCM/Poly1305]
      * If config.iv is provided, the input is treated as ciphertext only.
      *
-     * @param config Crypto configuration (algorithm, mode, key, IV, AAD).
+     * @param config Crypto configuration (algorithm, mode, keyData or keyAlias, IV, AAD). Key selection, and its
+     *   exceptions, are as for begin().
      * @param ciphertext Data to decrypt. If IV was auto-generated on encrypt,
      *        it must be prepended to the ciphertext.
      * @returns Plaintext.

@@ -472,9 +472,9 @@ sequenceDiagram
 
     C->>Ctrl: attachCryptoEngine(engine)
 
-    Note over CE,Ctrl: Engine now operates on vault keys
+    Note over CE,Ctrl: Engine can now name this vault's keys
 
-    C->>CE: begin(ENCRYPT, config)
+    C->>CE: begin(ENCRYPT, config{keyAlias="session-key", blockMode=GCM})
     CE-->>C: ICryptoOperation
     C->>Op: update(data)
     Op-->>C: ciphertext
@@ -484,6 +484,16 @@ sequenceDiagram
     C->>Ctrl: detachCryptoEngine()
     C->>KV: close(controller)
 ```
+
+### Naming a vault key in an operation
+
+An operation names a vault key by alias in `CryptoConfig.keyAlias`, on the engine controller attached to the vault session. This follows KeyMint's `begin(purpose, keyBlob, params)`: the alias stands where KeyMint has the key blob, and the rest of `CryptoConfig` carries the operation parameters.
+
+- `keyAlias` and `keyData` are exclusive; setting both is rejected with `EX_ILLEGAL_ARGUMENT`.
+- `keyVersion` selects a version of the key after `rotateKey()`; `-1` (the default) is the latest.
+- The vault enforces what was bound at creation: the purpose passed to `begin()` must be one of the key's usages (else `EX_SECURITY`), and algorithm, size, curve and digest must match where the key binds them. Fields left `UNSET` or `0` take the key's value.
+- A `keyAlias` on an engine controller that is not attached to a vault session is rejected with `EX_ILLEGAL_STATE`. A controller is attached to at most one vault session at a time.
+- The engine treats the alias as opaque. How the vault hands the key to the engine or the TA is the implementation's choice and is not part of either interface.
 
 ### Key import and export
 

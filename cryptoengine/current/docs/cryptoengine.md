@@ -213,7 +213,7 @@ sequenceDiagram
 
 ## Use Cases
 
-The CryptoEngine operates standalone with caller-provided key material.
+The CryptoEngine operates standalone with caller-provided key material, or on keys held in a KeyVault it is attached to.
 
 ### HMAC Signing
 
@@ -275,6 +275,21 @@ sequenceDiagram
     Note over App: Pass the whole blob back to decrypt
     App->>CE: decrypt(config{algorithm=AES, blockMode=CBC, keyData=keyBytes, iv=null}, ivAndCiphertext)
     CE-->>App: plaintext
+```
+
+### Keys held in a KeyVault
+
+An operation takes its key from `CryptoConfig.keyData` (caller-provided material) or `CryptoConfig.keyAlias` (a key in the vault session this controller is attached to with `IKeyVaultController.attachCryptoEngine()`), never both. With `keyAlias`, `keyVersion` picks the key version and the vault enforces the usages and parameters bound to the key. See [KeyVault HAL](../../keyvault/current/docs/keyvault.md#naming-a-vault-key-in-an-operation).
+
+```mermaid
+sequenceDiagram
+    participant App as Application
+    participant KV as IKeyVaultController
+    participant CE as ICryptoEngineController
+
+    App->>KV: attachCryptoEngine(engine)
+    App->>CE: encrypt(config{keyAlias="storage-key", algorithm=AES, blockMode=GCM, iv=null}, plaintext)
+    CE-->>App: [nonce] + [ciphertext] + [tag]
 ```
 
 ### IV Handling Convention

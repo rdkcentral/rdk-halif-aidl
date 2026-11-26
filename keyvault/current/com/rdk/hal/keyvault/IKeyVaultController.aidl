@@ -37,9 +37,10 @@ import com.rdk.hal.keyvault.VaultState;
  *
  * The vault is purely a key store — it holds key material, manages
  * key metadata, and controls access. To perform crypto operations on
- * vault-managed keys, attach a configured ICryptoEngineController to
- * this vault. The engine then uses the vault's keys for its operations
- * based on its own crypto configuration.
+ * vault-managed keys, attach an ICryptoEngineController to this vault
+ * session, then name the key in CryptoConfig.keyAlias (and, optionally,
+ * CryptoConfig.keyVersion) on the engine's begin(), encrypt() or
+ * decrypt().
  *
  * <h3>Key encoding</h3>
  * Key material crossing this interface (importKey(), exportKey(), the
@@ -66,16 +67,22 @@ interface IKeyVaultController {
     // -------------------------------------------------------------------------
 
     /**
-     * @brief Attach a configured crypto engine to this vault.
+     * @brief Attach a crypto engine to this vault session.
      *
-     * Once attached, the engine can operate on this vault's keys.
-     * The engine's crypto configuration (algorithm, mode, etc.) determines
-     * how the vault's keys are used — the vault itself has no opinion on
-     * crypto operations.
+     * Once attached, operations on the engine whose CryptoConfig.keyAlias
+     * is set use the key of that alias in this vault. The vault resolves
+     * the alias and enforces the parameters bound to the key (usages,
+     * algorithm, size, curve, digest); the operation's CryptoConfig
+     * supplies the rest (mode, padding, IV, AAD). Operations that use
+     * CryptoConfig.keyData are unaffected.
      *
-     * @param engine A configured ICryptoEngineController to attach.
+     * An engine controller is attached to at most one vault session at a
+     * time, so an alias always names one key.
+     *
+     * @param engine The ICryptoEngineController to attach.
      * @exception binder::Status EX_ILLEGAL_ARGUMENT if engine is null.
-     * @exception binder::Status EX_ILLEGAL_STATE if an engine is already attached.
+     * @exception binder::Status EX_ILLEGAL_STATE if an engine is already attached to this session, or engine is
+     *   attached to another vault session.
      */
     void attachCryptoEngine(in ICryptoEngineController engine);
 
@@ -256,7 +263,8 @@ interface IKeyVaultController {
      * (referenced by the sourceKeyAlias parameter) and have DERIVE_KEY usage.
      *
      * @param config Crypto configuration for the derivation (kdf, digest, salt, info, etc.).
-     *               config.keyData is ignored — the source key is taken from the vault via sourceKeyAlias.
+     *               config.keyData and config.keyAlias are ignored — the source key is taken from the vault via
+     *               sourceKeyAlias.
      * @param sourceKeyAlias Alias of the source key in this vault.
      * @param peerPublicKey Peer's public key for DH/NFLX-DH, as SubjectPublicKeyInfo (see Key encoding). Null for
      *   HKDF/PBKDF2.

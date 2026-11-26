@@ -28,13 +28,26 @@ import com.rdk.hal.cryptoengine.PaddingMode;
 /**
  * @brief Configuration for a crypto operation.
  *
- * Used with ICryptoEngineController.begin() when operating on
- * caller-provided key material (not vault-managed keys).
+ * Used with ICryptoEngineController.begin(), encrypt() and decrypt().
  *
  * Describes the full set of parameters needed for any supported
  * crypto operation. Callers must explicitly set all fields relevant
  * to the requested operation. Fields default to UNSET and the
  * implementation must reject operations with unconfigured required fields.
+ *
+ * <h3>Naming the key</h3>
+ * An operation takes its key from exactly one of:
+ * - keyData: caller-provided key material (standalone use).
+ * - keyAlias: a key held in the vault this engine is attached to
+ *   (IKeyVaultController.attachCryptoEngine()), with keyVersion
+ *   selecting the version.
+ * Setting both is rejected with EX_ILLEGAL_ARGUMENT. A keyless operation
+ * (KeyPurpose.DIGEST) sets neither.
+ *
+ * This follows KeyMint's begin(purpose, keyBlob, params): keyAlias plays
+ * the part of the key blob, and the remaining fields the part of the
+ * operation parameters. The engine treats the alias as an opaque name and
+ * never sees how the vault stores the key.
  */
 @VintfStability
 parcelable CryptoConfig {
@@ -58,7 +71,21 @@ parcelable CryptoConfig {
      * (RFC 5280, RFC 8410); PRIVATE keys are DER PKCS#8 PrivateKeyInfo (RFC 5208).
      */
     byte[] keyData = {};
-    
+
+    /**
+     * Alias of a vault-managed key. Empty when keyData is used.
+     *
+     * Resolved in the vault session this engine controller is attached to;
+     * if the controller is not attached, the operation is rejected with
+     * EX_ILLEGAL_STATE, and if the alias is not in that vault, with
+     * EX_ILLEGAL_ARGUMENT. The parameters bound to the key at creation are
+     * enforced: the operation's purpose must be one of the key's usages
+     * (else EX_SECURITY), and algorithm, keySizeBits, ecCurve and digest
+     * must match the key's KeyDescriptor where the key binds them. Fields
+     * left UNSET or 0 take the key's value.
+     */
+    @utf8InCpp String keyAlias = "";
+
     /** Initialization vector or nonce.
      *
      *  If null, the engine auto-generates a random IV using the hardware RNG
@@ -117,8 +144,9 @@ parcelable CryptoConfig {
     // -- Vault key version --
 
     /**
-     * Version of a vault-managed key to use (KeyDescriptor.keyVersion).
-     * -1 selects the latest version. Ignored when keyData is set.
+     * Version of the vault-managed key named by keyAlias to use
+     * (KeyDescriptor.keyVersion). -1 selects the latest version.
+     * Ignored when keyAlias is empty.
      * Decrypting data encrypted before a rotation passes the version
      * recorded with that data.
      */
