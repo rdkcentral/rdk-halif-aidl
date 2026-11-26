@@ -45,7 +45,7 @@ cryptoengine:
     - HMAC
     - RSA
     - CHACHA20_POLY1305
-    - CMAC
+    - CMAC                     # optional; often inside the DRM TA instead
     - DH
 
   # Supported block modes
@@ -70,6 +70,10 @@ cryptoengine:
     - SHA_2_256
     - SHA_2_384
     - SHA_2_512
+    # Optional per platform:
+    # - SHA_3_256
+    # - SHA_3_384
+    # - SHA_3_512
 
   # Supported elliptic curves
   supportedEcCurves:
@@ -83,10 +87,10 @@ cryptoengine:
   supportedKeyDerivations:
     - HKDF
     - PBKDF2
-    - NFLX_DH
+    - NFLX_DH                  # optional; vendor-owned, often in the DRM TA
     - DH
     - CONCAT_KDF
-    - CMAC_KDF
+    - CMAC_KDF                 # optional; vendor-owned, often in the DRM TA
 
   # Supported key sizes in bits (per algorithm)
   supportedKeySizes:

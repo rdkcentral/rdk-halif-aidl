@@ -43,11 +43,11 @@ The engine supports:
 
 - **Symmetric encryption/decryption** — AES-CBC, AES-CTR, AES-GCM, AES-ECB, ChaCha20-Poly1305
 - **Asymmetric encryption/decryption** — RSA-OAEP
-- **Signing/verification** — HMAC, ECDSA, Ed25519, RSA-PSS, RSA-PKCS1-v1_5
+- **Signing/verification** — HMAC, ECDSA, Ed25519, RSA-PSS, RSA-PKCS1-v1_5, AES-CMAC (optional)
 - **Key agreement** — ECDH (P-256, P-384, X25519)
 - **Key wrapping** — AES-KW, RSA-OAEP
-- **Key derivation** — HKDF, PBKDF2, DH, NFLX-DH
-- **Digest** — SHA-2-224, SHA-2-256, SHA-2-384, SHA-2-512, SHA-3-256, SHA-3-384, SHA-3-512
+- **Key derivation** — HKDF, PBKDF2, DH, Concat KDF; NFLX-DH and CMAC KDF (optional, vendor-owned)
+- **Digest** — SHA-2-224, SHA-2-256, SHA-2-384, SHA-2-512; SHA-3-256, SHA-3-384, SHA-3-512 (optional); one-shot or streaming, no key needed
 - **Random number generation** — hardware RNG when available
 
 ---
@@ -64,6 +64,7 @@ The engine supports:
 | HAL.CE.6 | GCM authentication tag verification failure shall return `EX_SERVICE_SPECIFIC`. | Must not return partial plaintext on tag failure. |
 | HAL.CE.7 | After `finish()` or `abort()`, the `ICryptoOperation` handle shall be invalidated. | Further calls to `update()`/`finish()` return `EX_ILLEGAL_STATE`. |
 | HAL.CE.8 | Streaming authenticated decryption (AES-GCM, ChaCha20-Poly1305) shall release no plaintext before the tag verifies: `update()` returns empty, `finish()` returns the whole plaintext. | Messages above `maxAeadDecryptBytes` are rejected with `EX_ILLEGAL_ARGUMENT`. |
+| HAL.CE.9 | An algorithm, digest, curve or key derivation that the platform does not advertise in its HFP shall be rejected with `EX_UNSUPPORTED_OPERATION`. | Vendor-owned items (NFLX-DH, CMAC, CMAC KDF) and SHA-3 are optional; see [Vendor-owned and optional](#vendor-owned-and-optional). |
 
 ---
 
@@ -115,6 +116,35 @@ The engine supports:
 | | (vendor-owned) | STRONGBOX 2 |
 
 A key's usages are a list of `KeyPurpose` values, as KeyMint's repeated `Tag::PURPOSE` is, not a bitmask; `begin()` takes one purpose.
+
+
+### Beyond KeyMint
+
+These are supported by this HAL but have no KeyMint equivalent, so a vendor building on a KeyMint TA adds them to the TA or runs them in the REE engine:
+
+| Item | Where in the HAL | Status |
+|------|------------------|--------|
+| ChaCha20-Poly1305 | `Algorithm.CHACHA20_POLY1305` | Supported |
+| AES-CMAC | `Algorithm.CMAC`, `begin(SIGN/VERIFY)` | Optional; see vendor-owned items |
+| SHA-3 (256, 384, 512) | `Digest.SHA_3_*` | Optional per platform |
+| Keyless digest | `computeDigest()`, `begin(DIGEST)` | Supported. KeyMint only applies a digest inside a keyed operation. |
+| HKDF | `KeyDerivation.HKDF` | Supported |
+| PBKDF2 | `KeyDerivation.PBKDF2` | Supported |
+| Finite-field DH | `Algorithm.DH`, `KeyDerivation.DH` | Supported (RFC 7919 groups) |
+| AES Key Wrap, separate unwrap, raw derived bits | `BlockMode.KW`, `KeyPurpose.UNWRAP_KEY`, `KeyPurpose.DERIVE_BITS` | Supported |
+
+### Vendor-owned and optional
+
+These belong to the SoC vendor. This HAL does not require them; a platform that offers them through this HAL advertises them in its HFP and `EngineCapabilities`, and one that does not rejects them with `EX_UNSUPPORTED_OPERATION`.
+
+| Item | Why it is the vendor's | In this HAL |
+|------|------------------------|-------------|
+| NFLX-DH | Usually runs inside the vendor's DRM or Netflix TA. | `KeyDerivation.NFLX_DH`, optional |
+| AES-CMAC and CMAC KDF | Usually run inside the DRM TA (e.g. the Widevine OEMCrypto key ladder). | `Algorithm.CMAC`, `KeyDerivation.CMAC_KDF`, optional |
+| Key attestation | Needs the vendor's provisioned attestation keys and certificate chain. | Not defined (KeyMint `ATTEST_KEY`) |
+| User-authentication binding | Needs a vendor trusted path for authentication tokens. | Not defined (KeyMint `USER_SECURE_ID`, `AUTH_TIMEOUT`) |
+| Rollback resistance | Needs vendor secure storage that survives a storage rollback. | Not defined (KeyMint `ROLLBACK_RESISTANCE`) |
+| StrongBox | Needs a discrete secure element. | Not defined; `SecurityLevel` value 2 is kept free for it |
 
 ---
 

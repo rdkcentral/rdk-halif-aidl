@@ -32,12 +32,18 @@ enum KeyDerivation {
     HKDF = 0,
     /** Password-Based Key Derivation Function 2 (RFC 2898). */
     PBKDF2 = 1,
-    /** Netflix authenticated Diffie-Hellman key derivation. */
+    /**
+     * Netflix authenticated Diffie-Hellman key derivation.
+     * Optional and vendor-owned: usually runs inside the vendor's DRM or Netflix TA.
+     */
     NFLX_DH = 2,
     /** Standard Diffie-Hellman key exchange. */
     DH = 3,
     /** Concatenation KDF (NIST SP 800-56A Section 5.8.1). Used for ECDH key agreement and cert store derivation. */
     CONCAT_KDF = 4,
-    /** Counter-mode CMAC-AES-128 KDF (NIST SP 800-108). Required by Widevine OEMCrypto for key ladder derivation. */
+    /**
+     * Counter-mode CMAC-AES-128 KDF (NIST SP 800-108), as used by the Widevine OEMCrypto key ladder.
+     * Optional and vendor-owned: usually runs inside the vendor's DRM TA.
+     */
     CMAC_KDF = 5,
 }

@@ -63,10 +63,10 @@ interface ICryptoEngineController {
      *
      * Supported operation types:
      * - ENCRYPT / DECRYPT: AES-CBC, AES-CTR, AES-GCM, AES-ECB, ChaCha20-Poly1305, RSA-OAEP
-     * - SIGN / VERIFY: HMAC, ECDSA, Ed25519, RSA-PSS, RSA-PKCS1-v1_5
+     * - SIGN / VERIFY: HMAC, ECDSA, Ed25519, RSA-PSS, RSA-PKCS1-v1_5, AES-CMAC (optional)
      * - AGREE_KEY: ECDH (P-256, P-384, X25519)
      * - WRAP_KEY / UNWRAP_KEY: AES-KW, RSA-OAEP
-     * - DERIVE_KEY / DERIVE_BITS: HKDF, PBKDF2, DH, NFLX-DH
+     * - DERIVE_KEY / DERIVE_BITS: HKDF, PBKDF2, DH, CONCAT_KDF; NFLX-DH and CMAC_KDF (optional)
      * - DIGEST: keyless streaming hash; config.digest selects the algorithm
      *
      * <h4>IV handling</h4>

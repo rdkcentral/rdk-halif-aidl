@@ -45,7 +45,11 @@ enum Algorithm {
     HMAC = 128,
     /** ChaCha20-Poly1305 authenticated encryption (RFC 8439). RDK addition. */
     CHACHA20_POLY1305 = 1000,
-    /** CMAC message authentication code (AES-128, NIST SP 800-38B). RDK addition. */
+    /**
+     * CMAC message authentication code (AES-128, NIST SP 800-38B). RDK addition.
+     * Optional and vendor-owned: DRM key ladders usually run CMAC inside the
+     * vendor's DRM TA, not through this HAL.
+     */
     CMAC = 1001,
     /** Finite-field Diffie-Hellman key agreement (RFC 7919 groups). Used by DH and NFLX-DH derivation. RDK addition. */
     DH = 1002,
