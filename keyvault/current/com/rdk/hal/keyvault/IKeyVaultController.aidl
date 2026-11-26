@@ -123,9 +123,10 @@ interface IKeyVaultController {
     /**
      * @brief Generate a new symmetric key within this vault.
      *
-     * The key material is created inside the secure environment and never
-     * leaves it. Algorithm and usages are bound to the key at creation
-     * time and enforced on all subsequent operations.
+     * The key material is created inside the secure environment. It leaves
+     * it only through exportKey(), and only if params.extractable is true.
+     * Algorithm and usages are bound to the key at creation time and
+     * enforced on all subsequent operations.
      *
      * @param alias Unique name for the key within this vault.
      * @param params Key parameters: algorithm (AES, HMAC, CMAC, CHACHA20_POLY1305),
@@ -186,7 +187,9 @@ interface IKeyVaultController {
      * @brief Export key material from the vault.
      *
      * Only permitted for keys created with extractable = true, and for
-     * public keys.
+     * public keys. Exporting a secret or private key returns it in
+     * plaintext to the caller, outside the secure environment; this is
+     * the one route by which vault key material leaves it.
      *
      * @param alias The alias of the key to export.
      * @returns Key material, in the encoding for its key type (see Key encoding).

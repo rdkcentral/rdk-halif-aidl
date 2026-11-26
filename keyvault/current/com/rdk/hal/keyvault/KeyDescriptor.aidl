@@ -28,8 +28,9 @@ import com.rdk.hal.cryptoengine.KeyType;
  * @brief Metadata describing a key stored in a vault.
  *
  * Returned by key generation, import, listing, and lookup operations.
- * The key material itself is never exposed — only the descriptor is
- * visible to callers. All fields are set at key creation time and
+ * The descriptor carries no key material; a key's material is returned
+ * only by IKeyVaultController.exportKey(), for public keys and keys
+ * created with extractable = true. All fields are set at key creation time and
  * immutable for the lifetime of the key (except keyVersion on rotation).
  */
 @VintfStability

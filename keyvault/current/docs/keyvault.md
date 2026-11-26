@@ -27,7 +27,7 @@ Excluded: cryptographic operations themselves — these are the responsibility o
 
 ## Architectural Model
 
-Key material is created, stored, and operated on **inside the TEE** — it never crosses into the REE in plaintext. Callers interact with keys only through opaque aliases and descriptors.
+Key material is created, stored, and operated on **inside the TEE**. Callers name keys by opaque aliases and read their descriptors. Key material crosses into the REE in plaintext only where the caller asks for it: `exportKey()` of a public key or of a key created with `extractable = true`, and key material the caller supplies itself (`importKey()`, `CryptoConfig.keyData`). A non-extractable key in a TEE-backed vault never leaves the TEE in plaintext.
 
 ### System Layers
 
@@ -86,7 +86,7 @@ The CryptoEngine is the only REE component that communicates with the TA. The Ke
 | **Derive into vault** | Reads source blob. Passes blob + peer key + specs to CryptoEngine. | Forwards to TA | Decrypts source key. Derives new keys. Encrypts each. | Encrypted blobs returned. KeyVault writes all to persistent storage. |
 | **Export key** | Reads encrypted blob. Passes to CryptoEngine. | Forwards to TA | Decrypts blob. Checks extractable flag. | Raw material (if extractable) or error. |
 
-The KeyVault handles metadata and storage I/O. The CryptoEngine handles TEE communication. Plaintext key material only ever exists inside the TA.
+The KeyVault handles metadata and storage I/O. The CryptoEngine handles TEE communication. Plaintext key material exists inside the TA, and in the REE only when the caller exports an extractable key or supplies key material itself.
 
 ### How keys are protected at rest
 
@@ -176,11 +176,21 @@ This means:
 - **No vault key in REE RAM.** The CryptoEngine and KeyVault never see the vault key.
 - **Device-bound.** A different device has a different OTP, so it derives a different vault key and cannot decrypt the blobs.
 
+### Extractable keys and KeyMint
+
+Android KeyMint never lets secret or private key material leave the secure environment: it has no export of such keys, and its key blobs are opaque. This HAL differs on purpose. A key created with `extractable = true` can be exported in plaintext with `exportKey()`, following WebCrypto's `extractable` key attribute; the example `general-purpose` vault allows it.
+
+The rule a vendor builds to is:
+
+- A non-extractable secret or private key never leaves the TEE in plaintext (HAL.KV.3). This matches KeyMint, and is the HFP default for every TEE vault in the example profile.
+- An extractable key may leave it, through `exportKey()` only. A KeyMint TA cannot do this as it stands; the vendor adds an export path to the TA for extractable keys, or keeps extractable keys in a `SOFTWARE` vault.
+- Public keys are always exportable, as in KeyMint.
+
 ### Key principles
 
 - **KeyVault manages metadata and persistence.** It holds aliases, descriptors, and encrypted blobs. It reads and writes the encrypted keystore. It never performs crypto directly — it delegates to the attached CryptoEngine.
 - **CryptoEngine is the TEE gateway.** It is the only REE component that communicates with the TA. All key generation, encryption, decryption, signing, and derivation flow through the CryptoEngine to the TA.
-- **The TA is the security boundary.** Plaintext key material exists only in TEE-protected memory. The TA generates keys, encrypts blobs with OTP-derived vault keys, and performs all crypto operations.
+- **The TA is the security boundary.** Plaintext key material of a non-extractable key exists only in TEE-protected memory. The TA generates keys, encrypts blobs with OTP-derived vault keys, and performs all crypto operations.
 - **Encrypted blobs transit the REE but are opaque.** The KeyVault and CryptoEngine handle encrypted blobs as byte arrays. Only the TA can decrypt them using OTP-derived keys that never leave the TEE.
 - **Named vaults provide natural isolation.** Each vault has its own OTP-derived encryption key. Compromise of one vault's blobs does not expose another vault's keys.
 - **SOFTWARE fallback.** For vaults with `securityLevel: SOFTWARE`, the CryptoEngine uses a software backend (e.g. OpenSSL) instead of the TA. Key material is still encrypted at rest but is present in REE process memory during operations.
@@ -199,7 +209,7 @@ This means:
 4. `deriveIntoVault()` — derive session keys (encryption, HMAC, wrapping) directly into vault
 5. Attach a crypto engine and use the derived keys for encrypted communication
 
-Key material never leaves the TEE. The caller only holds aliases and descriptors.
+With the private and derived keys created non-extractable, their material never leaves the TEE; the caller holds only aliases and descriptors.
 
 ```mermaid
 sequenceDiagram
@@ -258,7 +268,7 @@ sequenceDiagram
 1. Open the platform identity vault (contains factory-provisioned keypair)
 2. Export the public certificate (extractable) for the TLS handshake
 3. Attach a crypto engine for the private key signing operation
-4. The private key signs the TLS challenge inside the TEE — it never enters REE memory
+4. The private key signs the TLS challenge inside the TEE. It is non-extractable (`platform-identity` sets `extractable: false`), so it never enters REE memory
 
 ```mermaid
 sequenceDiagram
@@ -282,7 +292,7 @@ sequenceDiagram
 
 1. Open a vault containing the base key
 2. `deriveIntoVault()` with the derivation config (HKDF with salt/info, or PBKDF2 with salt/iterations)
-3. The derived key is stored directly in the vault — raw material is never exposed
+3. The derived key is stored directly in the vault; its material is not returned, and can be exported later only if its `DerivedKeySpec` set `extractable`
 
 ```mermaid
 sequenceDiagram
@@ -375,7 +385,7 @@ The KeyVault HAL has three layers:
 |---|-------------|---------|
 | HAL.KV.1 | The service shall register with Binder Service Manager using the service name `KeyVault`. | Defined as `IKeyVault.serviceName`. |
 | HAL.KV.2 | Platform-provisioned vaults shall be available immediately after service startup. | Defined in HFP `vaults` section. |
-| HAL.KV.3 | Key material for TEE-backed vaults shall never leave the secure environment in plaintext. | Export returns `EX_SECURITY` for non-extractable keys. |
+| HAL.KV.3 | Secret and private key material in a TEE-backed vault shall leave the secure environment in plaintext only through `exportKey()` of a key created with `extractable = true`. | Export returns `EX_SECURITY` for non-extractable keys. See [Extractable keys and KeyMint](#extractable-keys-and-keymint). |
 | HAL.KV.4 | Key material at rest shall be encrypted using OTP-derived root keys. | Per-vault encryption with HMAC-authenticated keystores. |
 | HAL.KV.5 | On deep sleep, the HAL is closed. On resume, the HAL is reopened and vaults re-initialise. | Callers check `getVaultState()` after `open()`. |
 | HAL.KV.6 | `flush()` shall persist all pending changes and re-sign the keystore HMAC. | Write failure returns `EX_SERVICE_SPECIFIC`. |
