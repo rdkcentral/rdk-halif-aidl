@@ -44,7 +44,8 @@ import com.rdk.hal.keyvault.VaultState;
  *
  * <h3>Key encoding</h3>
  * Key material crossing this interface (importKey(), exportKey(), the
- * peerPublicKey of deriveIntoVault()) uses one encoding per key type:
+ * peerPublicKey of deriveIntoVault(), the unwrapped key of
+ * importWrappedKey()) uses one encoding per key type:
  * - SECRET: the raw key bytes.
  * - PUBLIC: DER-encoded SubjectPublicKeyInfo (RFC 5280), for RSA, EC
  *   (including Ed25519 and X25519, per RFC 8410) and DH.
@@ -258,24 +259,36 @@ interface IKeyVaultController {
      * Each output key is described by a DerivedKeySpec (alias, algorithm,
      * type, size, usages).
      *
-     * Supports all derivation functions: HKDF, PBKDF2, DH, NFLX-DH.
+     * Supports all derivation functions: HKDF, PBKDF2, DH, NFLX-DH, and
+     * ECDH followed by a KDF.
      * For NFLX-DH, three output specs are expected (encryption, hmac, wrapping).
      * For HKDF/PBKDF2, typically one output spec.
      *
-     * The source key for derivation must already exist in this vault
-     * (referenced by the sourceKeyAlias parameter) and have DERIVE_KEY usage.
+     * <h4>ECDH</h4>
+     * The source key is an EC private key (P-256, P-384, P-521 or X25519)
+     * and peerPublicKey the peer's EC public key on the same curve. Set
+     * config.algorithm to EC and config.kdf to HKDF or CONCAT_KDF, with its
+     * digest, salt and info; the engine computes the shared secret, feeds
+     * it to that KDF and stores only the output keys. The shared secret
+     * never leaves the secure environment. To read the shared secret
+     * itself, use begin(AGREE_KEY) on the engine instead.
+     *
+     * The source key must already exist in this vault (referenced by the
+     * sourceKeyAlias parameter). A key-agreement source (ECDH, DH, NFLX-DH)
+     * needs AGREE_KEY usage, as in KeyMint; any other source needs
+     * DERIVE_KEY usage.
      *
      * @param config Crypto configuration for the derivation (kdf, digest, salt, info, etc.).
      *               config.keyData and config.keyAlias are ignored — the source key is taken from the vault via
      *               sourceKeyAlias.
      * @param sourceKeyAlias Alias of the source key in this vault.
-     * @param peerPublicKey Peer's public key for DH/NFLX-DH, as SubjectPublicKeyInfo (see Key encoding). Null for
+     * @param peerPublicKey Peer's public key for ECDH/DH/NFLX-DH, as SubjectPublicKeyInfo (see Key encoding). Null for
      *   HKDF/PBKDF2.
      * @param outputKeys Specifications for each derived key to store.
      * @returns KeyDescriptor[] for each derived key, in the same order as outputKeys.
      * @exception binder::Status EX_ILLEGAL_ARGUMENT if sourceKeyAlias doesn't exist, config is invalid, or output specs
      *   are invalid.
-     * @exception binder::Status EX_SECURITY if the source key doesn't have DERIVE_KEY usage.
+     * @exception binder::Status EX_SECURITY if the source key doesn't have AGREE_KEY or DERIVE_KEY usage, as above.
      * @exception binder::Status EX_ILLEGAL_STATE if no crypto engine is attached.
      */
     KeyDescriptor[] deriveIntoVault(
@@ -283,6 +296,51 @@ interface IKeyVaultController {
             in @utf8InCpp String sourceKeyAlias,
             in @nullable byte[] peerPublicKey,
             in DerivedKeySpec[] outputKeys);
+
+    // -------------------------------------------------------------------------
+    // Unwrap into vault
+    // -------------------------------------------------------------------------
+
+    /**
+     * @brief Unwrap a wrapped key and store it directly in this vault.
+     *
+     * Unwraps wrappedKeyData with the vault key wrappingKeyAlias, using the
+     * attached crypto engine, and stores the result under alias with the
+     * parameters in params. The unwrapped key material never leaves the
+     * secure environment: the caller gets only the KeyDescriptor. This is
+     * the vault counterpart of begin(UNWRAP_KEY) on the engine, which
+     * returns the unwrapped bytes to the caller.
+     *
+     * The wrapping key must have UNWRAP_KEY usage. config selects the
+     * unwrap: AES with BlockMode.KW, or RSA with PaddingMode.RSA_OAEP and
+     * its digest. config.keyData, config.keyAlias and
+     * config.wrappedKeyData are ignored.
+     *
+     * The unwrapped bytes must be in the encoding for keyType (see Key
+     * encoding). This is not KeyMint's importWrappedKey(), which takes a
+     * DER SecureKeyWrapper with its own authorisation list; a vendor
+     * backing this with a KeyMint TA converts between the two.
+     *
+     * @param alias Unique name for the unwrapped key within this vault.
+     * @param keyType Key type of the unwrapped key (SECRET or PRIVATE).
+     * @param wrappedKeyData The wrapped key.
+     * @param wrappingKeyAlias Alias of the unwrapping key in this vault.
+     * @param config Unwrap configuration (algorithm, block mode or padding, digest).
+     * @param params Parameters bound to the unwrapped key; keySizeBits 0 takes the size from the unwrapped key.
+     * @returns KeyDescriptor for the stored key.
+     * @exception binder::Status EX_ILLEGAL_ARGUMENT if alias already exists, wrappingKeyAlias does not exist, config
+     *   is invalid, unwrapping fails, or the unwrapped key does not match keyType or params.
+     * @exception binder::Status EX_SECURITY if the wrapping key doesn't have UNWRAP_KEY usage.
+     * @exception binder::Status EX_ILLEGAL_STATE if no crypto engine is attached.
+     * @exception binder::Status EX_SERVICE_SPECIFIC if the vault has reached its key limit.
+     */
+    KeyDescriptor importWrappedKey(
+            in @utf8InCpp String alias,
+            in KeyType keyType,
+            in byte[] wrappedKeyData,
+            in @utf8InCpp String wrappingKeyAlias,
+            in CryptoConfig config,
+            in KeyParameters params);
 
     // -------------------------------------------------------------------------
     // Flush / persistence

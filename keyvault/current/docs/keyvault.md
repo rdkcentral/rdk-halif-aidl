@@ -27,7 +27,7 @@ Excluded: cryptographic operations themselves — these are the responsibility o
 
 ## Architectural Model
 
-Key material is created, stored, and operated on **inside the TEE**. Callers name keys by opaque aliases and read their descriptors. Key material crosses into the REE in plaintext only where the caller asks for it: `exportKey()` of a public key or of a key created with `extractable = true`, and key material the caller supplies itself (`importKey()`, `CryptoConfig.keyData`). A non-extractable key in a TEE-backed vault never leaves the TEE in plaintext.
+Key material is created, stored, and operated on **inside the TEE**. Callers name keys by opaque aliases and read their descriptors. Key material crosses into the REE in plaintext only where the caller asks for it: `exportKey()` of a public key or of a key created with `extractable = true`, and key material the caller supplies itself (`importKey()`, `CryptoConfig.keyData`). A wrapped key received from outside is unwrapped into the vault with `importWrappedKey()` without crossing into the REE. A non-extractable key in a TEE-backed vault never leaves the TEE in plaintext.
 
 ### System Layers
 
@@ -211,13 +211,15 @@ The rule a vendor builds to is:
 
 With the private and derived keys created non-extractable, their material never leaves the TEE; the caller holds only aliases and descriptors.
 
+ECDH works the same way: generate an EC keypair (P-256, P-384, P-521 or X25519) with `usages=[AGREE_KEY]`, and call `deriveIntoVault()` with `config{algorithm=EC, kdf=HKDF or CONCAT_KDF, digest, salt, info}`. The engine feeds the shared secret to that KDF and stores only the output keys. A key-agreement source (ECDH, DH, NFLX-DH) needs `AGREE_KEY`, as in KeyMint; an HKDF or PBKDF2 source needs `DERIVE_KEY`.
+
 ```mermaid
 sequenceDiagram
     participant App as Application
     participant Ctrl as IKeyVaultController
     participant CE as ICryptoEngineController
 
-    App->>Ctrl: generateKeyPair("dh-pub", "dh-priv", {DH, 2048, usages=[DERIVE_KEY]})
+    App->>Ctrl: generateKeyPair("dh-pub", "dh-priv", {DH, 2048, usages=[AGREE_KEY]})
     Ctrl-->>App: [pubDescriptor, privDescriptor]
     App->>Ctrl: exportKey("dh-pub")
     Ctrl-->>App: publicKey (SubjectPublicKeyInfo)
@@ -509,6 +511,7 @@ An operation names a vault key by alias in `CryptoConfig.keyAlias`, on the engin
 ### Key import and export
 
 - `importKey(alias, keyType, keyData, params)` — encrypts the key material at rest using the vault's root-derived key; `params` (a `KeyParameters`) binds algorithm, size, curve, digest, usages and extractability
+- `importWrappedKey(alias, keyType, wrappedKeyData, wrappingKeyAlias, config, params)` — unwraps `wrappedKeyData` with a vault key that has `UNWRAP_KEY` usage (AES-KW, or RSA-OAEP) and stores the result under `alias`; the unwrapped material never leaves the secure environment. Use it in place of `begin(UNWRAP_KEY)` on the engine, which returns the unwrapped bytes to the caller. It is not KeyMint's `importWrappedKey()`, which takes a DER `SecureKeyWrapper`; a vendor on a KeyMint TA converts between the two
 - `exportKey(alias)` — returns the key material only if `extractable == true`, or for a public key
 - Key material is raw bytes for secret keys, DER SubjectPublicKeyInfo for public keys and DER PKCS#8 for private keys, on import and export alike
 - `deleteKey(alias)` — securely erases key material and re-persists the keystore
