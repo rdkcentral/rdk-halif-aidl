@@ -18,7 +18,7 @@
  */
 package com.rdk.hal.hdmioutput;
 
-/** 
+/**
  *  @brief     HDMI HDR output mode enum.
  *
  *  Defines the HDR output encoding mode for HDMI video signals.
@@ -32,8 +32,7 @@ package com.rdk.hal.hdmioutput;
  */
 @VintfStability
 @Backing(type = "int")
-enum HDROutputMode
-{
+enum HDROutputMode {
     /**
      * Automatically switches based on primary video content,
      * or outputs SDR when no HDR content is active.
@@ -58,5 +57,10 @@ enum HDROutputMode
     /**
      * Output is encoded using Dolby Vision HDR.
      */
-    DOLBY_VISION = 4
+    DOLBY_VISION = 4,
+
+    /**
+     * Output is standard dynamic range; HDR content is tone-mapped to SDR.
+     */
+    SDR = 5
 }

@@ -34,12 +34,6 @@ mapping:
       panelType:
         type: str
         required: true
-        desc: AIDL enum com.rdk.hal.panel.PanelType
-        enum:
-        - LCD
-        - QLED
-        - OLED
-        - MINI_LED
       pixelWidth:
         type: int
         required: true
@@ -55,19 +49,71 @@ mapping:
       frameRateMatchingSupported:
         type: bool
         required: true
-      fadeDisplaySupported:
-        type: bool
-        required: true
       supportedPQParameters:
         type: seq
         required: true
         sequence:
         - type: str
+          desc: AIDL enum com.rdk.hal.panel.PQParameter
+          enum:
+          - BRIGHTNESS
+          - CONTRAST
+          - SHARPNESS
+          - SATURATION
+          - HUE
+          - MANUAL_BACKLIGHT
+          - SDR_GAMMA
+          - COLOR_TEMPERATURE
+          - DIMMING_SETTINGS
+          - LOW_LATENCY_STATE
+          - MEMC
+          - LOCAL_CONTRAST_LEVEL
+          - MPEG_NOISE_REDUCTION
+          - NOISE_REDUCTION
+          - AI_PQ_ENGINE
+          - AMBIENT_LIGHT_SENSOR_CONTROL
+          - PRECISION_DETAIL
+          - DV_CALIBRATION
+          - TWO_POINT_WB
+          - MULTI_POINT_WB
+          - DYNAMIC_CONTRAST_LEVEL
+          - AISR
+          - COLOUR_MANAGEMENT_SETTINGS
+          - TONE_MAPPING_SETTINGS
       supportedRefreshRatesHz:
         type: seq
         required: true
         sequence:
         - type: number
+      supportedAVSources:
+        type: seq
+        required: true
+        sequence:
+        - type: map
+          mapping:
+            type:
+              type: str
+              required: true
+            instance:
+              type: str
+      supportedDynamicRanges:
+        type: seq
+        required: true
+        sequence:
+        - type: str
+          desc: AIDL enum com.rdk.hal.videodecoder.DynamicRange
+          enum:
+          - UNKNOWN
+          - SDR
+          - HLG
+          - HDR10
+          - HDR10_PLUS
+          - DOLBY_VISION
+      supportedColourTemperatures:
+        type: seq
+        required: true
+        sequence:
+        - type: str
       pictureModeCapabilities:
         type: seq
         required: true
@@ -88,51 +134,539 @@ mapping:
                         type: seq
                         required: true
                         sequence:
-                        - type: str
-                          desc: AIDL enum com.rdk.hal.AVSource
-                          enum:
-                          - AUTO
-                          - UNKNOWN
-                          - IP
-                          - TUNER
-                          - SYSTEM
-                          - HDMI_1
-                          - HDMI_2
-                          - HDMI_3
-                          - HDMI_4
-                          - HDMI_5
-                          - COMPOSITE_1
-                          - COMPOSITE_2
-                          - COMPOSITE_3
-                          - COMPOSITE_4
-                          - COMPOSITE_5
-      colorTemperatureNames:
-        type: seq
-        required: true
-        sequence:
-        - type: str
-      PQParameterCapabilities:
+                        - type: map
+                          mapping:
+                            type:
+                              type: str
+                              required: true
+                            instance:
+                              type: str
+      sdrOnlyPictureModeCapabilities:
         type: seq
         required: true
         sequence:
         - type: map
           mapping:
             regex;(^[A-Za-z0-9_][A-Za-z0-9_ .+-]*$):
-              type: map
+              type: seq
               required: true
+              sequence:
+              - type: map
+                mapping:
+                  regex;(^(UNKNOWN|SDR|HLG|HDR10|HDR10_PLUS|DOLBY_VISION)$):
+                    type: map
+                    required: true
+                    mapping:
+                      supportedAVSources:
+                        type: seq
+                        required: true
+                        sequence:
+                        - type: map
+                          mapping:
+                            type:
+                              type: str
+                              required: true
+                            instance:
+                              type: str
+      pqParameterCapabilities:
+        type: seq
+        required: true
+        sequence:
+        - type: map
+          mapping:
+            SDR_GAMMA:
+              type: map
               mapping:
+                isSupported:
+                  type: bool
+                  required: true
                 isGlobal:
                   type: bool
                   required: true
-                minValue:
-                  type: int
+                supportedValues:
+                  type: map
                   required: true
-                maxValue:
-                  type: int
+                  mapping:
+                    supportedSdrGammaValues:
+                      type: seq
+                      required: true
+                      sequence:
+                      - type: str
+                        desc: AIDL enum com.rdk.hal.panel.SDRGamma
+                        enum:
+                        - SDR_GAMMA_INVALID
+                        - SDR_GAMMA_1_8
+                        - SDR_GAMMA_1_9
+                        - SDR_GAMMA_2_0
+                        - SDR_GAMMA_2_1
+                        - SDR_GAMMA_2_2
+                        - SDR_GAMMA_2_3
+                        - SDR_GAMMA_2_4
+                        - SDR_GAMMA_BT_1886
+            pqParamPictureModeCapabilities:
+              type: seq
+              sequence:
+              - type: map
+                mapping:
+                  regex;(^[A-Za-z0-9_][A-Za-z0-9_ .+-]*$):
+                    type: seq
+                    required: true
+                    sequence:
+                    - type: map
+                      mapping:
+                        regex;(^(UNKNOWN|SDR|HLG|HDR10|HDR10_PLUS|DOLBY_VISION)$):
+                          type: map
+                          required: true
+                          mapping:
+                            supportedAVSources:
+                              type: seq
+                              required: true
+                              sequence:
+                              - type: map
+                                mapping:
+                                  type:
+                                    type: str
+                                    required: true
+                                  instance:
+                                    type: str
+            ? regex;(^(BRIGHTNESS|CONTRAST|SHARPNESS|SATURATION|HUE|MANUAL_BACKLIGHT|SDR_GAMMA|COLOR_TEMPERATURE|DIMMING_SETTINGS|LOW_LATENCY_STATE|MEMC|LOCAL_CONTRAST_LEVEL|MPEG_NOISE_REDUCTION|NOISE_REDUCTION|AI_PQ_ENGINE|AMBIENT_LIGHT_SENSOR_CONTROL|PRECISION_DETAIL|DV_CALIBRATION|TWO_POINT_WB|MULTI_POINT_WB|DYNAMIC_CONTRAST_LEVEL|AISR|COLOUR_MANAGEMENT_SETTINGS|TONE_MAPPING_SETTINGS)$)
+            : type: map
+              mapping:
+                isSupported:
+                  type: bool
                   required: true
-                pictureModeCapabilities:
+                isGlobal:
+                  type: bool
+                  required: true
+                rangeBound:
+                  type: map
+                  mapping:
+                    intBounds:
+                      type: map
+                      mapping:
+                        minValue:
+                          type: int
+                          required: true
+                        maxValue:
+                          type: int
+                          required: true
+                        stepValue:
+                          type: map
+                          required: true
+                          mapping:
+                            value:
+                              type: int
+                              required: true
+                    dimmingSettingsCapabilities:
+                      type: map
+                      mapping:
+                        modeLevelCapabilities:
+                          type: map
+                          required: true
+                          mapping:
+                            entries:
+                              type: seq
+                              required: true
+                              sequence:
+                              - type: map
+                                mapping:
+                                  dimmingMode:
+                                    type: str
+                                    required: true
+                                    desc: AIDL enum com.rdk.hal.panel.DimmingMode
+                                    enum:
+                                    - DIMMING_MODE_INVALID
+                                    - DIMMING_MODE_FIXED
+                                    - DIMMING_MODE_GLOBAL
+                                    - DIMMING_MODE_LOCAL
+                                  numSupportedLevels:
+                                    type: int
+                                    required: true
+                                  supportedValues:
+                                    type: seq
+                                    required: true
+                                    sequence:
+                                    - type: str
+                                      desc: AIDL enum com.rdk.hal.panel.DimmingLevel
+                                      enum:
+                                      - DIMMING_LEVEL_INVALID
+                                      - DIMMING_LEVEL_NOT_APPLICABLE
+                                      - DIMMING_LEVEL_LOW
+                                      - DIMMING_LEVEL_MEDIUM
+                                      - DIMMING_LEVEL_HIGH
+                    dvCalibrationBounds:
+                      type: map
+                      mapping:
+                        minBound:
+                          type: map
+                          required: true
+                          mapping:
+                            Tmax:
+                              type: number
+                              required: true
+                            Tmin:
+                              type: number
+                              required: true
+                            Tgamma:
+                              type: number
+                              required: true
+                            Rx:
+                              type: number
+                              required: true
+                            Ry:
+                              type: number
+                              required: true
+                            Gx:
+                              type: number
+                              required: true
+                            Gy:
+                              type: number
+                              required: true
+                            Bx:
+                              type: number
+                              required: true
+                            By:
+                              type: number
+                              required: true
+                            Wx:
+                              type: number
+                              required: true
+                            Wy:
+                              type: number
+                              required: true
+                        maxBound:
+                          type: map
+                          required: true
+                          mapping:
+                            Tmax:
+                              type: number
+                              required: true
+                            Tmin:
+                              type: number
+                              required: true
+                            Tgamma:
+                              type: number
+                              required: true
+                            Rx:
+                              type: number
+                              required: true
+                            Ry:
+                              type: number
+                              required: true
+                            Gx:
+                              type: number
+                              required: true
+                            Gy:
+                              type: number
+                              required: true
+                            Bx:
+                              type: number
+                              required: true
+                            By:
+                              type: number
+                              required: true
+                            Wx:
+                              type: number
+                              required: true
+                            Wy:
+                              type: number
+                              required: true
+                    twoPointWBCapabilities:
+                      type: map
+                      mapping:
+                        redGain:
+                          type: map
+                          required: true
+                          mapping:
+                            minValue:
+                              type: int
+                              required: true
+                            maxValue:
+                              type: int
+                              required: true
+                            stepValue:
+                              type: map
+                              required: true
+                              mapping:
+                                value:
+                                  type: int
+                                  required: true
+                        redOffset:
+                          type: map
+                          required: true
+                          mapping:
+                            minValue:
+                              type: int
+                              required: true
+                            maxValue:
+                              type: int
+                              required: true
+                            stepValue:
+                              type: map
+                              required: true
+                              mapping:
+                                value:
+                                  type: int
+                                  required: true
+                        greenGain:
+                          type: map
+                          required: true
+                          mapping:
+                            minValue:
+                              type: int
+                              required: true
+                            maxValue:
+                              type: int
+                              required: true
+                            stepValue:
+                              type: map
+                              required: true
+                              mapping:
+                                value:
+                                  type: int
+                                  required: true
+                        greenOffset:
+                          type: map
+                          required: true
+                          mapping:
+                            minValue:
+                              type: int
+                              required: true
+                            maxValue:
+                              type: int
+                              required: true
+                            stepValue:
+                              type: map
+                              required: true
+                              mapping:
+                                value:
+                                  type: int
+                                  required: true
+                        blueGain:
+                          type: map
+                          required: true
+                          mapping:
+                            minValue:
+                              type: int
+                              required: true
+                            maxValue:
+                              type: int
+                              required: true
+                            stepValue:
+                              type: map
+                              required: true
+                              mapping:
+                                value:
+                                  type: int
+                                  required: true
+                        blueOffset:
+                          type: map
+                          required: true
+                          mapping:
+                            minValue:
+                              type: int
+                              required: true
+                            maxValue:
+                              type: int
+                              required: true
+                            stepValue:
+                              type: map
+                              required: true
+                              mapping:
+                                value:
+                                  type: int
+                                  required: true
+                    multiPointWBCapabilities:
+                      type: map
+                      mapping:
+                        r:
+                          type: map
+                          required: true
+                          mapping:
+                            minValue:
+                              type: int
+                              required: true
+                            maxValue:
+                              type: int
+                              required: true
+                        g:
+                          type: map
+                          required: true
+                          mapping:
+                            minValue:
+                              type: int
+                              required: true
+                            maxValue:
+                              type: int
+                              required: true
+                        b:
+                          type: map
+                          required: true
+                          mapping:
+                            minValue:
+                              type: int
+                              required: true
+                            maxValue:
+                              type: int
+                              required: true
+                    colourManagementSettingsBounds:
+                      type: map
+                      mapping:
+                        minBound:
+                          type: map
+                          required: true
+                          mapping:
+                            redHue:
+                              type: int
+                              required: true
+                            redSaturation:
+                              type: int
+                              required: true
+                            redLuminance:
+                              type: int
+                              required: true
+                            greenHue:
+                              type: int
+                              required: true
+                            greenSaturation:
+                              type: int
+                              required: true
+                            greenLuminance:
+                              type: int
+                              required: true
+                            blueHue:
+                              type: int
+                              required: true
+                            blueSaturation:
+                              type: int
+                              required: true
+                            blueLuminance:
+                              type: int
+                              required: true
+                            yellowHue:
+                              type: int
+                              required: true
+                            yellowSaturation:
+                              type: int
+                              required: true
+                            yellowLuminance:
+                              type: int
+                              required: true
+                            cyanHue:
+                              type: int
+                              required: true
+                            cyanSaturation:
+                              type: int
+                              required: true
+                            cyanLuminance:
+                              type: int
+                              required: true
+                            magentaHue:
+                              type: int
+                              required: true
+                            magentaSaturation:
+                              type: int
+                              required: true
+                            magentaLuminance:
+                              type: int
+                              required: true
+                        maxBound:
+                          type: map
+                          required: true
+                          mapping:
+                            redHue:
+                              type: int
+                              required: true
+                            redSaturation:
+                              type: int
+                              required: true
+                            redLuminance:
+                              type: int
+                              required: true
+                            greenHue:
+                              type: int
+                              required: true
+                            greenSaturation:
+                              type: int
+                              required: true
+                            greenLuminance:
+                              type: int
+                              required: true
+                            blueHue:
+                              type: int
+                              required: true
+                            blueSaturation:
+                              type: int
+                              required: true
+                            blueLuminance:
+                              type: int
+                              required: true
+                            yellowHue:
+                              type: int
+                              required: true
+                            yellowSaturation:
+                              type: int
+                              required: true
+                            yellowLuminance:
+                              type: int
+                              required: true
+                            cyanHue:
+                              type: int
+                              required: true
+                            cyanSaturation:
+                              type: int
+                              required: true
+                            cyanLuminance:
+                              type: int
+                              required: true
+                            magentaHue:
+                              type: int
+                              required: true
+                            magentaSaturation:
+                              type: int
+                              required: true
+                            magentaLuminance:
+                              type: int
+                              required: true
+                    toneMappingSettingsCapabilities:
+                      type: map
+                      mapping:
+                        modeLevelCapabilities:
+                          type: map
+                          required: true
+                          mapping:
+                            entries:
+                              type: seq
+                              required: true
+                              sequence:
+                              - type: map
+                                mapping:
+                                  toneMappingMode:
+                                    type: str
+                                    required: true
+                                    desc: AIDL enum com.rdk.hal.panel.ToneMappingMode
+                                    enum:
+                                    - TONE_MAPPING_INVALID
+                                    - TONE_MAPPING_DYNAMIC
+                                    - TONE_MAPPING_CLIPPING
+                                    - TONE_MAPPING_STATIC
+                                  numSupportedLevels:
+                                    type: int
+                                    required: true
+                                  supportedValues:
+                                    type: seq
+                                    required: true
+                                    sequence:
+                                    - type: str
+                                      desc: AIDL enum com.rdk.hal.panel.ToneMappingLevel
+                                      enum:
+                                      - TONE_MAPPING_LEVEL_INVALID
+                                      - TONE_MAPPING_LEVEL_NOT_APPLICABLE
+                                      - TONE_MAPPING_LEVEL_LOW
+                                      - TONE_MAPPING_LEVEL_MEDIUM
+                                      - TONE_MAPPING_LEVEL_HIGH
+                pqParamPictureModeCapabilities:
                   type: seq
-                  required: true
                   sequence:
                   - type: map
                     mapping:
@@ -150,21 +684,33 @@ mapping:
                                   type: seq
                                   required: true
                                   sequence:
-                                  - type: str
-                                    desc: AIDL enum com.rdk.hal.AVSource
-                                    enum:
-                                    - AUTO
-                                    - UNKNOWN
-                                    - IP
-                                    - TUNER
-                                    - SYSTEM
-                                    - HDMI_1
-                                    - HDMI_2
-                                    - HDMI_3
-                                    - HDMI_4
-                                    - HDMI_5
-                                    - COMPOSITE_1
-                                    - COMPOSITE_2
-                                    - COMPOSITE_3
-                                    - COMPOSITE_4
-                                    - COMPOSITE_5
+                                  - type: map
+                                    mapping:
+                                      type:
+                                        type: str
+                                        required: true
+                                      instance:
+                                        type: str
+                supportedValues:
+                  type: map
+                  mapping:
+                    supportedStringValues:
+                      type: seq
+                      sequence:
+                      - type: str
+                    supportedDvCalibrationValues:
+                      type: seq
+                      sequence:
+                      - type: any
+                    supportedTwoPointWBValues:
+                      type: seq
+                      sequence:
+                      - type: str
+                    supportedMultiPointWBValues:
+                      type: seq
+                      sequence:
+                      - type: str
+                    supportedColourManagementSettingsValues:
+                      type: seq
+                      sequence:
+                      - type: any

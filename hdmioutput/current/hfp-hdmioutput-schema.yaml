@@ -286,6 +286,7 @@ mapping:
                 - HDR10
                 - HDR10_PLUS
                 - DOLBY_VISION
+                - SDR
             supportsForcedHDROutputModes:
               type: bool
               required: true

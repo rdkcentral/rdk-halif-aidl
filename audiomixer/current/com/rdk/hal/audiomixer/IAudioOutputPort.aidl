@@ -18,13 +18,14 @@
  */
 package com.rdk.hal.audiomixer;
 
+import com.rdk.hal.PropertyValue;
+import com.rdk.hal.audiomixer.ActiveOutputFormat;
 import com.rdk.hal.audiomixer.IAudioOutputPortController;
 import com.rdk.hal.audiomixer.IAudioOutputPortControllerListener;
 import com.rdk.hal.audiomixer.IAudioOutputPortListener;
 import com.rdk.hal.audiomixer.OutputPortCapabilities;
 import com.rdk.hal.audiomixer.OutputPortProperty;
 import com.rdk.hal.audiomixer.State;
-import com.rdk.hal.PropertyValue;
 
 /**
  * @brief    Audio Output Port HAL interface.
@@ -53,7 +54,6 @@ import com.rdk.hal.PropertyValue;
  */
 @VintfStability
 interface IAudioOutputPort {
-
     /**
      * @brief    Returns this port's static and property capabilities.
      *
@@ -176,4 +176,22 @@ interface IAudioOutputPort {
      */
     boolean unregisterEventListener(in IAudioOutputPortListener audioOutputPortEventListener);
 
+    /**
+     * @brief    Gets the audio this port is emitting now.
+     *
+     *           Does not require ownership and is available in any state.
+     *           Changes are delivered whole by
+     *           IAudioOutputPortListener.onActiveOutputFormatChanged().
+     *
+     * @returns  The active format, or null when the port is emitting
+     *           nothing: CONNECTION_STATE is not CONNECTED on a port with
+     *           connection detection, the port is disabled, or the mixer is
+     *           not STARTED. A non-hotplug port (e.g. SPEAKERS) that declares
+     *           CONNECTION_STATE and reports UNKNOWN is always connected,
+     *           and UNKNOWN does not make this null.
+     *
+     * @see ActiveOutputFormat
+     * @see OutputPortProperty.OUTPUT_FORMAT
+     */
+    @nullable ActiveOutputFormat getActiveOutputFormat();
 }

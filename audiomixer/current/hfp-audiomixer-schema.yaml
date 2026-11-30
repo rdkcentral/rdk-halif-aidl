@@ -649,7 +649,14 @@ mapping:
                               enabled:
                                 type: bool
                                 required: true
+            dolbyMs12AudioProfiles:
+              type: seq
+              sequence:
+              - type: str
             supportsAudioCapture:
+              type: bool
+              required: true
+            supportsDolbyAtmos:
               type: bool
               required: true
             supportedChannelLayouts:

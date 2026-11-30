@@ -31,3 +31,454 @@ mapping:
       interfaceVersion:
         type: str
         required: true
+      frontend:
+        type: map
+        required: true
+        mapping:
+          supportedFrontendTypes:
+            type: seq
+            required: true
+            sequence:
+            - type: str
+              desc: AIDL enum com.rdk.hal.broadcast.frontend.FrontendType
+              enum:
+              - UNDEFINED
+              - ATSC
+              - DVB_C
+              - DVB_S
+              - DVB_T
+          signalInfoProperties:
+            type: seq
+            required: true
+            sequence:
+            - type: str
+              desc: AIDL enum com.rdk.hal.broadcast.frontend.SignalInfoProperty
+              enum:
+              - UNDEFINED
+              - FRONTEND_TYPE
+              - ACTUAL_FREQUENCY
+              - DEMOD_LOCK
+              - RF_LOCK
+              - RF_LEVEL
+              - CNR
+              - BER
+              - PRE_BER
+              - UNCORRECTED_ERRORS
+              - SSI
+              - SQI
+              - PLP_ID
+              - PLP_IDS
+              - T2_SYSTEM_ID
+              - MODULATION
+              - GUARD_INTERVAL
+              - TRANSMISSION_MODE
+              - BANDWIDTH
+              - SYMBOL_RATE
+              - DVB_T_STANDARD
+              - DVB_S_STANDARD
+              - CODE_RATE
+              - DVB_C_ANNEX
+              - SPECTRAL_INVERSION
+              - ROLL_OFF
+              - DVB_T_HIERARCHY
+              - DVB_T_MISO
+              - DVB_S_PILOT
+              - DVB_S_PLS_MODE
+              - DVB_S_PLS_CODE
+              - DVB_S_INPUT_STREAM_ID
+          dvbT:
+            type: map
+            required: true
+            mapping:
+              bandwidths:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbTBandwidth
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - MHZ_1_712
+                  - MHZ_5
+                  - MHZ_6
+                  - MHZ_7
+                  - MHZ_8
+                  - MHZ_10
+              dvbTStandards:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbTStandard
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - T
+                  - T2
+              constellations:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbTConstellation
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - QPSK
+                  - QAM_16
+                  - QAM_64
+                  - QAM_128
+                  - QAM_256
+              codeRates:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.Value
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - CR_1_2
+                  - CR_2_3
+                  - CR_3_4
+                  - CR_3_5
+                  - CR_4_5
+                  - CR_5_6
+                  - CR_7_8
+              guardIntervals:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbTGuardInterval
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - GI_1_4
+                  - GI_1_8
+                  - GI_1_16
+                  - GI_1_32
+                  - GI_1_128
+                  - GI_19_128
+                  - GI_19_256
+              transmissionModes:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbTTransmissionMode
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - MODE_2K
+                  - MODE_4K
+                  - MODE_8K
+                  - MODE_1K
+                  - MODE_16K
+                  - MODE_32K
+                  - MODE_8K_E
+                  - MODE_16K_E
+                  - MODE_32K_E
+              inversions:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.SpectralInversion
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - NORMAL
+                  - INVERTED
+              hierarchies:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbTHierarchy
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - NONE
+                  - ALPHA_1
+                  - ALPHA_2
+                  - ALPHA_4
+              misoModes:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbTMiso
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - SISO
+                  - MISO
+          dvbC:
+            type: map
+            required: true
+            mapping:
+              isAutoSymbolRateSupported:
+                type: bool
+                required: true
+              bandwidths:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbCBandwidth
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - MHZ_5
+                  - MHZ_6
+                  - MHZ_7
+                  - MHZ_8
+              dvbCAnnexes:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbCAnnex
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - A
+                  - B
+                  - C
+              modulations:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbCModulation
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - QAM_16
+                  - QAM_32
+                  - QAM_64
+                  - QAM_128
+                  - QAM_256
+              codeRates:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbCCodeRate
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - CR_1_2
+                  - CR_2_3
+                  - CR_3_4
+                  - CR_3_5
+                  - CR_4_5
+                  - CR_5_6
+                  - CR_6_7
+                  - CR_8_9
+                  - CR_9_10
+              inversions:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.SpectralInversion
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - NORMAL
+                  - INVERTED
+          dvbS:
+            type: map
+            required: true
+            mapping:
+              isAutoSymbolRateSupported:
+                type: bool
+                required: true
+              isInputStreamIdSupported:
+                type: bool
+                required: true
+              dvbSStandards:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbSStandard
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - S
+                  - S2
+                  - S2X
+              modulations:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbSModulation
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - QPSK
+                  - PSK_8
+                  - PSK_16
+                  - PSK_32
+                  - APSK_8
+                  - APSK_16
+                  - APSK_32
+                  - APSK_64
+                  - APSK_128
+                  - APSK_256
+              innerFecs:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbSInnerFec
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - FEC_1_2
+                  - FEC_1_3
+                  - FEC_1_4
+                  - FEC_1_5
+                  - FEC_2_3
+                  - FEC_2_5
+                  - FEC_2_9
+                  - FEC_3_4
+                  - FEC_3_5
+                  - FEC_4_5
+                  - FEC_4_15
+                  - FEC_5_6
+                  - FEC_7_8
+                  - FEC_7_9
+                  - FEC_7_10
+                  - FEC_7_15
+                  - FEC_8_9
+                  - FEC_8_15
+                  - FEC_9_10
+                  - FEC_11_15
+                  - FEC_11_20
+                  - FEC_11_45
+                  - FEC_13_18
+                  - FEC_14_45
+                  - FEC_23_36
+                  - FEC_25_36
+                  - FEC_26_45
+                  - FEC_28_45
+                  - FEC_32_45
+                  - FEC_77_90
+              rollOffs:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbSRollOff
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - ROLL_OFF_0_35
+                  - ROLL_OFF_0_25
+                  - ROLL_OFF_0_20
+                  - ROLL_OFF_0_15
+                  - ROLL_OFF_0_10
+                  - ROLL_OFF_0_05
+              pilots:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbSPilot
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - ON
+                  - OFF
+              plsModes:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.DvbSPlsMode
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - ROOT
+                  - GOLD
+                  - COMBO
+              inversions:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.SpectralInversion
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - NORMAL
+                  - INVERTED
+          atsc:
+            type: map
+            required: true
+            mapping:
+              modulations:
+                type: seq
+                required: true
+                sequence:
+                - type: str
+                  desc: AIDL enum com.rdk.hal.broadcast.frontend.AtscModulation
+                  enum:
+                  - UNDEFINED
+                  - AUTO
+                  - VSB_8
+                  - VSB_16
+      demux:
+        type: map
+        required: true
+        mapping:
+          acceptsDataFromSoftware:
+            type: bool
+            required: true
+          acceptsDataFromHardware:
+            type: bool
+            required: true
+          canHoldBackData:
+            type: bool
+            required: true
+          supportedFilters:
+            type: seq
+            required: true
+            sequence:
+            - type: map
+              mapping:
+                filterType:
+                  type: str
+                  required: true
+                  desc: AIDL enum com.rdk.hal.broadcast.demux.FilterType
+                  enum:
+                  - UNDEFINED
+                  - MPEG2TS_DATA
+                  - MPEG2TS_CLOCK
+                  - MPEG2TS_VIDEO
+                  - MPEG2TS_AUDIO
+                  - MPEG2TS_SUPPLEMENTARY_AUDIO
+                maxInstances:
+                  type: int
+                  required: true
+      ca:
+        type: map
+        required: true
+        mapping:
+          supportedPowerControl:
+            type: seq
+            required: true
+            sequence:
+            - type: str
+              desc: AIDL enum com.rdk.hal.broadcast.ca.PowerControl
+              enum:
+              - UNDEFINED
+              - NONE
+              - SHARED
+              - DEDICATED

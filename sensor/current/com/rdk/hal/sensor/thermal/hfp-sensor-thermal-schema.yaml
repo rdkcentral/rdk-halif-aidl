@@ -86,16 +86,9 @@ mapping:
                 shutdown_min_downtime_s:
                   type: int
                   required: true
-                recovery:
-                  type: map
+                max_state_events_per_minute:
+                  type: int
                   required: true
-                  mapping:
-                    strategy:
-                      type: str
-                      required: true
-                    min_cooldown_seconds:
-                      type: int
-                      required: true
             vendor:
               type: map
               required: true

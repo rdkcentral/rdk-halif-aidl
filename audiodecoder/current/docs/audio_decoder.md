@@ -314,6 +314,39 @@ Where the client has knowledge of PTS discontinuities in the audio stream, it sh
 
 The decoder resets its PTS tracking and interpolation state before decoding the first [AV Buffer](../avbuffer/av_buffer.md) passed after the call, and does not interpolate timestamps across the discontinuity. Buffers passed before the call are decoded and output as normal. The first frame output from buffers passed after the call carries `FrameMetadata.discontinuity = true`.
 
+## Mid-Stream Format Changes
+
+An **in-codec** format change — the sample rate or channel count changing without a change of codec, for example AAC 44.1 kHz stereo becoming 48 kHz 5.1 — is absorbed by the decoder while it remains in `State::STARTED`. No `stop()` / `start()` cycle is required, no `flush()`, and no call from the client.
+
+**The decoder detects the change from the bitstream.** The codecs that can present an in-codec format change carry it in-band: AAC in the ADTS header or AudioSpecificConfig, AC-3 and E-AC-3 in the syncframe (`fscod`, `acmod`), MP3 in the frame header. The decoder therefore holds the authoritative values before the client could supply them.
+
+Opus is the exception, and needs no detection: its decoded output is always 48 kHz regardless of the source, so an Opus stream cannot present a mid-stream sample-rate change. The `input sample rate` field in the identification header records the original source rate for information only and is not the output rate. Channel count is fixed for the stream by the same header.
+
+**The change surfaces on the output side.** Frame metadata is delivered with the first decoded frame after `start()`, the first after `flush()`, and whenever it changes — so a format change is one of the occasions on which `FrameMetadata` is delivered. The first frame produced under the new format carries a non-null `FrameMetadata` whose `metadata` field holds the new `sampleRate`, `numChannels` and `channelTypes`. Frames after it carry null until some part of the frame metadata changes again, so the client retains the last values it was given. That delivery is the notification; there is no separate signal to subscribe to.
+
+`setAudioFormat()` is a **setup-time hint**, valid in `State::READY`. It supplies container-derived values for codecs whose codec-specific data does not carry them, so the decoder can size its output before the first frame arrives. It is not a runtime reconfiguration call.
+
+`signalDiscontinuity()` covers PTS discontinuities and carries no format information.
+
+```mermaid
+sequenceDiagram
+    participant MW as Middleware
+    participant Dec as IAudioDecoderController
+    participant Listener as IAudioDecoderControllerListener
+    Note over MW,Listener: Mid-session. The 44.1 kHz stereo format was<br/>delivered on the first frame after start().
+    MW->>Dec: decodeBufferWithMetadata(handleN, {pts, ...})
+    Note right of Dec: still 44.1 kHz stereo — format unchanged
+    Dec-->>Listener: onFrameOutput(nsPresentationTime, frameAVBufferHandle, metadata=null)
+    MW->>Dec: decodeBufferWithMetadata(handleN+1, {pts, ...})
+    Note right of Dec: 48 kHz 5.1 detected in the bitstream
+    Dec-->>Listener: onFrameOutput(nsPresentationTime, frameAVBufferHandle, metadata=FrameMetadata{metadata=PCMMetadata{sampleRate=48000, numChannels=6, ...}})
+    Note over MW: Non-null metadata is the notification — client retains the new format
+    MW->>Dec: decodeBufferWithMetadata(handleN+2, {pts, ...})
+    Dec-->>Listener: onFrameOutput(nsPresentationTime, frameAVBufferHandle, metadata=null)
+```
+
+A **codec** change — AAC to AC-3, say — is out of scope. The decoder backend itself must be reconfigured, so those require `stop()` → `setAudioFormat()` → `start()`.
+
 ## End of Stream Signalling
 
 End-of-stream is a discrete signal, not a per-buffer flag. The client drives it with `IAudioDecoderController.signalEndOfStream()` and observes completion through `IAudioDecoderControllerListener.onEndOfStream()`. Audio EOS is always client-signalled - no supported audio elementary stream (MP3, AAC, AC-3/E-AC-3, Opus, Vorbis) carries an in-bitstream EOS marker, so `FrameMetadata.bitstreamEOS` is always false for audio.
@@ -322,7 +355,9 @@ End-of-stream is a discrete signal, not a per-buffer flag. The client drives it 
 
 This is distinct from `stop()` and `flush()`, which abruptly discard any held frames. `signalEndOfStream()` drains them: the HAL decodes and emits every held frame in presentation order via `onFrameOutput()` (each with its `FrameMetadata`), dropping none.
 
-**Output side:** after the final `onFrameOutput()` of the drained session, the HAL fires `IAudioDecoderControllerListener.onEndOfStream()` exactly once. It is delivered on the same listener and ordered in-band - it follows the last frame on the same ordered callback channel. After this callback the decoder remains in `State::STARTED` but is drained; no further `onFrameOutput()` is delivered until `flush()` or `stop()` + `start()`.
+**Output side:** after the final `onFrameOutput()` of the drained session, the HAL fires `IAudioDecoderControllerListener.onEndOfStream()` exactly once. It is delivered on the same listener and ordered in-band - it follows the last frame on the same ordered callback channel. After this callback the decoder remains in `State::STARTED` but is drained; no further `onFrameOutput()` is delivered until `flush(false)`, or `flush(true)` or `stop()` followed by `start()`.
+
+**Flush during a pending EOS:** if the client calls `flush()` after `signalEndOfStream()` but before `onEndOfStream()` has fired - for example a flushing seek that arrives while the decoder is still draining - the flush takes effect normally: input buffers not yet decoded are freed and any held frames are discarded rather than drained, so no new `onFrameOutput()` is issued for the pre-flush segment. A callback the HAL issued before the flush may still arrive after it, and its buffer is the client's (see [audio-decoder-states](#audio-decoder-states)). The requested end-of-stream is still honoured: the HAL fires `onEndOfStream()` exactly once after the flush completes. The flush completes first: the decoder has entered `State::STARTED` (reset=false) or `State::READY` (reset=true) and sent the `onStateChanged()` that ends `FLUSHING` before it sends `onEndOfStream()`. The two callbacks are on separate listeners (`IAudioDecoderEventListener` and `IAudioDecoderControllerListener`), so a client must not rely on receiving them in that order; the state is settled by the time the EOS is sent.
 
 Behaviour is identical in tunnelled and non-tunnelled modes. In tunnelled mode the decoder→sink data flow is vendor-internal, so the vendor propagates the EOS signal from decoder to sink. The middleware observes the same sequencing in both modes: `decoder.onEndOfStream()` (decode complete) followed by `sink.onEndOfStream(nsPresentationTime)` (presentation complete) with the correct presentation timing.
 
@@ -537,30 +572,40 @@ The Audio Decoder HAL follows the standard Session State Management paradigm.
 
 When an Audio Decoder session enters a `FLUSHING` or `STOPPING` transitory state it shall free any AV buffers it is holding.
 
+| Buffer | Owner when `flush()` or `stop()` is called | Outcome |
+| --- | --- | --- |
+| Input buffer accepted by `decodeBufferWithMetadata()`, not yet decoded | HAL | Freed by the HAL. |
+| Output buffer with no `onFrameOutput()` yet issued | HAL | Freed by the HAL and never delivered. |
+| Output buffer whose `onFrameOutput()` has been issued, including a callback still in flight | Client, until accepted by the sink | Not freed by the HAL: the client frees it with `IAVBuffer.free()` or passes it to the sink. |
+| Output buffer accepted by `queueAudioFrame()` | Sink | Owned by the sink; the client has no further access and does not free it. |
+| Tunnelled output (`frameAVBufferHandle == -1`) | Vendor layer | Discarded inside the vendor layer. |
+
+Once `flush()` or `stop()` returns, the HAL issues no `onFrameOutput()` for data submitted before the call. Ownership passes when the HAL issues `onFrameOutput()`. The listener is `oneway`, so a callback issued before the return can still arrive after it; the client owns that buffer and frees it if it no longer needs it.
+
 The sequence diagram below shows the behavior of the callbacks.
 
 ```mermaid
 sequenceDiagram
     %% --- RDK Audio Decoder ---
-    box rgb(30,136,229) RDK Audio Decoder 
+    box rgb(30,136,229) RDK Audio Decoder
         participant Client as RDK Client
         participant IAudioDecoderEventListener as IAudioDecoderEventListener
         participant IAudioDecoderControllerListener as IAudioDecoderControllerListener
     end
-    
+
     %% --- Audio Decoder Server ---
     box rgb(249,168,37) Audio Decoder Server
         participant ADC as IAudioDecoder
         participant Controller as IAudioDecoderController
     end
-    
+
     %% --- Audio AV Buffer ---
     box rgb(67,160,71) Audio AV Buffer
         participant IAVBuffer as IAVBuffer
     end
 
     Client->>ADC: registerEventListener(IAudioDecoderEventListener)
-    
+
     Note over ADC: open() transitions from CLOSED → OPENING → READY
     Client->>ADC: open(IAudioDecoderControllerListener)
     ADC-->>IAudioDecoderEventListener: onStateChanged(CLOSED → OPENING)
@@ -579,8 +624,8 @@ sequenceDiagram
     Controller-->>IAudioDecoderControllerListener: onFrameOutput(pts, frameBufferHandle=1000, metadata)
     Controller->>IAVBuffer: free(bufferHandle=1)
 
-    Note over ADC: flush() transitions from STARTED → FLUSHING → STARTED
-    Client->>Controller: flush()
+    Note over ADC: flush(reset=false) transitions from STARTED → FLUSHING → STARTED<br>flush(reset=true) ends FLUSHING → READY; start() before further input
+    Client->>Controller: flush(reset=false)
     ADC-->>IAudioDecoderEventListener: onStateChanged(STARTED → FLUSHING)
     Controller->>IAVBuffer: free(bufferHandle=2)
     ADC-->>IAudioDecoderEventListener: onStateChanged(FLUSHING → STARTED)
