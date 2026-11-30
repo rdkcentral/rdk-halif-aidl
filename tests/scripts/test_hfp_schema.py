@@ -42,6 +42,20 @@ class DoubleFields(SchemaFixture):
         self.assertEqual(text.count("type: int"), 1)
 
 
+class InvalidReferenceMembers(SchemaFixture):
+    def test_stale_member_is_reported(self):
+        self.generate("demo:\n  supportedKinds:\n    - A\n    - GONE\n")
+        problems = hfp_schema._CTX["problems"]
+        self.assertEqual(len(problems), 1)
+        self.assertIn("GONE", problems[0])
+        self.assertIn("Kind", problems[0])
+
+    def test_valid_members_report_nothing(self):
+        text = self.generate("demo:\n  supportedKinds:\n    - A\n")
+        self.assertEqual(hfp_schema._CTX["problems"], [])
+        self.assertIn("AIDL enum com.rdk.hal.demo.Kind", text)
+
+
 class ReleaseNeedsFiles(unittest.TestCase):
     def test_release_without_files_is_rejected(self):
         with self.assertRaises(SystemExit) as cm:

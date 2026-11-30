@@ -204,6 +204,17 @@ def resolve_enum(values, key, scopes):
         if len(tied) > 1 and not named and any(set(f[1]) != set(tied[0][1]) for f in tied):
             return None
         return pool[0]
+    # No enum holds every value. If one is named like the key, the reference
+    # HFP lists members it does not have: report them, never drop the check.
+    for enums in scopes:
+        named = [(n, m) for n, m in enums.items()
+                 if hint and singular(n.rsplit(".", 1)[-1]) in hint]
+        if named:
+            name, members = named[0]
+            bad = sorted(values - set(members))
+            _CTX["problems"].append(
+                f"{key}: not members of AIDL enum {name}: {', '.join(bad)}")
+            return None
     return None
 
 

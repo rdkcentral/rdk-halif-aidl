@@ -46,7 +46,7 @@ panel:                  # Component object begins
     - SATURATION
     - HUE
     - MANUAL_BACKLIGHT
-    - GAMMA
+    - SDR_GAMMA
     - COLOR_TEMPERATURE
     - DIMMING_MODE
     - DIMMING_LEVEL
@@ -317,7 +317,7 @@ panel:                  # Component object begins
         minValue: 0
         maxValue: 100
         pictureModeCapabilities: *pqContexts
-    - GAMMA:
+    - SDR_GAMMA:
         isGlobal: false
         minValue: 0
         maxValue: 100
