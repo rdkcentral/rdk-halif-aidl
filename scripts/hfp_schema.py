@@ -162,6 +162,23 @@ def enum_scopes(hfp_path):
     return scopes
 
 
+# State for the schema being generated: problems found in the reference HFP
+# (reported, not silently dropped) and the names of AIDL double fields.
+_CTX = {"problems": [], "doubles": set()}
+
+
+def double_fields(hfp_path):
+    """Names of fields the module's AIDL declares `double` or `double[]`."""
+    parts = hfp_path.relative_to(REPO_ROOT).parts
+    current = REPO_ROOT.joinpath(*parts[:parts.index("current") + 1])
+    names = set()
+    for path in current.rglob("*.aidl"):
+        text = re.sub(r"/\*.*?\*/", "", path.read_text(errors="replace"), flags=re.S)
+        text = re.sub(r"//[^\n]*", "", text)
+        names.update(re.findall(r"^\s*double(?:\[\])?\s+(\w+)\s*;", text, re.M))
+    return names
+
+
 def singular(word):
     word = word.lower()
     for prefix in ("supported", "available"):
@@ -340,6 +357,8 @@ def to_rule(shape, key, scopes, required):
         rule["type"] = "any"
     elif kind == "scalar":
         rule["type"] = scalar_type(shape["types"])
+        if rule["type"] == "int" and key in _CTX["doubles"]:
+            rule["type"] = "number"
         if rule["type"] == "str":
             enum = resolve_enum(shape["values"], key, scopes)
             if enum:
@@ -371,6 +390,7 @@ def to_rule(shape, key, scopes, required):
 
 def generate_schema(hfp_path):
     data = load(hfp_path)
+    _CTX["doubles"] = double_fields(hfp_path)
     shape = infer(data)
     if set(shape["fields"]) & set(DECODER_COMPONENTS):
         add_operational_mode(shape)
@@ -396,9 +416,14 @@ def schema_path(hfp_path):
 
 def cmd_generate(check):
     stale = 0
+    problems = 0
     for hfp in reference_hfps():
         out = schema_path(hfp)
+        _CTX["problems"] = []
         text = generate_schema(hfp)
+        for msg in _CTX["problems"]:
+            print(f"error: {hfp.relative_to(REPO_ROOT)}: {msg}")
+            problems += 1
         old = out.read_text() if out.exists() else ""
         rel = out.relative_to(REPO_ROOT)
         if text == old:
@@ -411,10 +436,13 @@ def cmd_generate(check):
         else:
             out.write_text(text)
             print(f"wrote: {rel}")
+    if problems:
+        print(f"\n{problems} reference HFP value(s) not in their AIDL enum; "
+              "fix the HFP or the AIDL")
     if check and stale:
         print(f"\n{stale} schema(s) out of date; run scripts/validate_hfp.sh --generate")
         return 1
-    return 0
+    return 1 if problems else 0
 
 
 def find_schema(hfp_path, release):

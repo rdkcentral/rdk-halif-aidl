@@ -67,7 +67,7 @@ mapping:
         type: seq
         required: true
         sequence:
-        - type: int
+        - type: number
       pictureModeCapabilities:
         type: seq
         required: true

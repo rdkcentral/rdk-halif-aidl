@@ -34,6 +34,14 @@ class SchemaFixture(unittest.TestCase):
         return hfp_schema.generate_schema(hfp)
 
 
+class DoubleFields(SchemaFixture):
+    def test_double_array_accepts_fractions(self):
+        text = self.generate("demo:\n  ratesHz:\n    - 50\n    - 60\n  count: 3\n")
+        self.assertIn("type: number", text)
+        # the int field stays an int
+        self.assertEqual(text.count("type: int"), 1)
+
+
 class ReleaseNeedsFiles(unittest.TestCase):
     def test_release_without_files_is_rejected(self):
         with self.assertRaises(SystemExit) as cm:
