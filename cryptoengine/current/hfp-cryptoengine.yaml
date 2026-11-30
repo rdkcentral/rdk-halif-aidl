@@ -36,7 +36,10 @@ cryptoengine:
 
   # Largest ciphertext (bytes) one streaming AES-GCM / ChaCha20-Poly1305
   # decryption accepts; the engine holds it until the tag verifies.
-  maxAeadDecryptBytes: 1048576
+  # 256 KiB: finish() returns the whole plaintext in one Binder reply, so
+  # the limit must keep that reply within the Binder transaction buffer
+  # (under 1 MiB by default in libbinder, shared by all transactions).
+  maxAeadDecryptBytes: 262144
 
   # Supported algorithms
   supportedAlgorithms:

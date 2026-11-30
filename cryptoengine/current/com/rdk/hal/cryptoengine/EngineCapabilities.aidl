@@ -54,6 +54,10 @@ parcelable EngineCapabilities {
      * Largest ciphertext, in bytes, one streaming authenticated decryption
      * (AES-GCM, ChaCha20-Poly1305) accepts. The engine holds the whole
      * message until the tag verifies; see ICryptoOperation.update().
+     * finish() returns the whole plaintext in one Binder reply, so an
+     * implementation shall set this limit so that reply stays within the
+     * Binder transaction buffer (under 1 MiB by default in libbinder).
+     * The reference value is 262144 (256 KiB).
      */
     int maxAeadDecryptBytes = 0;
     /** Supported padding modes. */

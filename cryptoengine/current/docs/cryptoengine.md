@@ -63,7 +63,7 @@ The engine supports:
 | HAL.CE.5 | `generateRandom()` shall use the platform hardware RNG when available. | Fallback to software CSPRNG is acceptable. |
 | HAL.CE.6 | GCM authentication tag verification failure shall return `EX_SERVICE_SPECIFIC`. | Must not return partial plaintext on tag failure. |
 | HAL.CE.7 | After `finish()` or `abort()`, the `ICryptoOperation` handle shall be invalidated. | Further calls to `update()`/`finish()` return `EX_ILLEGAL_STATE`. |
-| HAL.CE.8 | Streaming authenticated decryption (AES-GCM, ChaCha20-Poly1305) shall release no plaintext before the tag verifies: `update()` returns empty, `finish()` returns the whole plaintext. | Messages above `maxAeadDecryptBytes` are rejected with `EX_ILLEGAL_ARGUMENT`. |
+| HAL.CE.8 | Streaming authenticated decryption (AES-GCM, ChaCha20-Poly1305) shall release no plaintext before the tag verifies: `update()` returns empty, `finish()` returns the whole plaintext. | Messages above `maxAeadDecryptBytes` are rejected with `EX_ILLEGAL_ARGUMENT`. The limit shall keep the `finish()` reply within the Binder transaction buffer (under 1 MiB by default in libbinder); the reference value is 262144 (256 KiB). |
 | HAL.CE.9 | An algorithm, digest, curve or key derivation that the platform does not advertise in its HFP shall be rejected with `EX_UNSUPPORTED_OPERATION`. | Vendor-owned items (NFLX-DH, CMAC, CMAC KDF) and SHA-3 are optional; see [Vendor-owned and optional](#vendor-owned-and-optional). |
 
 ---

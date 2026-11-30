@@ -223,8 +223,11 @@ interface IKeyVaultController {
      * The previous versions are retained for decryption of existing data.
      * Operations use the latest version unless CryptoConfig.keyVersion
      * selects an older one, so a caller that may need to decrypt across a
-     * rotation records KeyDescriptor.keyVersion with the data it encrypts
-     * and passes it back on decrypt. The key version counter in the
+     * rotation reads KeyDescriptor.keyVersion, pins CryptoConfig.keyVersion
+     * to that version when it encrypts, and records the same version with
+     * the data to pin again on decrypt. Encrypting with keyVersion = -1
+     * could use a newer version than the one recorded if another caller
+     * rotates in between. The key version counter in the
      * KeyDescriptor is incremented.
      *
      * @param alias The alias of the key to rotate.
