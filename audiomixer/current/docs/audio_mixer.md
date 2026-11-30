@@ -490,7 +490,8 @@ caps.supportsAtmosLock      = false;  // dsSetAudioAtmosOutputMode() not support
 | `dsSetAudioAtmosOutputMode()`, which sets the MS12 Atmos lock; no capability bit | `supportsAtmosLock`: true where the platform supported that call |
 | None: no capability bit, and the SoC configures these at its defaults | `supportsDownmixMode`, `supportsCenterSpreadingEnabled`, `supportsActiveDownmixEnabled`: set from the MS12 support the platform actually has, as declared in its `hfp-audiomixer.yaml`; absence of a bit does not mean unsupported |
 
-Two bits have no confirmed counterpart in the MS12 2.6 DAP. The mappings below are provisional until [#839 audiomixer: confirm the Device Settings dsMS12SUPPORT_DolbyVolume and LEConfig capability mappings](https://github.com/rdkcentral/rdk-halif-aidl/issues/839) is resolved:
+Two bits have no confirmed counterpart in the MS12 2.6 DAP. The mappings below are
+provisional until each is checked against the MS12 IDK 2.6 documentation:
 
 - `dsMS12SUPPORT_LEConfig` (1 << 10) belongs to `dsEnableLEConfig()`, Loudness
   Equivalence, which older non-MS12 products required. It is not post gain.
@@ -498,6 +499,12 @@ Two bits have no confirmed counterpart in the MS12 2.6 DAP. The mappings below a
   Modeler replaces it in MS12 but is a different control, so
   `supportsVolumeModelerEnabled` is set from the platform's MS12 configuration, not
   from this bit.
+
+The Device Settings compression level has no confirmed counterpart either.
+`dsSetAudioCompression()` and `dsGetAudioCompression()` set a level from 0 to 10,
+while the DAP offers only `setDynamicRangeControlMode()` (`LINE` or `RF`). Whether
+that is a gap is open on Discussion
+[#608](https://github.com/rdkcentral/rdk-halif-aidl/discussions/608).
 
 The `MS12_AudioProfiles` list and its `ms12_audio_profiles.ini` names become
 `OutputPortCapabilities.dolbyMs12AudioProfiles`, selected through
