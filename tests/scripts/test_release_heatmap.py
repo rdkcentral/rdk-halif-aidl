@@ -155,6 +155,24 @@ class Render(unittest.TestCase):
                                       {"title": "0.25.0", "due": "2026-12-31T00:00:00Z"}], "now", root=EMPTY)
         self.assertIn("| 🟧 panel |", page)   # one Major PR anywhere in the row makes the component amber
 
+    def test_an_unclassified_pr_is_not_green(self):
+        def t(n, *effects):
+            return {"number": n, "open_prs": [{"effect": e} for e in effects], "milestone": "0.24.0"}
+        self.assertEqual(rh.cell_colour([t(1, "Minor"), t(2, None)]), "⬜")
+        self.assertEqual(rh.cell_colour([t(1, None), t(2, "Major")]), "🟧")
+        self.assertEqual(rh.cell_colour([t(1, "Minor")]), "🟩")
+
+    def test_an_unclassified_pr_leaves_its_ticket_unclassified(self):
+        t = {"effect": "Minor", "open_prs": [{"effect": None}]}
+        self.assertIsNone(rh.ticket_class(t))
+        self.assertEqual(rh.ticket_class({"effect": "Minor", "open_prs": []}), "Minor")
+
+    def test_a_retired_component_label_makes_no_row(self):
+        t = rh.classify(issue(1, labels=["component:flash"]), set(), "2026-11-03", None)
+        self.assertEqual(t["components"], ["(no component)"])
+        t = rh.classify(issue(2, labels=["component:flash", "component:panel"]), set(), "2026-11-03", None)
+        self.assertEqual(t["components"], ["panel"])
+
     def test_a_pr_closing_several_tickets_shows_once_per_cell(self):
         pr = {"number": 387, "state": "OPEN", "labels": {"nodes": [{"name": "New Interface"}]}}
         ts = [rh.classify(issue(n, labels=["component:crypto"], milestone="0.25.0", prs=[dict(pr, url="p387")]),

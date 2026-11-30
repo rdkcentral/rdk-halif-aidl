@@ -462,7 +462,9 @@ def classify(issue, maintainers, today, next_due, repo=REPO, dirs=None):
     # This checkout's metadata.yaml maps this repo's labels; another repo's labels are their own rows.
     if dirs is None:
         dirs = label_dirs() if repo == REPO else {}
-    comps = sorted({row_name(l, dirs) for l in labels if l.startswith("component:")})
+    # A retired component has no row: its tickets fall back as if they had no component label.
+    comps = sorted({row_name(l, dirs) for l in labels
+                    if l.startswith("component:") and l[len("component:"):] not in RETIRED})
     if not comps:
         # Repo-wide work has no component: its row comes from the scope or class label.
         comps = next(([row] for lbl, row in REPO_WIDE if lbl in labels), ["(no component)"])
@@ -650,10 +652,14 @@ def shield(label, message, colour):
 
 
 def ticket_class(t):
-    """The ticket's change class: the strongest of its open PRs' (only a PR sets the class, #1053),
-    else what its labels or the board say."""
-    classes = [p["effect"] for p in t.get("open_prs") or [] if p.get("effect") in pie.PRECEDENCE]
-    return min(classes, key=pie.PRECEDENCE.index) if classes else t.get("effect")
+    """The ticket's change class: the strongest of its open PRs' (only a PR sets the class, #1053).
+    With open PRs none of which is classified, it is unclassified too; with no open PR, it is what
+    its labels or the board say."""
+    prs = t.get("open_prs") or []
+    classes = [p["effect"] for p in prs if p.get("effect") in pie.PRECEDENCE]
+    if classes:
+        return min(classes, key=pie.PRECEDENCE.index)
+    return None if prs else t.get("effect")
 
 
 def badge(t):
@@ -728,24 +734,28 @@ def legend():
     states = " ".join("![PR %s](%s)" % (PR_STATE[k][0], shield("↳PR", *PR_STATE[k])) for k in OPEN)
     return (classes + "\n\nPR: " + states + " (open: review needed). "
             "Tickets side by side above one PR are all resolved by that PR." +
-            "\n\n🟧 a Major or CR-Major PR is open · 🟩 only compatible PRs are open · no marker: no PR yet. "
+            "\n\n🟧 a Major or CR-Major PR is open · 🟩 only compatible PRs are open · "
+            "⬜ a PR is open with no change class yet · no marker: no PR yet. "
             "On a component it covers the whole row, on a cell just that due date. "
             "🟥 before a component: its status in metadata.yaml is RED.")
 
 
 def row_marker(tickets):
     """The component's own marker, from every open PR in its row: 🟧 a major change is coming,
-    🟩 only compatible changes are, nothing when no PR is open."""
+    🟩 only compatible changes are, ⬜ a PR has no class yet, nothing when no PR is open."""
     colour = cell_colour(tickets)
     return colour + " " if colour else ""
 
 
 def cell_colour(tickets):
-    """🟧 when any open PR in the cell is breaking, 🟩 when its PRs are all compatible, "" with none."""
+    """🟧 when any open PR in the cell is breaking, 🟩 when every PR has a known compatible class,
+    ⬜ when a PR has no class yet (and none is breaking), "" with no PR."""
     effects = [p.get("effect") for t in tickets for p in t["open_prs"]]
     if not effects:
         return ""
-    return "🟧" if any(e in BREAKING for e in effects) else "🟩"
+    if any(e in BREAKING for e in effects):
+        return "🟧"
+    return "🟩" if all(e in pie.PRECEDENCE and e != UNCLASSIFIED for e in effects) else "⬜"
 
 
 def cell(tickets):
