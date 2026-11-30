@@ -475,7 +475,7 @@ def cmd_validate(files, schema, release):
     return 1 if failed else 0
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("generate")
@@ -484,8 +484,11 @@ def main():
     v.add_argument("files", nargs="*")
     v.add_argument("--schema")
     v.add_argument("--release")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
     if args.cmd == "validate":
+        if args.release and not args.files:
+            ap.error("--release needs product HFP files to validate; "
+                     "the reference HFPs are always checked against their own schema")
         return cmd_validate(args.files, args.schema, args.release)
     return cmd_generate(check=args.cmd == "check")
 
