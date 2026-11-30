@@ -7,7 +7,7 @@ repository root do it, in three stages.
 flowchart LR
     A["./build_binder.sh<br/>Stage 1: binder SDK"] --> B["./build_interfaces.sh &lt;component&gt;<br/>Stage 2: generate C++"]
     B --> C["build_modules.sh<br/>Stage 3: compile and stage"]
-    A -. "out/target/<br/>aidl, libbinder, headers" .-> B
+    A -. "out/target/: aidl, libbinder<br/>out/build/include/binder_sdk/: headers" .-> B
     B -. "&lt;component&gt;/current/<br/>include/, src/" .-> C
     C -. "out/target/lib/rdk-halif-aidl/<br/>out/build/include/" .-> D["Clients and HAL services"]
 ```
@@ -19,11 +19,20 @@ flowchart LR
 ```
 
 Run it once per checkout. It clones [linux_binder_idl](https://github.com/rdkcentral/linux_binder_idl) at the
-version pinned in `binder_sdk.version` into `build-tools/`, builds it, and stages the SDK under `out/target/`:
-the `aidl` compiler, `libbinder` and the other runtime libraries, and their headers.
-`BINDER_VERSION=<ref> ./build_binder.sh` builds another version for a one-off build.
+version pinned in `binder_sdk.version` into `build-tools/`, builds it, and stages the SDK in two places:
 
-Stages 2 and 3 stop with a pointer to this command until it has run.
+- `out/target/` holds the `aidl` compiler, `libbinder` and the other runtime libraries.
+- `out/build/include/binder_sdk/` holds the SDK headers. The script moves them there and removes
+  `out/target/include`.
+
+`BINDER_VERSION=<ref> ./build_binder.sh` picks the ref for the first clone only. An existing `build-tools/`
+checkout is reused, and a ready SDK is not rebuilt. To switch version, check out the new ref in
+`build-tools/linux_binder_idl`, run `./build_binder.sh clean`, then run `./build_binder.sh` again. `clean`
+removes the SDK build and the staged `out/target/` and `out/build/`, and keeps the checkout.
+
+`build_interfaces.sh` stops with a pointer to this command if the toolchain in `build-tools/` is missing.
+`build_modules.sh` instead runs `build_binder.sh` for you when the toolchain or SDK runtime is missing, unless
+you point it at your own SDK (`BINDER_SDK_DIR`, `BINDER_TOOLCHAIN_ROOT`, `BINDER_SOURCE_DIR` or `--sdk-dir`).
 
 ## Stage 2: generate and build a component
 
