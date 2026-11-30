@@ -57,6 +57,38 @@ interface I {
 """
 
 
+class AccessLabels(unittest.TestCase):
+    """Access labels: ignored in generated headers, kept in hand-authored."""
+
+    HDR = "class C {\n%s\n};\n"
+
+    def compare(self, old, new, generated):
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import aidl_compat
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for name, body in (("old.h", old), ("new.h", new)):
+                paths.append(os.path.join(tmp, name))
+                with open(paths[-1], "w") as fh:
+                    fh.write(self.HDR % body)
+            return aidl_compat.compare_header(paths[0], paths[1], "t", [], generated=generated)
+
+    PUB = "public:\n  void f();\n  int g();"
+    MOVED = "public:\n  void f();\nprivate:\n  int g();"
+
+    def test_generated_ignores_labels(self):
+        self.assertEqual(self.compare(self.PUB, self.MOVED, True), "none")
+
+    def test_hand_authored_public_to_private_is_major(self):
+        self.assertEqual(self.compare(self.PUB, self.MOVED, False), "major")
+
+    def test_hand_authored_unchanged_is_none(self):
+        self.assertEqual(self.compare(self.PUB, self.PUB, False), "none")
+
+    def test_hand_authored_added_member_is_minor(self):
+        self.assertEqual(self.compare(self.PUB, self.PUB + "\n  int h();", False), "minor")
+
+
 @unittest.skipUnless(os.access(AIDL, os.X_OK), "aidl compiler not built")
 class ChangeClass(unittest.TestCase):
 

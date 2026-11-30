@@ -202,7 +202,7 @@ def _strip_block(text, start_re):
         text = text[:m.start()] + text[j:]
 
 
-def declarations(path):
+def declarations(path, generated=True):
     """A header's declarations, normalised: comments, preprocessor lines and
     the boilerplate aidl derives from an enum's value list are dropped, so an
     added enum value reads as one added declaration, not a rewritten array.
@@ -211,7 +211,12 @@ def declarations(path):
     comparison operators' std::tie and toString()), so an appended field
     reads as one added member, and for the deprecation attribute aidl writes
     for @deprecated, so deprecating a declaration does not read as removing
-    it."""
+    it.
+
+    Access labels are dropped only for aidl-generated headers. In a
+    hand-authored header they are part of the interface, so each member
+    keeps the label it sits under and moving one from public: to private:
+    reads as a removed declaration."""
     with open(path, errors="replace") as fh:
         text = fh.read()
     text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
@@ -225,23 +230,34 @@ def declarations(path):
     text = _strip_block(text, r"inline\s+std::string\s+toString\s*\(\s*\)\s*const\s*\{")
     # Access labels group members; where aidl writes one moves when a
     # parcelable gains its first field, which must not read as a change.
-    text = re.sub(r"\b(?:public|protected|private)\s*:(?!:)", " ", text)
+    if generated:
+        text = re.sub(r"\b(?:public|protected|private)\s*:(?!:)", " ", text)
+    else:
+        text = re.sub(r"\b(public|protected|private)\s*:(?!:)", lambda m: " \x00%s\x00 " % m.group(1), text)
     text = re.sub(r"\s+", " ", text)
     text = re.sub(r" (?=[;,)])", "", text)
     # Commas split too: an enum body and a template argument list are one
     # statement, and a single added value must not read as a rewrite.
     parts = re.split(r"(?<=[;{},])", text)
-    return [p.strip().rstrip(",").strip() for p in parts
-            if p.strip().rstrip(",").strip() not in ("", "{", "}", "};", ";")]
+    out, access = [], ""
+    for p in parts:
+        while "\x00" in p:
+            m = re.search(r"\x00(\w+)\x00", p)
+            access = m.group(1) + ": "
+            p = p[:m.start()] + " " + p[m.end():]
+        p = p.strip().rstrip(",").strip()
+        if p not in ("", "{", "}", "};", ";"):
+            out.append(access + p)
+    return out
 
 
 def _short(decl, limit=110):
     return decl if len(decl) <= limit else decl[:limit - 1] + "…"
 
 
-def compare_header(old_h, new_h, label, evidence):
+def compare_header(old_h, new_h, label, evidence, generated=True):
     """Class of the change between two generated headers."""
-    old_d, new_d = set(declarations(old_h)), set(declarations(new_h))
+    old_d, new_d = set(declarations(old_h, generated)), set(declarations(new_h, generated))
     removed, added = sorted(old_d - new_d), sorted(new_d - old_d)
     if not removed and not added:
         return "none"
@@ -286,7 +302,7 @@ def source_check(aidl, repo, comp, old, new, workdir, evidence):
         elif not os.path.isfile(o):
             own = _highest(own, "minor")
         else:
-            own = _highest(own, compare_header(o, n, "source " + f, evidence))
+            own = _highest(own, compare_header(o, n, "source " + f, evidence, generated=False))
 
     # Types from other components, at the version each side was built
     # against. A component is affected when a type it names is changed, or
