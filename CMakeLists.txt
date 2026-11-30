@@ -267,8 +267,9 @@ include("${HOST_AIDL_DIR}/CMakeLists.inc")
 # The toolchain registers <comp>-vcurrent-cpp for every component it loads,
 # including one that survives only as frozen snapshots (e.g. common). Such a
 # component has no current/ to generate from, so drop its current target. A
-# frozen snapshot that declares <comp>@current links <comp>'s newest frozen
-# version instead, which is what that snapshot's own CMakeLists.txt links.
+# frozen snapshot must pin the versions it was built against; guessing one
+# here would link it against a dependency with a different ABI, so a frozen
+# snapshot that still imports <comp>@current stops the build.
 set(_aidl_targets_with_current)
 set(_no_current)
 foreach(_t IN LISTS aidl_targets)
@@ -285,22 +286,11 @@ endforeach()
 set(aidl_targets ${_aidl_targets_with_current})
 
 foreach(_comp IN LISTS _no_current)
-    set(_frozen)
-    foreach(_t IN LISTS aidl_targets)
-        if (_t MATCHES "^${_comp}-v[0-9.]+-cpp$")
-            list(APPEND _frozen ${_t})
-        endif()
-    endforeach()
-    if (NOT _frozen)
-        continue()
-    endif()
-    list(SORT _frozen COMPARE NATURAL ORDER DESCENDING)
-    list(GET _frozen 0 _newest)
     foreach(_t IN LISTS aidl_targets)
         if ("${${_t}_deps}" MATCHES "(^| )${_comp}-vcurrent-cpp( |$)")
-            string(REGEX REPLACE "(^| )${_comp}-vcurrent-cpp( |$)" "\\1${_newest}\\2"
-                ${_t}_deps "${${_t}_deps}")
-            message(STATUS "${_t}: ${_comp}@current resolves to ${_newest}")
+            message(FATAL_ERROR "${_t} imports ${_comp}@current, but ${_comp} "
+                "has no current/. Pin the import in its interface.yaml to the "
+                "version it was built against.")
         endif()
     endforeach()
 endforeach()
