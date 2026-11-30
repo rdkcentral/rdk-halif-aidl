@@ -1,57 +1,38 @@
 # Release Runbook
 
-The steps to cut release `X.Y.Z` with `scripts/release.sh`, in order. The rules the tool applies (change classes, version bumps, the structural audit) are in the [HAL Delivery & Versioning SOP](versioning-sop.md).
+The steps to cut release `X.Y.Z`, in order. Every step is a `scripts/release.sh` command, and each stops with an error when something is wrong. The rules the tool applies (change classes, version bumps, the structural audit) are in the [HAL Delivery & Versioning SOP](versioning-sop.md).
 
 ```mermaid
 flowchart TD
-    A[1. Milestone ready] --> B[2. Cut release/X.Y.Z from develop]
-    B --> C[3. --audit: decide the doubts]
-    C --> D{Doubts?}
-    D -- decide each --> E[4. stage all, with every --confirm]
-    D -- none --> E
-    E --> F{Exit 0 and Release scan completed successfully?}
-    F -- no --> R[clean, fix, back to 4]
-    F -- yes --> G[5. --apply: verify the release, stage the branch]
-    G --> H[6. Review git diff --cached]
-    H --> I[7. --commit: commit, push branch, deploy docs]
-    I --> J[8. --complete: tag on main, back-merge, publish]
+    A[1. --check-milestone] --> B[2. --audit: decide the doubts]
+    B --> C[3. stage all, with every --confirm]
+    C --> D{Exit 0 and Release scan completed successfully?}
+    D -- no --> R[clean, fix, back to 3]
+    D -- yes --> E[4. --apply: verify, create release/X.Y.Z]
+    E --> F[5. Review and write the release notes]
+    F --> G[6. --commit: commit, push branch, deploy docs]
+    G --> H[7. --complete: tag on main, back-merge, publish]
 ```
 
-Run every command from the repository root, in a clean worktree. Each step names the command and what to check before moving on.
+Run every command from the repository root, in a clean worktree on an up-to-date `develop`. Pass `--release-version X.Y.Z` to every command: the writing commands refuse to run without it, rather than guess the version from the last tag.
 
-## 1. Milestone ready
-
-- The milestone `X.Y.Z` has no open issues or PRs.
-- Every PR merged into `develop` since the last tag carries milestone `X.Y.Z`. GitHub knows which PRs merged, however they were merged, so ask it rather than reading commit subjects:
+## 1. Milestone
 
 ```bash
-set -eo pipefail     # a failed lookup stops here instead of printing nothing
-since=$(git log -1 --format=%cI <last-tag>)
-gh pr list -R rdkcentral/rdk-halif-aidl --base develop --state merged --limit 500 \
-  --search "merged:>${since}" --json number,title,milestone \
-  -q '.[] | select(.milestone.title != "X.Y.Z") | "#\(.number) \(.milestone.title // "none") \(.title)"'
+./scripts/release.sh --check-milestone --release-version X.Y.Z
 ```
 
-It prints nothing when every PR is on `X.Y.Z`; set the milestone on each PR it lists.
+Read-only. It asks GitHub for every PR merged into `develop` since the last tag, and fails, listing them, if any is not on milestone `X.Y.Z`, or if GitHub cannot be reached. Set the milestone on each PR it lists and run it again. Run it before step 4; PRs merged into `develop` after the release branch is cut belong to the next release.
 
-- Set the milestone's due date to the release date.
+The milestone itself should have no open issues or PRs, and its due date should be the release date.
 
-## 2. Cut the release branch first
+## 2. Decide the doubts
 
 ```bash
-git fetch origin
-git switch -c release/X.Y.Z origin/develop
+./scripts/release.sh --audit --release-version X.Y.Z
 ```
 
-Create the branch before anything else. `stage` takes the release version from `--release-version` when given, otherwise from a `release/X.Y.Z` branch name. With neither, it assumes the next minor (for example 0.24.0 after 0.23.0) and writes a whole release for that version without asking. Working on the release branch means every step gets the version, including a point release such as 0.23.1.
-
-## 3. Read the plan
-
-```bash
-./scripts/release.sh --audit
-```
-
-Read-only; it writes nothing to the repository. On a clean clone it first stages the AIDL toolchain and Binder SDK (`./build_binder.sh`), which takes several minutes, so that every component gets the compiler's verdict. It prints the structural audit for every component, then the **Doubts** table: components where the PR labels and the compiler disagree.
+Read-only. On a clean clone it first stages the AIDL toolchain and Binder SDK, which takes several minutes. It prints the structural audit for every component, then the **Doubts** table: components where the PR labels and the compiler disagree.
 
 The tool releases each doubted component at the compiler's class unless you confirm a higher one. The compiler sees only the interface surface, so decide from what the change does to existing implementations and clients, as the SOP defines in [What "Major" Means](versioning-sop.md#what-major-means):
 
@@ -59,41 +40,36 @@ The tool releases each doubted component at the compiler's class unless you conf
 - **`major`**: the semantics of an existing call change so that existing clients or HALs can break, even though no signature changed.
 - **Neither**: accept the compiler's class.
 
-Write down the class and a one-line reason for each; step 4 needs them.
+Write down the class and a one-line reason for each; step 3 needs them.
 
-## 4. Stage everything, with every decision, in one run
+## 3. Stage everything, with every decision, in one run
 
 ```bash
 ./scripts/release.sh stage all \
   <component> --confirm <minor|major> "<what changed for implementers>" \
-  <component> --confirm <minor|major> "<what changed for implementers>"
+  <component> --confirm <minor|major> "<what changed for implementers>" \
+  --release-version X.Y.Z
 ```
 
-Use the class and reason decided in step 3 for each doubted component; leave out a component whose compiler class stands.
-
-Give every `--confirm` (and every `--version` pin) in this one command. Staging writes each component's snapshot with imports pinned to the versions of the components it depends on. Re-staging one component later, by `drop` and `stage`, leaves its dependants importing the old version, and their snapshot builds then fail with `Unresolved versioned-import target`.
-
-Go on only when the command exits 0 and its last line is `Release scan completed successfully.` `✅ Audit clean` is printed before the writes and builds, so it appears even when a snapshot build fails afterwards. A row marked ⚠️ in the audit, or any failure after it, blocks the release: run `clean` (below), fix the cause, and repeat this step.
+Give every `--confirm` (and every `--version` pin) from step 2 in this one command, and leave out a component whose compiler class stands. `--release-version` goes last: the component decisions are read up to the first option. Staging writes each component's snapshot with imports pinned to the versions of the components it depends on, so re-staging one component later, by `drop` and `stage`, leaves its dependants importing the old version and their builds fail with `Unresolved versioned-import target`.
 
 Staging regenerates the bindings, builds each snapshot and the documentation site, and writes the snapshot directories, each `metadata.yaml`, `versions_released.yaml`, `mkdocs.yml`, `RAG_STATUS_REPORT.md`, a `CHANGELOG.md` section and `docs/releases/X.Y.Z.md`. A failed snapshot build names its log, `out/release-snapshot-<component>.log`.
 
-## 5. Apply
+Go on only when the command exits 0 and its last line is `Release scan completed successfully.` `✅ Audit clean` is printed before the writes and builds, so it appears even when a build fails afterwards. Otherwise run `clean` (below), fix the cause, and repeat this step.
+
+## 4. Apply
 
 ```bash
 ./scripts/release.sh --apply --release-version X.Y.Z
 ```
 
-Re-runs the audit, verifies that the released cohort builds from `versions_released.yaml`, and stages everything on `release/X.Y.Z`. Nothing is committed. A verification failure is logged in `out/release-build-released.log`.
+Re-runs the audit, verifies that the released cohort builds from `versions_released.yaml`, creates `release/X.Y.Z` and stages everything on it. Nothing is committed. A verification failure is logged in `out/release-build-released.log`.
 
-## 6. Review
+## 5. Review and write the release notes
 
-```bash
-git diff --cached --stat
-```
+Review the staged release with `git diff --cached --stat`: the versions in each `metadata.yaml`, the same versions in `RAG_STATUS_REPORT.md`, and a `CHANGELOG.md` section that lists every merged PR.
 
-Check the versions in each `metadata.yaml`, that `RAG_STATUS_REPORT.md` shows the same versions, and that the `CHANGELOG.md` section lists every merged PR.
-
-Then write the release notes in `docs/releases/X.Y.Z.md` and `git add` it. The tool fills in the component bumps; write the three sections it leaves as comments, following the previous release's notes:
+Then write the release notes in `docs/releases/X.Y.Z.md` and `git add` it. The tool fills in the component bumps table; write the three sections it leaves as comments, following the previous release's notes:
 
 - **Headline**: one paragraph on what the release changes.
 - **Highlights**: the interface changes as a table (component, change, PR), then behaviour, specification and tooling changes.
@@ -101,51 +77,29 @@ Then write the release notes in `docs/releases/X.Y.Z.md` and `git add` it. The t
 
 `CHANGELOG.md` lists every merged change; the release notes are what readers act on, and `--complete` publishes them as the GitHub release.
 
-## 7. Commit and push the release branch
+## 6. Commit and push the release branch
 
 ```bash
 ./scripts/release.sh --commit --release-version X.Y.Z
+./scripts/release.sh --check-metadata
 ```
 
-Commits the staged release artefacts, pushes `release/X.Y.Z` and deploys the versioned documentation. Always pass `--release-version`: without it, `--commit` takes the next minor after the last tag, not the branch name, and would commit and deploy the wrong version. The hint printed at the end of `--apply` omits it.
+`--commit` commits the staged release, pushes `release/X.Y.Z` and deploys the versioned documentation as the default version, so the documentation for `X.Y.Z` is live from here, before the tag: go straight on to step 7.
 
-Then check the committed report against the committed snapshots:
+`--check-metadata` compares `RAG_STATUS_REPORT.md` with the snapshots in `HEAD`, so it is run after the commit, never before. If it fails, run `./scripts/release.sh --refresh-metadata`, commit the result to `release/X.Y.Z` and push it before step 7.
 
-```bash
-./scripts/release.sh --check-metadata     # prints that both are up to date
-```
-
-It compares with the snapshots in `HEAD`, so it only passes once the release is committed; do not run it, or its `--refresh-metadata` advice, before this step. If it fails here, run `./scripts/release.sh --refresh-metadata`, commit the result to `release/X.Y.Z` and push it before step 8.
-
-## 8. Complete
+## 7. Complete
 
 ```bash
 ./scripts/release.sh --complete --release-version X.Y.Z
 ```
 
-Runs `git flow release finish X.Y.Z` (merges to `main`, tags `X.Y.Z`, merges back to `develop`), pushes `main`, `develop` and the tag, publishes the documentation, and creates the GitHub release from `docs/releases/X.Y.Z.md`. A re-run after a partial failure resumes from the first incomplete step. Pass `--release-version` here too: once `git flow release finish` has run, the release branch is gone and the tool can no longer read the version from it.
-
-A failed `gh release create` is only a warning, so confirm the release exists:
-
-```bash
-gh release view X.Y.Z -R rdkcentral/rdk-halif-aidl
-```
-
-If it reports `release not found`, create it from the notes:
-
-```bash
-gh release create X.Y.Z -R rdkcentral/rdk-halif-aidl --target main \
-  --title X.Y.Z --notes-file docs/releases/X.Y.Z.md
-```
+Runs `git flow release finish X.Y.Z` (merges to `main`, tags `X.Y.Z`, merges back to `develop`), pushes `main`, `develop` and the tag, publishes the documentation, and creates the GitHub release from `docs/releases/X.Y.Z.md`. It fails unless the GitHub release exists at the end. Run the same command again after any failure: it resumes from the first step not yet done.
 
 ## Starting again
 
-This applies only before step 7 makes the release commit. `clean` cannot undo a commit, a push or a published version, and after the commit `git rm` would stage the deletion of the committed release notes.
-
 ```bash
 ./scripts/release.sh clean
-git rm -f --ignore-unmatch docs/releases/X.Y.Z.md
-git status --short     # prints nothing
 ```
 
-`clean` reverts every release artefact and forgets the pins and confirmations. It leaves `docs/releases/X.Y.Z.md` when staging added it to the index, so remove that by hand.
+Before step 6's commit, `clean` reverts every release artefact, including the release notes file staging created, and forgets the pins and confirmations. It cannot undo a commit, a push or a published version.
