@@ -97,16 +97,11 @@ production build needs no Python or AIDL toolchain.
 
 ### Releasing
 
-Releases are a full-cohort sweep — every component is bumped together
-according to its change class and snapshotted under `<module>/<version>/`.
-Per-component releases are not supported by design.
+A release `X.Y.Z` carries the components staged for it; each staged
+component is bumped by its change class and snapshotted under
+`<module>/<version>/`. Components not staged keep their released version.
 
-To "release just one component", land a focused PR touching only that
-component and run the cohort release. Components with no changes don't
-bump and don't get a new snapshot, so the effect is the same as a
-single-component release would have been.
-
-Follow the [Release Runbook](docs/governance/release-runbook.md) step by step: it starts by cutting `release/X.Y.Z`, which the tool takes the release version from.
+Follow the [Release Runbook](docs/governance/release-runbook.md) step by step: each step is one `scripts/release.sh` command.
 
 ### Consuming the interfaces (build with CMake directly)
 

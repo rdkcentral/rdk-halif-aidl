@@ -18,7 +18,6 @@
  */
 package com.rdk.hal.hdmioutput;
 
-import com.rdk.hal.PropertyValue;
 import com.rdk.hal.hdmioutput.ActiveOutputFormat;
 import com.rdk.hal.hdmioutput.Capabilities;
 import com.rdk.hal.hdmioutput.IHDMIOutputController;
@@ -26,6 +25,7 @@ import com.rdk.hal.hdmioutput.IHDMIOutputControllerListener;
 import com.rdk.hal.hdmioutput.IHDMIOutputEventListener;
 import com.rdk.hal.hdmioutput.Property;
 import com.rdk.hal.hdmioutput.PropertyKVPair;
+import com.rdk.hal.hdmioutput.PropertyValue;
 import com.rdk.hal.hdmioutput.State;
 
 /**
