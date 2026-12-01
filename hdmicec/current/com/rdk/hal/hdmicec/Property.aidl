@@ -43,9 +43,9 @@ enum Property {
      * The maximum number of logical addresses that can be added with
      * IHdmiCecController.addLogicalAddresses(), set by MAX_LOGICAL_ADDRESSES in the HFP.
      *
-     * The value 2 covers every combination of two device types in one physical device allowed
-     * by HDMI Specification 2-0, Section 11.3.2, Table 11-8. Which combination is used is the
-     * client's choice; the HAL only enforces the number.
+     * Every implementation supports at least 2, enough for a device that takes two device types;
+     * the HFP states the platform's number. Which addresses are used, and which CEC version
+     * governs them, is the client's choice; the HAL only enforces the number.
      *
      * Type: Int - 32-bit integer value.
      * Access: Read-only.

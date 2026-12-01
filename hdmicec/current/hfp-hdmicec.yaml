@@ -31,5 +31,4 @@ hdmicec:                        # Component object begins
                             # See HDMI specification [CEC Version] operand definition.
     MAX_LOGICAL_ADDRESSES: 2  # Property::MAX_LOGICAL_ADDRESSES
                               # The most logical addresses addLogicalAddresses() accepts in total.
-                              # 2 covers the two-device-type combinations allowed by
-                              # HDMI Specification 2.0, Section 11.3.2, Table 11-8.
+                              # At least 2, enough for a device that takes two device types.

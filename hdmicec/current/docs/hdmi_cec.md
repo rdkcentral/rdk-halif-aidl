@@ -34,7 +34,7 @@ The HDMI-CEC HAL provides low-level bus access for Consumer Electronics Control 
 - **Tx model:** Synchronous `sendMessage()`; HAL blocks until ACK sampled or timeout after HAL-internal retry policy; returns final status. Queueing is **not** provided by HAL (MW queues).
 - **Rx model:**
     - Broadcast frames are delivered after `open()` (no logical address required).
-    - Directed frames are delivered only for logical addresses currently added via `addLogicalAddress()`; HAL must ACK such frames at the wire level and forward them up.
+    - Directed frames are delivered only for logical addresses currently added via `addLogicalAddresses()`; HAL must ACK such frames at the wire level and forward them up.
 - **HPD/EDID/Physical Address:** Out of scope for HAL; MW acquires physical address (EDID for Source, `0.0.0.0` for Sink) and manages HPD via `HDMI Input` (For Sink) / `HDMI Output` (For Source) HALs.
 - **Controller client:** (mandatory) + optional *Watcher* clients (read-only diagnostics).
 
@@ -61,7 +61,7 @@ The latest interface can be found by following this [hdmi cec link](https://gith
 | Interface                        | Description                                                                                                                             |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `IHdmiCec.aidl`                   | HAL service interface, will be initialised by `systemd` vendor layer initialisation.                                                    |
-| `IHdmiCecController.aidl`         | Main control plane: `open/close`, `addLogicalAddress/removeLogicalAddress`, `sendMessage`, state queries, event listener registration. |
+| `IHdmiCecController.aidl`         | Main control plane: `open/close`, `addLogicalAddresses/removeLogicalAddresses`, `sendMessage`, state queries, event listener registration. |
 | `IHdmiCecEventListener.aidl`      | Event notifications for watcher/diagnostic clients (read-only message and state observation).                                          |
 | `Property.aidl`                   | Key/value pairs for querying device or HAL properties.                                                                                 |
 | `SendMessageStatus.aidl`          | Enum defining possible results of a transmit attempt (e.g., SUCCESS, NACK, BUS_BUSY, TIMEOUT, ERROR).                                  |
@@ -99,7 +99,7 @@ flowchart TD
     IHdmiCecEventListener("IHdmiCecEventListener")
 
     CECControllerClient -- open() </br> close() --> IHdmiCEC
-    CECControllerClient -- addLogicalAddress() </br> removeLogicalAddress() </br> sendMessage() --> IHdmiCECController
+    CECControllerClient -- addLogicalAddresses() </br> removeLogicalAddresses() </br> sendMessage() --> IHdmiCECController
     CECWatcherClient -- getState() <br> getProperty() <br> getLogicalAddresses()  <br> registerEventListener() <br> unregisterEventListener() --> IHdmiCEC
     IHdmiCecEventListener -- onMessageReceived() <br> OnStateChanged() <br> OnMessageSent() --> CECWatcherClient
     IHdmiCecEventListener -- onMessageReceived() <br> OnStateChanged() <br> OnMessageSent() --> CECControllerClient
@@ -121,7 +121,7 @@ flowchart TD
 
 Key points from the component diagram:
 
-- The **Controller Client** owns the lifecycle: it calls `open()`, `addLogicalAddress()`, and `sendMessage()`.
+- The **Controller Client** owns the lifecycle: it calls `open()`, `addLogicalAddresses()`, and `sendMessage()`.
 - The **Watcher Client** registers an `IHdmiCecEventListener` for passive observation of messages and state.
 - The HAL dispatches events back through listener interfaces:
 - `HdmiCecEventListener` for session-driving feedback and for diagnostics/monitoring (`onMessageSent()`, `onMessageReceived()`, `onStateChanged()`).
@@ -149,7 +149,7 @@ sequenceDiagram
 
   MW->>HAL: open()
   HDC-->>MW: onStateChanged(STARTED)
-  MW->>HDC: addLogicalAddress(0x01)
+  MW->>HDC: addLogicalAddresses([0x01])
   MW->>HDC: sendMessage(frame)
   activate HDC
   HDC-->>MW: sendMessage(Return,ACK)
@@ -193,7 +193,7 @@ sequenceDiagram
 ## Resource Management
 
 - **Open/Close:** `open()` acquires the controller; `close()` removes addresses and releases hardware.
-- **Logical Addressing:** Controller must call `addLogicalAddress()` after successful poll-based allocation. The HAL accepts up to `Property::MAX_LOGICAL_ADDRESSES` addresses in total (`MAX_LOGICAL_ADDRESSES` in the HFP, 2 by default); which addresses and device types to use is the middleware's choice, and the HAL does not check the combination. `removeLogicalAddress()` when device not ready (e.g., HPD down, deep sleep).
+- **Logical Addressing:** Controller must call `addLogicalAddresses()` after successful poll-based allocation. The HAL accepts up to `Property::MAX_LOGICAL_ADDRESSES` addresses in total (`MAX_LOGICAL_ADDRESSES` in the HFP, at least 2); which addresses and device types to use is the middleware's choice, and the HAL does not check the combination. `IHdmiCec.getLogicalAddresses()` returns the addresses currently added. `removeLogicalAddresses()` when device not ready (e.g., HPD down, deep sleep).
 - **Concurrency:** Single controller client; HAL serialises Tx; one message in flight. Watchers are passive.
 - **Crash/Exit:** HAL should auto-reclaim resources and clear any addresses if the client disconnects.
 
@@ -223,7 +223,7 @@ Transitions:
 
 - `open()` success: `CLOSED`→`STARTED` (emit `onStateChanged(STARTED)`).
 - `close()` success: `STARTED`→`CLOSED` (emit `onStateChanged(CLOSED)`).
-- `addLogicalAddress()`/`removeLogicalAddress()` do **not** change global state.
+- `addLogicalAddresses()`/`removeLogicalAddresses()` do **not** change global state.
 
 ## Data Format / Protocol Support
 
