@@ -101,15 +101,7 @@ A release `X.Y.Z` carries the components staged for it; each staged
 component is bumped by its change class and snapshotted under
 `<module>/<version>/`. Components not staged keep their released version.
 
-```bash
-./release.sh                       # read-only plan: next version, bump per module
-./release.sh stage <module>|all    # write the artefacts: snapshots, metadata.yaml,
-                                   # versions_released.yaml, mkdocs nav, CHANGELOG,
-                                   # verification builds
-./release.sh --apply [--commit]    # cut release/X.Y.Z from them (--commit: commit + push)
-./release.sh --complete            # git flow release finish (makes the tag), push,
-                                   # publish docs, create the GitHub release
-```
+Follow the [Release Runbook](docs/governance/release-runbook.md) step by step: each step is one `scripts/release.sh` command.
 
 ### Consuming the interfaces (build with CMake directly)
 

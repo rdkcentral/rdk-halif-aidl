@@ -382,7 +382,8 @@ build time locally, and PR diffs show only authored content.
   `git flow release finish`, which makes the `X.Y.Z` tag on `main`.
   No-op when no component is bumped (no branch, no doc edits). Suppress
   individual steps for testing with `--no-snapshot`, `--no-mkdocs` or
-  `--no-build`.
+  `--no-build`. The steps, in order, are in the
+  [Release Runbook](release-runbook.md).
 
 This separation means a single coherent release contains all of the
 component changes from the release window batched into one set of new
