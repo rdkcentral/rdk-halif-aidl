@@ -21,7 +21,7 @@
 # Fast AIDL check for interface authors.
 #
 # Answers "did I break anything?" for one or more components in a few seconds,
-# without configuring CMake or rebuilding the module libraries. It runs the seven
+# without configuring CMake or rebuilding the module libraries. It runs the eight
 # checks that catch almost every mistake made while editing AIDL:
 #
 #   1. aidl compiles      - the interface is valid AIDL at vintf stability
@@ -40,11 +40,14 @@
 #   6. String annotation  - every String carries @utf8InCpp, so the C++ backend
 #                           generates std::string rather than String16
 #   7. Comment structure  - block comments do not contain nested openers
+#   8. format_aidl.sh     - ./scripts/format_aidl.sh, run on a copy of the
+#                           components, changes nothing, and lists each of
+#                           them in its ALL_DIRS
 #
-# Generation happens in out/aidlcheck/ (gitignored) and nothing in the component
-# tree is touched, so this is safe to run on a dirty working tree. For the real
-# build, which regenerates <component>/current/{include,src}/ and links the
-# libraries, use ./build_interfaces.sh instead.
+# Generation happens in out/aidlcheck/ (gitignored). The only file written in the
+# component tree is a missing <component>/current/include/ (gitignored output),
+# which is generated and documented. For the real build, which also regenerates
+# current/src/ and links the libraries, use ./build_interfaces.sh instead.
 #
 # Usage:
 #     ./scripts/validate_aidl.sh [component ...]
@@ -87,7 +90,7 @@ JOBS="${JOBS:-$(nproc 2> /dev/null || getconf _NPROCESSORS_ONLN 2> /dev/null || 
 ASSUME_FILENAME="X.java"
 
 usage() {
-    sed -n '21,67p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'
+    sed -n '21,70p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'
 }
 
 case "${1:-}" in
@@ -326,6 +329,7 @@ fi
 # first, then validate that injection against the generated declarations. Also
 # validate the checked-in headers: --validate fails if they would change during
 # injection, catching missing or stale documentation without modifying them.
+# A missing <component>/current/include is generated first so that check always runs.
 DOC_CHECK="${SCRIPT_DIR}/aidl_comment_inject.py"
 
 if [[ -n "${SKIP_DOCS:-}" ]]; then
@@ -356,11 +360,28 @@ else
             DOC_ERRORS+="${output}"$'\n'
         fi
 
-        # <component>/current/include/ is gitignored build output from
-        # ./build_interfaces.sh, so a fresh checkout has none to check.
+        # current/include is gitignored build output, so a clean checkout has none: generate and document it.
         if [[ ! -d "${current_include}" ]]; then
-            DOC_NOTES+="   ${component}: no ${current_include#"${REPO_ROOT}/"}/ (not built), headers check skipped"$'\n'
-        elif ! output="$(python3 "${DOC_CHECK}" --validate \
+            echo "   ${component}: current/include missing, generating it"
+            declare -a OWN_STAGED=()
+            while IFS= read -r f; do
+                OWN_STAGED+=("${WORK_DIR}/src/${f#"${aidl_dir}/"}")
+            done < <(find "${aidl_dir}/com" -name '*.aidl' | sort)
+            mkdir -p "${WORK_DIR}/gen-${component}"
+            if ! output="$("${AIDL_BIN}" --lang=cpp --min_sdk_version=33 --structured --stability=vintf \
+                -I "${WORK_DIR}/src" -o "${WORK_DIR}/gen-${component}" -h "${current_include}" \
+                "${OWN_STAGED[@]}" 2>&1)"; then
+                rm -rf "${current_include}"
+                DOC_ERRORS+="${component}: failed to generate current/include"$'\n'"${output}"$'\n'
+            elif ! output="$(python3 "${DOC_CHECK}" \
+                --repo-root "${REPO_ROOT}" \
+                --aidl-dir "${aidl_dir}" \
+                --include-dir "${current_include}" 2>&1)"; then
+                DOC_ERRORS+="${output}"$'\n'
+            fi
+        fi
+
+        if [[ -d "${current_include}" ]] && ! output="$(python3 "${DOC_CHECK}" --validate \
             --repo-root "${REPO_ROOT}" \
             --aidl-dir "${aidl_dir}" \
             --include-dir "${current_include}" 2>&1)"; then
@@ -384,7 +405,7 @@ fi
 # Only the C++ backend is generated here, and there an unannotated String is
 # android::String16 (UTF-16) while @utf8InCpp String is std::string (UTF-8).
 # Mixing the two across one interface means every caller converts, so the repo
-# requires the annotation everywhere - see HAL.AIDL.83.
+# requires the annotation everywhere - see HAL.AIDL.28.
 #
 # Comments and string literals are stripped first: the word "String" appears in
 # plenty of prose, and a literal may legitimately contain it.
@@ -483,6 +504,55 @@ if [[ -z "${COMMENT_FINDINGS}" ]]; then
 else
     fail "comment structure: nested block-comment openers"
     printf '%s' "${COMMENT_FINDINGS}" >&2
+fi
+
+# ---------------------------------------------------------------------------
+# 8. format_aidl.sh
+# ---------------------------------------------------------------------------
+# Check 4 reimplements the formatting rules; this runs the script authors actually use, on a
+# copy, so a stale ALL_DIRS list or a script that stops formatting correctly is caught too.
+FORMAT_SCRIPT="${SCRIPT_DIR}/format_aidl.sh"
+
+if [[ ! -f "${FORMAT_SCRIPT}" ]]; then
+    fail "format_aidl.sh: ${FORMAT_SCRIPT#"${REPO_ROOT}/"} not found"
+elif ! command -v "${CLANG_FORMAT}" > /dev/null 2>&1; then
+    echo "⏭️  format_aidl.sh: skipped ('${CLANG_FORMAT}' not on PATH)"
+else
+    FORMAT_PROBLEMS=""
+
+    ALL_DIRS_LISTED="$(sed -n '/^ALL_DIRS=(/,/^)/p' "${FORMAT_SCRIPT}" | tr -d '" ' | grep -vE '^(ALL_DIRS=\(|\))$' || true)"
+    for component in "${COMPONENTS[@]}"; do
+        grep -qx "${component}" <<< "${ALL_DIRS_LISTED}" ||
+            FORMAT_PROBLEMS+="${component} is not in ALL_DIRS of scripts/format_aidl.sh"$'\n'
+    done
+
+    FORMAT_DIR="${WORK_DIR}/format"
+    rm -rf "${FORMAT_DIR}"
+    mkdir -p "${FORMAT_DIR}/scripts"
+    cp "${REPO_ROOT}/.clang-format" "${FORMAT_DIR}/"
+    cp "${FORMAT_SCRIPT}" "${FORMAT_DIR}/scripts/"
+    for component in "${COMPONENTS[@]}"; do
+        mkdir -p "${FORMAT_DIR}/${component}/current"
+        cp -r "${REPO_ROOT}/${component}/current/com" "${FORMAT_DIR}/${component}/current/"
+    done
+
+    if ! output="$(CLANG_FORMAT="${CLANG_FORMAT}" "${FORMAT_DIR}/scripts/format_aidl.sh" "${COMPONENTS[@]}" 2>&1)"; then
+        FORMAT_PROBLEMS+="format_aidl.sh failed:"$'\n'"${output}"$'\n'
+    else
+        for component in "${COMPONENTS[@]}"; do
+            if ! changes="$(diff -r "${REPO_ROOT}/${component}/current/com" \
+                "${FORMAT_DIR}/${component}/current/com" 2>&1)"; then
+                FORMAT_PROBLEMS+="${component}: format_aidl.sh would change files (run ./scripts/format_aidl.sh ${component})"$'\n'"${changes}"$'\n'
+            fi
+        done
+    fi
+
+    if [[ -z "${FORMAT_PROBLEMS}" ]]; then
+        echo "✅ format_aidl.sh: ran cleanly and changed nothing"
+    else
+        fail "format_aidl.sh: interfaces are not formatted as the script would leave them"
+        printf '%s' "${FORMAT_PROBLEMS}" >&2
+    fi
 fi
 
 echo
