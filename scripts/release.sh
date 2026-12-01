@@ -493,17 +493,20 @@ plan_clean() {
                 -regex "${REPO_ROOT}/(vsi/)?[a-z][a-z0-9_]*/[0-9][0-9.]*" -print0 2>/dev/null)
     [[ ${removed} -gt 0 ]] && log "  Removed ${removed} untracked snapshot dir(s)."
 
-    # 3. Untracked release-notes files (we never overwrite pre-existing
-    # ones; safe to delete any docs/releases/X.Y.Z.md not in git).
+    # 3. Release-notes files a release attempt created (we never overwrite
+    # pre-existing ones). A file not in HEAD is the attempt's, whether it is
+    # untracked or staging already added it to the index (#1077): take it
+    # out of the index as well as the worktree.
     local removed_notes=0
     while IFS= read -r -d '' nf; do
         local rel="${nf#${REPO_ROOT}/}"
-        if [[ -z "$(git -C "${REPO_ROOT}" ls-files -- "${rel}" 2>/dev/null)" ]]; then
+        if ! git -C "${REPO_ROOT}" cat-file -e "HEAD:${rel}" 2>/dev/null; then
+            git -C "${REPO_ROOT}" rm -q -f --cached --ignore-unmatch -- "${rel}" >/dev/null 2>&1 || true
             rm -f "${nf}"
             removed_notes=$((removed_notes + 1))
         fi
     done < <(find "${REPO_ROOT}/docs/releases" -maxdepth 1 -type f -name '[0-9]*.md' -print0 2>/dev/null)
-    [[ ${removed_notes} -gt 0 ]] && log "  Removed ${removed_notes} untracked docs/releases/X.Y.Z.md file(s)."
+    [[ ${removed_notes} -gt 0 ]] && log "  Removed ${removed_notes} docs/releases/X.Y.Z.md file(s) the attempt created."
 
     # 4. Forget remembered --version pins (out/.release-pins).
     if [[ -f "${REPO_ROOT}/out/.release-pins" ]]; then
@@ -651,6 +654,39 @@ _version_bump() {   # 0.g.m.p old, new -> internal bump name
     elif [[ "${a[3]:-}" != "${b[3]:-}" ]]; then echo "patch"
     else echo "none"
     fi
+}
+# Publish GitHub release <version> in <repo> from <notes> (generated notes when
+# that file is missing), and stop unless it exists afterwards: a failed
+# `gh release create` must not let --complete report success (#1076).
+publish_github_release() {
+    local version="$1" repo="$2" notes="$3"
+    local retry="Re-run: ./scripts/release.sh --complete --release-version ${version}"
+    command -v gh >/dev/null 2>&1 \
+        || die "gh CLI not available, so the GitHub release ${version} cannot be created. Install gh. ${retry}"
+    if gh release view "${version}" --repo "${repo}" >/dev/null 2>&1; then
+        log "  ✓ GitHub release ${version} already exists — skipping create."
+        return 0
+    fi
+    if [[ -f "${notes}" ]]; then
+        gh release create "${version}" --repo "${repo}" --target main --title "${version}" \
+            --notes-file "${notes}" || warn "gh release create failed."
+    else
+        warn "Release notes file ${notes} not found — creating release with generated notes."
+        gh release create "${version}" --repo "${repo}" --target main --title "${version}" \
+            --generate-notes || warn "gh release create failed."
+    fi
+    gh release view "${version}" --repo "${repo}" >/dev/null 2>&1 \
+        || die "GitHub release ${version} was not created. ${retry}"
+    log "  ✓ GitHub release ${version} published."
+}
+# The PRs merged into develop after <since> (an ISO-8601 time) in <repo> whose
+# milestone is not <version>, one "#N <milestone> <title>" per line; nothing
+# when all are on it. Fails if GitHub cannot be asked (#1076).
+milestone_mismatches() {
+    local version="$1" since="$2" repo="$3"
+    gh pr list --repo "${repo}" --base develop --state merged --limit 1000 \
+        --search "merged:>${since}" --json number,title,milestone \
+        --jq ".[] | select(.milestone.title != \"${version}\") | \"#\\(.number) \\(.milestone.title // \"none\") \\(.title)\""
 }
 _bump_class() {   # internal bump name -> major|minor|bugfix
     case "$1" in
@@ -920,6 +956,7 @@ APPLY="${APPLY:-0}"
 COMMIT="${COMMIT:-0}"
 COMPLETE="${COMPLETE:-0}"
 REFRESH_METADATA="${REFRESH_METADATA:-0}"
+CHECK_MILESTONE="${CHECK_MILESTONE:-0}"
 REFRESH_CHECK_ONLY="${REFRESH_CHECK_ONLY:-0}"
 DRY_RUN="${DRY_RUN:-0}"
 SINCE_REF="${SINCE_REF:-}"
@@ -961,6 +998,13 @@ Metadata + RAG report refresh:
                                                        git add both, stop. Operator commits.
   ./release.sh --check-metadata                        same comparison, read-only, non-zero exit
                                                        if either is stale. Suitable for CI.
+
+Milestone check:
+  ./release.sh --check-milestone [--release-version X.Y.Z]
+                                                       read-only: list every PR merged into develop
+                                                       since the last tag that is not on milestone
+                                                       X.Y.Z; non-zero exit if any, or if GitHub
+                                                       cannot be reached.
 
 Release run (no subcommand):
   ./scripts/release.sh [--dry-run] [--apply] [--since <ref>]
@@ -1039,6 +1083,10 @@ Options:
   --check-metadata       Read-only form of the above. Exits non-zero if
                          metadata.yaml or the report is stale. The report's
                          Generated date is ignored in the comparison.
+  --check-milestone      Read-only. Every PR merged into develop since the
+                         last tag must be on milestone X.Y.Z (from
+                         --release-version or the release/X.Y.Z branch).
+                         Lists the others and exits non-zero.
   --since <ref>          Base reference to diff from (default: nearest
                          reachable tag).
   --release-version X.Y.Z
@@ -1178,6 +1226,10 @@ while [[ $# -gt 0 ]]; do
             REFRESH_CHECK_ONLY=1
             shift
             ;;
+        --check-milestone)
+            CHECK_MILESTONE=1
+            shift
+            ;;
         --dry-run)
             DRY_RUN=1
             shift
@@ -1267,6 +1319,34 @@ done
 # The report embeds today's date, so the comparison deliberately ignores the
 # `Generated` row — otherwise a check would fail every day regardless of
 # content.
+# --check-milestone (#1076): read-only. A release ships every PR merged into
+# develop since the last tag, so each must be on the release's milestone.
+# GitHub, not commit subjects, says which PRs merged, so squash and merge
+# commits are both covered.
+if [[ "${CHECK_MILESTONE}" -eq 1 ]]; then
+    if [[ -z "${RELEASE_VERSION}" ]]; then
+        _cm_branch="$(git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD)"
+        [[ "${_cm_branch}" =~ ^release/([0-9]+\.[0-9]+\.[0-9]+)$ ]] \
+            || die "--check-milestone needs --release-version X.Y.Z, or to run on a release/X.Y.Z branch."
+        RELEASE_VERSION="${BASH_REMATCH[1]}"
+    fi
+    command -v gh >/dev/null 2>&1 || die "--check-milestone needs the gh CLI."
+    _cm_base="$(git -C "${REPO_ROOT}" describe --tags --abbrev=0 2>/dev/null)" \
+        || die "--check-milestone: no release tag to compare against."
+    _cm_since="$(git -C "${REPO_ROOT}" log -1 --format=%cI "${_cm_base}")"
+    _cm_repo="$(git -C "${REPO_ROOT}" config --get remote.origin.url \
+                | sed -E 's|.*github.com[:/](.*/.+).git$|\1|; s|.*github.com[:/](.*/.+)$|\1|')"
+    phase "PRs merged into develop since ${_cm_base} must be on milestone ${RELEASE_VERSION}"
+    _cm_out="$(milestone_mismatches "${RELEASE_VERSION}" "${_cm_since}" "${_cm_repo}")" \
+        || die "Could not list merged PRs from GitHub (${_cm_repo}); nothing was checked."
+    if [[ -n "${_cm_out}" ]]; then
+        printf '%s\n' "${_cm_out}" | sed 's/^/  /'
+        die "$(grep -c . <<<"${_cm_out}") merged PR(s) not on milestone ${RELEASE_VERSION}: set their milestone, then re-run."
+    fi
+    log "✓ Every PR merged since ${_cm_base} is on milestone ${RELEASE_VERSION}."
+    exit 0
+fi
+
 if [[ "${REFRESH_METADATA}" -eq 1 ]]; then
     if [[ "${REFRESH_CHECK_ONLY}" -eq 1 ]]; then
         phase "Checking metadata.yaml + RAG_STATUS_REPORT.md are up to date (read-only)"
@@ -1624,39 +1704,9 @@ if [[ "${COMPLETE}" -eq 1 ]]; then
     # 6. GitHub release from docs/releases/X.Y.Z.md.
     phase "Publishing GitHub release ${RELEASE_VERSION}"
     log ""
-    _notes_file="${REPO_ROOT}/docs/releases/${RELEASE_VERSION}.md"
-    if [[ ! -f "${_notes_file}" ]]; then
-        warn "Release notes file ${_notes_file} not found — creating release without notes."
-        _notes_file=""
-    fi
-    if ! command -v gh >/dev/null 2>&1; then
-        warn "gh CLI not available — skipping GitHub release creation."
-        warn "  Run manually: gh release create ${RELEASE_VERSION} --target main"
-    else
-        # Resolve <owner>/<repo> from origin so we don't hard-code.
-        _repo_slug="$(git -C "${REPO_ROOT}" config --get remote.origin.url \
-                       | sed -E 's|.*github.com[:/](.*/.+).git$|\1|; s|.*github.com[:/](.*/.+)$|\1|')"
-        if gh release view "${RELEASE_VERSION}" --repo "${_repo_slug}" >/dev/null 2>&1; then
-            log "  ✓ GitHub release ${RELEASE_VERSION} already exists — skipping create."
-        else
-            if [[ -n "${_notes_file}" ]]; then
-                gh release create "${RELEASE_VERSION}" \
-                    --repo "${_repo_slug}" \
-                    --target main \
-                    --title "${RELEASE_VERSION}" \
-                    --notes-file "${_notes_file}" \
-                    || warn "gh release create failed — create manually."
-            else
-                gh release create "${RELEASE_VERSION}" \
-                    --repo "${_repo_slug}" \
-                    --target main \
-                    --title "${RELEASE_VERSION}" \
-                    --generate-notes \
-                    || warn "gh release create failed — create manually."
-            fi
-            log "  ✓ GitHub release ${RELEASE_VERSION} published."
-        fi
-    fi
+    _repo_slug="$(git -C "${REPO_ROOT}" config --get remote.origin.url \
+                   | sed -E 's|.*github.com[:/](.*/.+).git$|\1|; s|.*github.com[:/](.*/.+)$|\1|')"
+    publish_github_release "${RELEASE_VERSION}" "${_repo_slug}" "${REPO_ROOT}/docs/releases/${RELEASE_VERSION}.md"
 
     # The GitHub release above is independent of the docs, so it is created
     # either way; an undeployed site still fails the run.
@@ -1697,6 +1747,15 @@ if [[ "${STAGE_AND_WRITE}" -eq 1 ]]; then
 fi
 if [[ "${APPLY}" -eq 1 ]]; then
     DO_BRANCH=1
+fi
+
+# Writing a release needs to be told its version: --release-version, or a
+# release/X.Y.Z branch. Guessing the next minor from the last tag is how a
+# 0.24.0 cut was written in place of 0.23.1 (#1077). Checked here, before
+# any bootstrap, so a missing version fails at once.
+if [[ ( "${DO_WRITES}" -eq 1 || "${DO_BRANCH}" -eq 1 ) && -z "${RELEASE_VERSION}" ]] \
+        && ! [[ "$(git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD 2>/dev/null)" =~ ^release/[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    die "No release version given. Run on a release/X.Y.Z branch, or pass --release-version X.Y.Z."
 fi
 
 # Preflight: dead relative links in GitHub-facing repo-root markdown (#626).
@@ -1769,16 +1828,13 @@ fi
 # release artefacts and the operator has reviewed `git diff --cached`.
 # Bypasses the detector entirely — just runs the git commands.
 if [[ "${COMMIT}" -eq 1 && "${APPLY}" -ne 1 ]]; then
-    # Auto-detect release version from the last release tag if not pinned.
+    # The version comes from --release-version or the release/X.Y.Z branch,
+    # as for stage; never a guess from the last tag (#1077).
     if [[ -z "${RELEASE_VERSION}" ]]; then
-        last_tag="$(git -C "${REPO_ROOT}" describe --tags --abbrev=0 2>/dev/null || true)"
-        if [[ "${last_tag}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-            maj="${BASH_REMATCH[1]}"
-            min="${BASH_REMATCH[2]}"
-            RELEASE_VERSION="${maj}.$((min + 1)).0"
-        else
-            die "--commit needs --release-version X.Y.Z (no prior release tag to auto-detect from)."
-        fi
+        _commit_branch="$(git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD)"
+        [[ "${_commit_branch}" =~ ^release/([0-9]+\.[0-9]+\.[0-9]+)$ ]] \
+            || die "--commit needs --release-version X.Y.Z, or to run on a release/X.Y.Z branch."
+        RELEASE_VERSION="${BASH_REMATCH[1]}"
     fi
     branch="$(git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD)"
     if [[ ! "${branch}" =~ ^release/ ]]; then
@@ -3651,6 +3707,7 @@ auto_detect_release_version() {
 }
 RELEASE_VERSION_AUTO=0
 auto_detect_release_version
+
 
 # ----------------------------------------------------------------------------
 # versions_released.yaml updater
