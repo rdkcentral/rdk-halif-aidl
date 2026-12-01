@@ -28,8 +28,7 @@ package com.rdk.hal.hdmioutput;
  */
 @VintfStability
 @Backing(type = "int")
-enum QuantizationRange
-{
+enum QuantizationRange {
     /** Limited range (e.g. 16-235 at 8 bits). AVI InfoFrame Q=1 or YQ=0. */
     LIMITED = 0,
 
