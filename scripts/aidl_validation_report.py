@@ -24,7 +24,7 @@ Runs the interface hygiene checks over every HAL component and writes the result
 to VALIDATION_REPORT.md: a summary, a per-component table with a column per check,
 and every finding against the file and line that has to change.
 
-The checks are the seven that scripts/validate_aidl.sh runs interactively:
+The checks are the eight that scripts/validate_aidl.sh runs interactively:
 
     1. aidl compiles          - valid AIDL at vintf stability
     2. generated C++ compiles - no circular includes between generated headers
@@ -32,8 +32,10 @@ The checks are the seven that scripts/validate_aidl.sh runs interactively:
     4. formatting             - clang-format clean, trailing newline on every file
     5. documentation          - aidl_comment_inject.py --validate, run in-process
                                 so the two can never disagree about a finding
-    6. String annotation      - every String carries @utf8InCpp (HAL.AIDL.83)
+    6. String annotation      - every String carries @utf8InCpp (HAL.AIDL.28)
     7. comment structure      - no block comment opens inside another
+    8. format_aidl.sh         - scripts/format_aidl.sh, run on a copy, changes nothing and lists
+                                the component in its ALL_DIRS
 
 Checks 1 and 2 need the Binder SDK staged (./build_binder.sh). Without it they
 are reported as skipped rather than passed, and the documentation check falls
@@ -99,6 +101,8 @@ ASSUME_FILENAME = "X.java"
 CATEGORIES = ("coverage", "params", "returns", "headers")
 # The `- <name>@<version>` entries under `imports:` in interface.yaml.
 IMPORT_RE = re.compile(r"^\s*-\s*([A-Za-z0-9_]+)@(\S+)")
+FORMAT_SCRIPT = "scripts/format_aidl.sh"
+ALL_DIRS_RE = re.compile(r"^ALL_DIRS=\((.*?)^\)", re.DOTALL | re.MULTILINE)
 STRING_RE = re.compile(r"(^|[^A-Za-z0-9_])String([^A-Za-z0-9_]|$)")
 ANNOTATION_ONLY_RE = re.compile(r"^@[A-Za-z]")
 SKIPPED = "⏭️"
@@ -151,6 +155,10 @@ class ComponentStatus:
     doc_findings: list[Finding] = field(default_factory=list)
     strings: list[Location] = field(default_factory=list)
     nested_comments: list[Location] = field(default_factory=list)
+    format_script_checked: bool = True
+    format_script_error: str = ""
+    format_script_changed: list[Path] = field(default_factory=list)
+    format_script_unlisted: bool = False
 
     @property
     def doc_counts(self) -> dict[str, int]:
@@ -171,6 +179,9 @@ class ComponentStatus:
             and not self.doc_findings
             and not self.strings
             and not self.nested_comments
+            and not self.format_script_error
+            and not self.format_script_changed
+            and not self.format_script_unlisted
         )
 
 
@@ -403,6 +414,45 @@ def check_comment_structure(path: Path) -> list[Location]:
     return findings
 
 
+def check_format_script(
+    repo_root: Path, component: str, version: str, work: Path, toolchain: Toolchain
+) -> tuple[str, list[Path], bool]:
+    """Run scripts/format_aidl.sh on a copy of the component.
+
+    Returns (error output, files the script changed, whether ALL_DIRS omits the component).
+    """
+    script = repo_root / FORMAT_SCRIPT
+    if not script.is_file():
+        return f"{FORMAT_SCRIPT} not found", [], False
+
+    match = ALL_DIRS_RE.search(script.read_text(encoding="utf-8"))
+    listed = set(re.findall(r'"([^"]+)"', match.group(1))) if match else set()
+
+    mirror = work / "format"
+    copy = mirror / component / version
+    (mirror / "scripts").mkdir(parents=True, exist_ok=True)
+    shutil.copy(repo_root / ".clang-format", mirror)
+    shutil.copy(script, mirror / "scripts")
+    shutil.copytree(repo_root / component / version / "com", copy / "com", dirs_exist_ok=True)
+
+    result = subprocess.run(
+        ["bash", str(mirror / FORMAT_SCRIPT), str(copy)],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "CLANG_FORMAT": toolchain.clang_format},
+    )
+    if result.returncode != 0:
+        return (result.stderr or result.stdout).strip() or "failed with no output", [], component not in listed
+
+    original = repo_root / component / version / "com"
+    changed = [
+        path
+        for path in sorted(original.rglob("*.aidl"))
+        if path.read_bytes() != (copy / "com" / path.relative_to(original)).read_bytes()
+    ]
+    return "", changed, component not in listed
+
+
 def collect(repo_root: Path, components: list[str], version: str, toolchain: Toolchain) -> list[ComponentStatus]:
     """Run every check over every component."""
     released = released_versions(repo_root)
@@ -445,6 +495,13 @@ def _check_component(
             status.unformatted.append(path)
         status.strings += check_strings(path)
         status.nested_comments += check_comment_structure(path)
+
+    # 8. runs the real formatter script, so it needs clang-format like 4. does.
+    status.format_script_checked = toolchain.clang_format is not None
+    if status.format_script_checked:
+        status.format_script_error, status.format_script_changed, status.format_script_unlisted = check_format_script(
+            repo_root, component, version, work, toolchain
+        )
 
     # 5. mirrors validate_aidl.sh: scratch headers are injected before validating,
     # and the committed headers are checked for staleness as well.
@@ -547,6 +604,7 @@ def _summary(statuses: list[ComponentStatus], toolchain: Toolchain, version: str
     lines += [f"| &nbsp;&nbsp;`{category}` | {doc_totals[category]} |" for category in CATEGORIES]
     lines.append(f"| `String` without `@utf8InCpp` | {sum(len(s.strings) for s in statuses)} |")
     lines.append(f"| Nested block-comment openers | {sum(len(s.nested_comments) for s in statuses)} |")
+    lines.append(f"| Files `format_aidl.sh` would change | {_format_script_total(statuses, toolchain)} |")
 
     return lines + ["", "---", ""]
 
@@ -557,8 +615,8 @@ def _per_component(statuses: list[ComponentStatus]) -> list[str]:
         "",
         f"Numbers are finding counts; a bold number is a failing check and {SKIPPED} is a check that did not run.",
         "",
-        "| Component | Files | Released | aidl | C++ | ≤120 col | newline | format | docs | `@utf8InCpp` | comments | Result |",
-        "|---|---:|---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|---|",
+        "| Component | Files | Released | aidl | C++ | ≤120 col | newline | format | docs | `@utf8InCpp` | comments | format_aidl | Result |",
+        "|---|---:|---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|---|",
     ]
 
     for status in statuses:
@@ -571,6 +629,7 @@ def _per_component(statuses: list[ComponentStatus]) -> list[str]:
             _count_cell(len(status.doc_findings)),
             _count_cell(len(status.strings)),
             _count_cell(len(status.nested_comments)),
+            _format_script_cell(status),
         ]
         result = "✅ pass" if status.passes else "❌ fail"
         lines.append(
@@ -600,6 +659,7 @@ def _checks(repo_root: Path, statuses: list[ComponentStatus], toolchain: Toolcha
         *_documentation_section(repo_root, statuses, detail),
         *_strings_section(repo_root, statuses, detail),
         *_comment_structure_section(repo_root, statuses, detail),
+        *_format_script_section(repo_root, statuses, toolchain, detail),
     ]
 
 
@@ -761,7 +821,7 @@ def _strings_section(repo_root: Path, statuses: list[ComponentStatus], detail: b
     lines += [f"- `{s.name}` — {len(s.strings)}" for s in offenders]
     lines += [
         "",
-        "`HAL.AIDL.83`: a bare `String` generates `android::String16`, `@utf8InCpp String` generates `std::string`.",
+        "`HAL.AIDL.28`: a bare `String` generates `android::String16`, `@utf8InCpp String` generates `std::string`.",
         "",
     ]
     if detail:
@@ -801,6 +861,47 @@ def _comment_structure_section(repo_root: Path, statuses: list[ComponentStatus],
     return lines
 
 
+def _format_script_section(
+    repo_root: Path, statuses: list[ComponentStatus], toolchain: Toolchain, detail: bool
+) -> list[str]:
+    if toolchain.clang_format is None:
+        return ["### 9. format_aidl.sh — skipped", "", "`clang-format` is not on `PATH`.", ""]
+
+    offenders = [s for s in statuses if not _format_script_clean(s)]
+    if not offenders:
+        return [
+            f"### 9. format_aidl.sh — all {len(statuses)} pass",
+            "",
+            "The script runs cleanly, changes nothing and lists every component in `ALL_DIRS`.",
+            "",
+        ]
+
+    lines = [f"### 9. format_aidl.sh — {_plural(len(offenders), 'component')}", ""]
+    for status in offenders:
+        problems = []
+        if status.format_script_error:
+            problems.append("script failed")
+        if status.format_script_changed:
+            problems.append(_plural(len(status.format_script_changed), "file") + " would change")
+        if status.format_script_unlisted:
+            problems.append("missing from `ALL_DIRS`")
+        lines.append(f"- `{status.name}` — {', '.join(problems)}")
+    lines += [
+        "",
+        "Mechanical: `./scripts/format_aidl.sh <component>` fixes changed files; "
+        "add omitted components to `ALL_DIRS`.",
+        "",
+    ]
+    if detail:
+        for status in offenders:
+            lines += [f"<details><summary><code>{status.name}</code></summary>", ""]
+            if status.format_script_error:
+                lines += ["```", status.format_script_error, "```", ""]
+            lines += [f"- {_relative(path, repo_root)}" for path in status.format_script_changed]
+            lines += ["", "</details>", ""]
+    return lines
+
+
 def _footer(version: str) -> list[str]:
     return [
         "---",
@@ -822,6 +923,24 @@ def _footer(version: str) -> list[str]:
         "./scripts/validate_aidl.sh <component>          # the same checks, one component, to the terminal",
         "```",
     ]
+
+
+def _format_script_clean(status: ComponentStatus) -> bool:
+    return not (status.format_script_error or status.format_script_changed or status.format_script_unlisted)
+
+
+def _format_script_cell(status: ComponentStatus) -> str:
+    if not status.format_script_checked:
+        return SKIPPED
+    if status.format_script_error or status.format_script_unlisted:
+        return "**!**"
+    return _count_cell(len(status.format_script_changed))
+
+
+def _format_script_total(statuses: list[ComponentStatus], toolchain: Toolchain) -> str:
+    if toolchain.clang_format is None:
+        return SKIPPED
+    return str(sum(len(s.format_script_changed) for s in statuses))
 
 
 def _count_cell(count: int) -> str:
