@@ -1,0 +1,87 @@
+name: "Validate AIDL"
+
+# Runs scripts/validate_aidl.sh on every component: AIDL and generated C++ compile,
+# 120-column limit, clang-format, Doxygen coverage, @utf8InCpp, comment structure.
+# It needs no secrets, so plain pull_request is enough (see project-interface-effect.yml
+# for why pull_request_target is avoided).
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "*/current/**"
+      - "scripts/**"
+      - ".clang-format"
+      - "binder_sdk.version"
+      - "build_binder.sh"
+      - "dev_env_guard.sh"
+      - ".github/workflows/validate-aidl.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: validate-aidl-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The formatting check compares clang-format output byte for byte, so the version is pinned.
+  CLANG_FORMAT_VERSION: "21.1.8"
+
+jobs:
+  validate:
+    name: "Validate AIDL"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: "Install build prerequisites"
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake git python3-yaml
+
+      - name: "Install clang-format ${{ env.CLANG_FORMAT_VERSION }}"
+        run: |
+          python3 -m venv "${RUNNER_TEMP}/cf"
+          "${RUNNER_TEMP}/cf/bin/pip" install --quiet "clang-format==${CLANG_FORMAT_VERSION}"
+          echo "${RUNNER_TEMP}/cf/bin" >> "${GITHUB_PATH}"
+
+      # validate_aidl.sh needs the aidl compiler, the two shared libraries it links, and the
+      # Binder headers. The 1.2 GB toolchain source and the rest of the build are not needed.
+      - name: "Restore the Binder SDK"
+        id: sdk-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            build/binder/aidl
+            build/binder/libbase.so
+            build/binder/liblog.so
+            out/build/include/binder_sdk
+          key: binder-sdk-${{ runner.os }}-${{ hashFiles('binder_sdk.version', 'build_binder.sh', 'dev_env_guard.sh') }}
+
+      # build_binder.sh clones the toolchain before it checks for a built SDK, so it must not
+      # run at all on a cache hit.
+      - name: "Build the Binder SDK"
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        run: ./build_binder.sh
+
+      # Saved here and not in a post step, which is skipped when validation fails.
+      - name: "Save the Binder SDK"
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            build/binder/aidl
+            build/binder/libbase.so
+            build/binder/liblog.so
+            out/build/include/binder_sdk
+          key: ${{ steps.sdk-cache.outputs.cache-primary-key }}
+
+      # The aidl binary's RUNPATH is the absolute path of the tree that built it, which differs
+      # from this checkout when the SDK comes from the cache.
+      - name: "Validate"
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build/binder
+        run: ./scripts/validate_aidl.sh
