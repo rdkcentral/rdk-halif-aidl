@@ -75,6 +75,18 @@ class Links(unittest.TestCase):
         self.assertNotEqual(minor, major)
 
 
+    def test_one_pr_sync_keeps_the_issues_strongest_class(self):
+        # Syncing a Minor PR must not lower an issue that a Major PR also closes.
+        major = next(o for o in pie.PRECEDENCE if "Major Change" in pie.LABELS_OF[o])
+        minor = next(o for o in pie.PRECEDENCE if "Minor Change" in pie.LABELS_OF[o])
+        node = lambda state, *labels: {"state": state, "labels": {"nodes": [{"name": l} for l in labels]}}
+        issue = {"closedByPullRequestsReferences": {"nodes": [node("OPEN", "Major Change"), node("MERGED", "Minor Change")]}}
+        self.assertEqual(pie.strongest_class(issue, minor), major)
+        closed = {"closedByPullRequestsReferences": {"nodes": [node("CLOSED", "Major Change")]}}
+        self.assertEqual(pie.strongest_class(closed, minor), minor)   # a closed, unmerged PR does not count
+        self.assertIsNone(pie.strongest_class({}, None))
+
+
 
 class OnlyThePrCarriesTheClass(unittest.TestCase):
     """#1053: an issue says Interface Change or documentation; the PR sets the class."""

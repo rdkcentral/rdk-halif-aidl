@@ -467,6 +467,16 @@ def pr_classes(prs):
     return out
 
 
+def strongest_class(issue, own=None):
+    """The strongest class among an issue's open and merged closing PRs, and `own` (the class of
+    the PR being synced). A closed, unmerged PR does not count. None when none is classified."""
+    nodes = (issue.get("closedByPullRequestsReferences") or {}).get("nodes") or []
+    classes = [class_of([l["name"] for l in (n.get("labels") or {}).get("nodes") or []])
+               for n in nodes if n and n.get("state") != "CLOSED"]
+    classes = [c for c in classes + [own] if c]
+    return min(classes, key=PRECEDENCE.index) if classes else None
+
+
 def resolve(labels_class, field_class, synced):
     """Which class wins, and why, given the three surfaces and the stored state.
 
@@ -906,13 +916,18 @@ def cmd_sync_item(args):
             """
             query($id:ID!){
               node(id:$id){ ... on Issue{ id number labels(first:50){nodes{name}}
+                closedByPullRequestsReferences(first:50,includeClosedPrs:true){
+                  nodes{ state labels(first:50){nodes{name}} } }
                 projectItems(first:20,includeArchived:false){nodes{ %s }} } }
             }
             """
             % _item_fields(),
             {"id": node_id},
         )["node"]
-        if follow and sync_ticket(project, follow, args.dry_run, report, prefer=prefer) == "skipped":
+        # The issue's field is the strongest of all its PRs, not only this one: syncing a Minor
+        # PR must not lower an issue another, Major PR also closes.
+        if follow and sync_ticket(project, follow, args.dry_run, report,
+                                  prefer=strongest_class(follow, prefer)) == "skipped":
             skipped.append(follow["number"])
 
     for line in report or [f"#{args.number}: already in sync"]:

@@ -493,7 +493,7 @@ def classify(issue, maintainers, today, next_due, repo=REPO, dirs=None):
         "milestone": ms["title"] if ms else NO_MILESTONE, "due": due, "components": comps,
         "effect": effect, "label_class": label_class, "field": fields.get("Interface Effect"),
         "priority": priority, "score": score, "why": why, "prs": pr_states(issue),
-        "open_prs": open_prs(issue, repo),
+        "open_prs": open_prs(issue, repo), "ref_prs": ref_prs(issue, repo),
         "age": age_days(issue.get("createdAt"), today), "updated": (issue.get("updatedAt") or "")[:10],
     }
 
@@ -538,17 +538,24 @@ def pr_states(issue):
     return pr_entries((issue.get("closedByPullRequestsReferences") or {}).get("nodes") or [])
 
 
-def open_prs(issue, repo=REPO):
-    """The ticket's open PRs: those that close it, and those in its repo that name it with `Refs #n`.
-
-    Any other mention (a quoted title, a "see #n") is not work on the ticket.
-    """
+def ref_nodes(issue, repo=REPO):
+    """The PR nodes in its repo that name the ticket with `Refs #n`. Any other mention (a quoted
+    title, a "see #n") is not work on the ticket."""
     refs = [(e.get("source") or {}) for e in (issue.get("timelineItems") or {}).get("nodes") or []]
     names_it = re.compile(r"\bRefs\b:?\s+#%d\b" % issue["number"], re.I)
-    refs = [p for p in refs if (p.get("repository") or {}).get("nameWithOwner") == repo
+    return [p for p in refs if (p.get("repository") or {}).get("nameWithOwner") == repo
             and names_it.search("%s\n%s" % (p.get("title") or "", p.get("body") or ""))]
+
+
+def ref_prs(issue, repo=REPO):
+    """The ticket's `Refs #n` PRs, open or merged; a closed, unmerged one is not work on it."""
+    return pr_entries(ref_nodes(issue, repo))
+
+
+def open_prs(issue, repo=REPO):
+    """The ticket's open PRs: those that close it, and those in its repo that name it with `Refs #n`."""
     closing = (issue.get("closedByPullRequestsReferences") or {}).get("nodes") or []
-    return [p for p in pr_entries(closing + refs) if p["state"] in OPEN]
+    return [p for p in pr_entries(closing + ref_nodes(issue, repo)) if p["state"] in OPEN]
 
 
 def row_of(t, rank=None):
@@ -620,7 +627,8 @@ BACKLOG_DAYS = 365   # an issue open this long is listed for review (#1061)
 def render_backlog(tickets, generated, days=BACKLOG_DAYS):
     """Every open issue older than `days` with no PR, oldest first, for review by hand: nothing is
     closed here. An issue with a PR, open or merged, has work on it and is not backlog."""
-    old = sorted((t for t in tickets if (t.get("age") or 0) >= days and not t["prs"] and not t["open_prs"]),
+    old = sorted((t for t in tickets if (t.get("age") or 0) >= days and not t["prs"] and not t["open_prs"]
+                  and not t.get("ref_prs")),
                  key=lambda t: (-t["age"], t["number"]))
     lines = ["# Backlog review", "",
              "_Generated %s by [`scripts/release_heatmap.py`](https://github.com/%s/blob/develop/"

@@ -477,6 +477,17 @@ def _meta(root, d, version):
 
 class Backlog(unittest.TestCase):
 
+
+    def test_an_issue_with_a_merged_refs_pr_is_not_backlog(self):
+        mk = lambda n, **kw: rh.classify(issue(n, labels=["component:panel"], created="2024-06-01T00:00:00Z", **kw),
+                                         set(), "2026-11-25", None)
+        merged_ref = mk(1, ref_prs=[{"number": 7, "state": "MERGED"}])
+        closed_ref = mk(2, ref_prs=[{"number": 8, "state": "CLOSED"}])
+        bare = mk(3)
+        page = rh.render_backlog([merged_ref, closed_ref, bare], "now")
+        self.assertNotIn("(u1)", page)              # merged `Refs #1` work: not backlog
+        self.assertIn("(u2)", page)                 # a closed, unmerged PR is no work on it
+        self.assertIn("(u3)", page)
     def test_lists_only_issues_older_than_the_limit_oldest_first(self):
         mk = lambda n, created, ms=None: rh.classify(issue(n, labels=["component:panel"], milestone=ms, created=created,
                                                           updated="2026-10-01T00:00:00Z"), set(), "2026-11-25", None)
