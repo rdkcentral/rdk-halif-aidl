@@ -280,7 +280,7 @@ The Audio Decoder makes its own run-time choice about whether audio is tunnelled
 
 Tunnelled audio is required when any audio output ports are in passthrough mode. Tunnelled audio may also be required for some audio codecs that need a vendor integrated decoder/mixer such as Dolby MS12.
 
-When only tunnelled audio is in operation, no audio frame pool buffer handles containing decoded PCM audio are handed back to the controller client and the `frameBufferHandle` value -1 is passed in `onFrameOutput()` callbacks to indicate tunnelled mode.
+When only tunnelled audio is in operation, no audio frame pool buffer handles containing decoded PCM audio are handed back to the controller client and the `frameAVBufferHandle` value -1 is passed in `onFrameOutput()` callbacks to indicate tunnelled mode.
 
 ## Frame Metadata
 
@@ -321,6 +321,8 @@ An **in-codec** format change — the sample rate or channel count changing with
 **The decoder detects the change from the bitstream.** The codecs that can present an in-codec format change carry it in-band: AAC in the ADTS header or AudioSpecificConfig, AC-3 and E-AC-3 in the syncframe (`fscod`, `acmod`), MP3 in the frame header. The decoder therefore holds the authoritative values before the client could supply them.
 
 Opus is the exception, and needs no detection: its decoded output is always 48 kHz regardless of the source, so an Opus stream cannot present a mid-stream sample-rate change. The `input sample rate` field in the identification header records the original source rate for information only and is not the output rate. Channel count is fixed for the stream by the same header.
+
+The client passes that identification header (`OpusHead`, RFC 7845 §5.1) to `parseCodecSpecificData()` with `CSDAudioFormat.OPUS_SPECIFIC_CONFIG` before the first frame. A multichannel stream (channel mapping family 1 or 255) cannot be decoded without it, because the header carries the stream count, coupled stream count and channel mapping table. For Opus in MP4, the client converts the `dOps` box to `OpusHead` first.
 
 **The change surfaces on the output side.** Frame metadata is delivered with the first decoded frame after `start()`, the first after `flush()`, and whenever it changes — so a format change is one of the occasions on which `FrameMetadata` is delivered. The first frame produced under the new format carries a non-null `FrameMetadata` whose `metadata` field holds the new `sampleRate`, `numChannels` and `channelTypes`. Frames after it carry null until some part of the frame metadata changes again, so the client retains the last values it was given. That delivery is the notification; there is no separate signal to subscribe to.
 
@@ -526,7 +528,7 @@ Decoded audio frame buffers are only passed from the audio decoder to the client
 
 If the input [AV Buffer](../avbuffer/av_buffer.md) that contained the coded audio frame was passed in a secure buffer, then the corresponding decoded audio frame must be output in a secure audio frame buffer.
 
-Audio frame buffers are passed back as handles in the `IAudioDecoderControllerListener.onFrameOutput()` function `frameBufferHandle` parameter. In tunnelled mode, -1 is passed as the handle value to indicate that no frame buffer handle is being provided since the audio is consumed internally by the vendor layer.
+Audio frame buffers are passed back as handles in the `IAudioDecoderControllerListener.onFrameOutput()` function `frameAVBufferHandle` parameter. In tunnelled mode, -1 is passed as the handle value to indicate that no frame buffer handle is being provided since the audio is consumed internally by the vendor layer.
 
 The format of the data in the decoded audio frame buffer is always PCM and described by the `FrameMetadata`.
 
@@ -621,7 +623,7 @@ sequenceDiagram
     Note over Client: Client can now send AV buffers
     Client->>Controller: decodeBufferWithMetadata(bufferHandle=1, {pts, trimStartNs=0, trimEndNs=0, ...})
     Client->>Controller: decodeBufferWithMetadata(bufferHandle=2, {pts, trimStartNs=0, trimEndNs=0, ...})
-    Controller-->>IAudioDecoderControllerListener: onFrameOutput(pts, frameBufferHandle=1000, metadata)
+    Controller-->>IAudioDecoderControllerListener: onFrameOutput(pts, frameAVBufferHandle=1000, metadata)
     Controller->>IAVBuffer: free(bufferHandle=1)
 
     Note over ADC: flush(reset=false) transitions from STARTED → FLUSHING → STARTED<br>flush(reset=true) ends FLUSHING → READY; start() before further input
@@ -633,7 +635,7 @@ sequenceDiagram
 
     Note over Controller: signalEndOfStream() drains the decoder,<br>emits held frames, then fires onEndOfStream() once
     Client->>Controller: signalEndOfStream()
-    Controller-->>IAudioDecoderControllerListener: onFrameOutput(pts, frameBufferHandle=1002, metadata)
+    Controller-->>IAudioDecoderControllerListener: onFrameOutput(pts, frameAVBufferHandle=1002, metadata)
     Controller->>IAVBuffer: free(bufferHandle=3)
     Controller-->>IAudioDecoderControllerListener: onEndOfStream()
 

@@ -289,16 +289,18 @@ build_cache_build_hash() {
     local files
     if [[ "$1" == "manifest" ]]; then
         # versions_released.yaml + every snapshot dir's AIDL
-        files="$(find "${REPO_ROOT}" -maxdepth 3 -path '*/[0-9]*/com' -prune -o \
-                    -name '*.aidl' -path '*/[0-9]*.*.*/com/*' -print 2>/dev/null | sort)"
+        # git ls-files: any depth (AIDL sits at <comp>/<ver>/com/rdk/hal/...),
+        # index included, so snapshots `stage` just added are hashed too.
+        files="$(git -C "${REPO_ROOT}" ls-files --full-name -- '*/[0-9]*.*.*/com/*.aidl' 2>/dev/null \
+                    | sed "s|^|${REPO_ROOT}/|" | sort)"
         if [[ -f "${REPO_ROOT}/versions_released.yaml" ]]; then
             files="${REPO_ROOT}/versions_released.yaml
 ${files}"
         fi
     else
         # `all` or single-comp: hash every current/*.aidl
-        files="$(find "${REPO_ROOT}" -maxdepth 4 -path '*/current/com/*' -name '*.aidl' \
-                    -type f 2>/dev/null | sort)"
+        files="$(git -C "${REPO_ROOT}" ls-files --full-name -- '*/current/com/*.aidl' 2>/dev/null \
+                    | sed "s|^|${REPO_ROOT}/|" | sort)"
     fi
     # Hash the args first, then all file contents.
     {
@@ -468,7 +470,7 @@ plan_clean() {
     done < <(
         git -C "${REPO_ROOT}" status --short \
             | awk '{print $NF}' \
-            | grep -E '^[a-z][a-z0-9_]*/[0-9]+(\.[0-9]+){2,3}/' \
+            | grep -E '^(vsi/)?[a-z][a-z0-9_]*/[0-9]+(\.[0-9]+){2,3}/' \
             || true
     )
     [[ ${restored} -gt 0 ]] && log "  Restored ${restored} modified file(s) inside tracked snapshot dir(s)."
@@ -487,21 +489,24 @@ plan_clean() {
         fi
         rm -rf "${d}"
         removed=$((removed + 1))
-    done < <(find "${REPO_ROOT}" -maxdepth 2 -mindepth 2 -type d \
-                -regex '.*/[a-z][a-z0-9_]*/[0-9][0-9.]*' -print0 2>/dev/null)
+    done < <(find "${REPO_ROOT}" -maxdepth 3 -mindepth 2 -type d -regextype posix-extended \
+                -regex "${REPO_ROOT}/(vsi/)?[a-z][a-z0-9_]*/[0-9][0-9.]*" -print0 2>/dev/null)
     [[ ${removed} -gt 0 ]] && log "  Removed ${removed} untracked snapshot dir(s)."
 
-    # 3. Untracked release-notes files (we never overwrite pre-existing
-    # ones; safe to delete any docs/releases/X.Y.Z.md not in git).
+    # 3. Release-notes files a release attempt created (we never overwrite
+    # pre-existing ones). A file not in HEAD is the attempt's, whether it is
+    # untracked or staging already added it to the index (#1077): take it
+    # out of the index as well as the worktree.
     local removed_notes=0
     while IFS= read -r -d '' nf; do
         local rel="${nf#${REPO_ROOT}/}"
-        if [[ -z "$(git -C "${REPO_ROOT}" ls-files -- "${rel}" 2>/dev/null)" ]]; then
+        if ! git -C "${REPO_ROOT}" cat-file -e "HEAD:${rel}" 2>/dev/null; then
+            git -C "${REPO_ROOT}" rm -q -f --cached --ignore-unmatch -- "${rel}" >/dev/null 2>&1 || true
             rm -f "${nf}"
             removed_notes=$((removed_notes + 1))
         fi
     done < <(find "${REPO_ROOT}/docs/releases" -maxdepth 1 -type f -name '[0-9]*.md' -print0 2>/dev/null)
-    [[ ${removed_notes} -gt 0 ]] && log "  Removed ${removed_notes} untracked docs/releases/X.Y.Z.md file(s)."
+    [[ ${removed_notes} -gt 0 ]] && log "  Removed ${removed_notes} docs/releases/X.Y.Z.md file(s) the attempt created."
 
     # 4. Forget remembered --version pins (out/.release-pins).
     if [[ -f "${REPO_ROOT}/out/.release-pins" ]]; then
@@ -584,7 +589,8 @@ plan_load() {
     local baseline
     baseline="$(git -C "${REPO_ROOT}" describe --tags --abbrev=0 2>/dev/null || true)"
     local comp_dir comp ver_dir ver
-    for comp_dir in "${REPO_ROOT}"/*/current; do
+    # vsi/<comp>/current as well: the detector stages nested components too.
+    for comp_dir in "${REPO_ROOT}"/*/current "${REPO_ROOT}"/vsi/*/current; do
         [[ -d "${comp_dir}" ]] || continue
         comp="${comp_dir%/current}"
         comp="${comp#${REPO_ROOT}/}"
@@ -649,12 +655,79 @@ _version_bump() {   # 0.g.m.p old, new -> internal bump name
     else echo "none"
     fi
 }
+# Publish GitHub release <version> in <repo> from <notes> (generated notes when
+# that file is missing), and stop unless it exists afterwards: a failed
+# `gh release create` must not let --complete report success (#1076).
+publish_github_release() {
+    local version="$1" repo="$2" notes="$3"
+    local retry="Re-run: ./scripts/release.sh --complete --release-version ${version}"
+    command -v gh >/dev/null 2>&1 \
+        || die "gh CLI not available, so the GitHub release ${version} cannot be created. Install gh. ${retry}"
+    if gh release view "${version}" --repo "${repo}" >/dev/null 2>&1; then
+        log "  ✓ GitHub release ${version} already exists — skipping create."
+        return 0
+    fi
+    if [[ -f "${notes}" ]]; then
+        gh release create "${version}" --repo "${repo}" --target main --title "${version}" \
+            --notes-file "${notes}" || warn "gh release create failed."
+    else
+        warn "Release notes file ${notes} not found — creating release with generated notes."
+        gh release create "${version}" --repo "${repo}" --target main --title "${version}" \
+            --generate-notes || warn "gh release create failed."
+    fi
+    gh release view "${version}" --repo "${repo}" >/dev/null 2>&1 \
+        || die "GitHub release ${version} was not created. ${retry}"
+    log "  ✓ GitHub release ${version} published."
+}
+# The PRs merged into develop after <since> (an ISO-8601 time) in <repo> whose
+# milestone is not <version>, one "#N <milestone> <title>" per line; nothing
+# when all are on it. Fails if GitHub cannot be asked (#1076).
+milestone_mismatches() {
+    local version="$1" since="$2" repo="$3"
+    gh pr list --repo "${repo}" --base develop --state merged --limit 1000 \
+        --search "merged:>${since}" --json number,title,milestone \
+        --jq ".[] | select(.milestone.title != \"${version}\") | \"#\\(.number) \\(.milestone.title // \"none\") \\(.title)\""
+}
 _bump_class() {   # internal bump name -> major|minor|bugfix
     case "$1" in
         generation) echo "major" ;;
         patch)      echo "bugfix" ;;
         *)          echo "$1" ;;
     esac
+}
+# The confirmation recorded for <comp> at <version> in release notes <file>,
+# as "confirmed <class>: <reason>", or nothing. Reads the Component bumps
+# table (#1079) and the bullet list written up to 0.23.1:
+#   | `comp` | 0.3.0.0 | 0.3.1.0 | Minor (confirmed) | <reason> |
+#   - `comp` → 0.3.1.0 (confirmed minor: <reason>)
+_notes_confirmed() {
+    local comp="$1" ver="${2//./\\.}" file="$3" row
+    [[ -f "${file}" ]] || return 0
+    row="$(grep -hE "^\| \`${comp}\` \| [^|]* \| ${ver} \| (Major|Minor|Bugfix) \(confirmed\) \| " "${file}" | head -1)"
+    if [[ -n "${row}" ]]; then
+        sed -E 's/^\|[^|]*\|[^|]*\|[^|]*\| (Major|Minor|Bugfix) \(confirmed\) \| (.*) \|$/\1\t\2/' <<<"${row}" \
+            | awk -F'\t' '{ printf "confirmed %s: %s\n", tolower($1), $2 }' | sed 's/\\|/|/g'
+        return 0
+    fi
+    grep -hoE "^- \`${comp}\` → ${ver} \(confirmed (major|minor|bugfix): .*\)$" "${file}" 2>/dev/null \
+        | head -1 | sed -E 's/^[^(]*\((.*)\)$/\1/' || true
+}
+# One row of the Component bumps table: comp, released version (empty for a
+# first release), new version, the confirmed class (empty when none) and its
+# reason. _notes_confirmed reads the row back.
+_notes_bump_row() {
+    local comp="$1" from="$2" to="$3" confirmed="$4" reason="$5" cls why
+    if [[ -n "${confirmed}" ]]; then
+        cls="$(_bump_class "${confirmed}")"
+        cls="${cls^} (confirmed)"
+        why="${reason//|/\\|}"
+    elif [[ -z "${from}" ]]; then
+        cls="New"; why="First release"
+    else
+        cls="$(_bump_class "$(_version_bump "${from}" "${to}")")"
+        cls="${cls^}"; why="The compiler's class"
+    fi
+    echo "| \`${comp}\` | ${from:-—} | ${to} | ${cls} | ${why} |"
 }
 pins_load() {
     [[ -f "${PIN_FILE}" ]] || return 0
@@ -883,6 +956,7 @@ APPLY="${APPLY:-0}"
 COMMIT="${COMMIT:-0}"
 COMPLETE="${COMPLETE:-0}"
 REFRESH_METADATA="${REFRESH_METADATA:-0}"
+CHECK_MILESTONE="${CHECK_MILESTONE:-0}"
 REFRESH_CHECK_ONLY="${REFRESH_CHECK_ONLY:-0}"
 DRY_RUN="${DRY_RUN:-0}"
 SINCE_REF="${SINCE_REF:-}"
@@ -925,6 +999,13 @@ Metadata + RAG report refresh:
   ./release.sh --check-metadata                        same comparison, read-only, non-zero exit
                                                        if either is stale. Suitable for CI.
 
+Milestone check:
+  ./release.sh --check-milestone [--release-version X.Y.Z]
+                                                       read-only: list every PR merged into develop
+                                                       since the last tag that is not on milestone
+                                                       X.Y.Z; non-zero exit if any, or if GitHub
+                                                       cannot be reached.
+
 Release run (no subcommand):
   ./scripts/release.sh [--dry-run] [--apply] [--since <ref>]
                        [--release-version X.Y.Z]
@@ -959,17 +1040,22 @@ Modes:
                 Writes NOTHING. The output ends with the exact --apply
                 command to run when the plan is right.
 
-  --apply       Execute the staged plan: regenerate bindings, create
-                <module>/<version>/ snapshots, update metadata.yaml,
-                versions_released.yaml, mkdocs.yml, generate
-                docs/releases/X.Y.Z.md skeleton, prepend the CHANGELOG.md
-                section, run both verification builds, then create the
-                release/X.Y.Z branch. With --commit it also commits and
+  stage         `stage <module>` (or `stage all`) writes the release
+                artefacts: regenerates bindings, creates <module>/<version>/
+                snapshots, updates metadata.yaml, versions_released.yaml and
+                mkdocs.yml, generates the docs/releases/X.Y.Z.md skeleton,
+                prepends the CHANGELOG.md section and runs both verification
+                builds.
+
+  --apply       Creates (or reuses) the release/X.Y.Z branch from the
+                artefacts `stage` already wrote; writes nothing itself.
+                Re-runs the released-cohort build when nothing was staged in
+                the same invocation. With --commit it also commits and
                 pushes that branch. No tag is created here — `git flow
                 release finish X.Y.Z` makes the tag on main.
 
   --dry-run     Read-only like the default, plus a step-by-step preview of
-                the pipeline the default run would execute.
+                the pipeline `stage` would execute.
 
   --complete    Ship the release end-to-end from an already-committed
                 release/X.Y.Z branch. Must be run AFTER --apply --commit
@@ -997,6 +1083,10 @@ Options:
   --check-metadata       Read-only form of the above. Exits non-zero if
                          metadata.yaml or the report is stale. The report's
                          Generated date is ignored in the comparison.
+  --check-milestone      Read-only. Every PR merged into develop since the
+                         last tag must be on milestone X.Y.Z (from
+                         --release-version or the release/X.Y.Z branch).
+                         Lists the others and exits non-zero.
   --since <ref>          Base reference to diff from (default: nearest
                          reachable tag).
   --release-version X.Y.Z
@@ -1058,13 +1148,13 @@ Behavior (#712 change-class labels — label names mean what the fields mean):
   - no relevant label         => minor bump (default), unless docs-only heuristic
                                  says bugfix
 
-Per bumped component the script:
+Per bumped component, `stage` runs:
   1. ./build_modules.sh <component>        # regenerate current/include + current/src
   2. cp -r <component>/current/ <component>/<NEXT_VERSION>/
   3. git add <component>/<NEXT_VERSION>/
   4. sed -i version: in <component>/metadata.yaml
 
-Once per release the script:
+Once per release, `stage` then runs:
   5. Update versions_released.yaml components: map entries
   6. Insert mkdocs.yml nav entries for each <component>/<version>/
   7. Generate docs/releases/<release>.md skeleton (if absent) and list it
@@ -1076,7 +1166,7 @@ Once per release the script:
  11. ./build_modules.sh manifest           # build released cohort via
                                             # versions_released.yaml
 
-With --apply, additionally:
+--apply then runs:
  12. git checkout -b release/<release>
  13. git commit  (with --commit)
  14. git push origin release/<release>  (with --commit)
@@ -1092,8 +1182,8 @@ No-op when no component changed:
 
 Notes:
   - Script is intended for manual release-time usage (not CI).
-  - Default WRITES files locally (regen + snapshot + metadata + manifests +
-    docs + build). Use --dry-run for a pure preview.
+  - A bare ./release.sh is read-only. `stage <module>` writes the release
+    artefacts; --apply only cuts the release branch from them.
 EOF
 }
 
@@ -1134,6 +1224,10 @@ while [[ $# -gt 0 ]]; do
         --check-metadata)
             REFRESH_METADATA=1
             REFRESH_CHECK_ONLY=1
+            shift
+            ;;
+        --check-milestone)
+            CHECK_MILESTONE=1
             shift
             ;;
         --dry-run)
@@ -1225,6 +1319,34 @@ done
 # The report embeds today's date, so the comparison deliberately ignores the
 # `Generated` row — otherwise a check would fail every day regardless of
 # content.
+# --check-milestone (#1076): read-only. A release ships every PR merged into
+# develop since the last tag, so each must be on the release's milestone.
+# GitHub, not commit subjects, says which PRs merged, so squash and merge
+# commits are both covered.
+if [[ "${CHECK_MILESTONE}" -eq 1 ]]; then
+    if [[ -z "${RELEASE_VERSION}" ]]; then
+        _cm_branch="$(git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD)"
+        [[ "${_cm_branch}" =~ ^release/([0-9]+\.[0-9]+\.[0-9]+)$ ]] \
+            || die "--check-milestone needs --release-version X.Y.Z, or to run on a release/X.Y.Z branch."
+        RELEASE_VERSION="${BASH_REMATCH[1]}"
+    fi
+    command -v gh >/dev/null 2>&1 || die "--check-milestone needs the gh CLI."
+    _cm_base="$(git -C "${REPO_ROOT}" describe --tags --abbrev=0 2>/dev/null)" \
+        || die "--check-milestone: no release tag to compare against."
+    _cm_since="$(git -C "${REPO_ROOT}" log -1 --format=%cI "${_cm_base}")"
+    _cm_repo="$(git -C "${REPO_ROOT}" config --get remote.origin.url \
+                | sed -E 's|.*github.com[:/](.*/.+).git$|\1|; s|.*github.com[:/](.*/.+)$|\1|')"
+    phase "PRs merged into develop since ${_cm_base} must be on milestone ${RELEASE_VERSION}"
+    _cm_out="$(milestone_mismatches "${RELEASE_VERSION}" "${_cm_since}" "${_cm_repo}")" \
+        || die "Could not list merged PRs from GitHub (${_cm_repo}); nothing was checked."
+    if [[ -n "${_cm_out}" ]]; then
+        printf '%s\n' "${_cm_out}" | sed 's/^/  /'
+        die "$(grep -c . <<<"${_cm_out}") merged PR(s) not on milestone ${RELEASE_VERSION}: set their milestone, then re-run."
+    fi
+    log "✓ Every PR merged since ${_cm_base} is on milestone ${RELEASE_VERSION}."
+    exit 0
+fi
+
 if [[ "${REFRESH_METADATA}" -eq 1 ]]; then
     if [[ "${REFRESH_CHECK_ONLY}" -eq 1 ]]; then
         phase "Checking metadata.yaml + RAG_STATUS_REPORT.md are up to date (read-only)"
@@ -1582,39 +1704,9 @@ if [[ "${COMPLETE}" -eq 1 ]]; then
     # 6. GitHub release from docs/releases/X.Y.Z.md.
     phase "Publishing GitHub release ${RELEASE_VERSION}"
     log ""
-    _notes_file="${REPO_ROOT}/docs/releases/${RELEASE_VERSION}.md"
-    if [[ ! -f "${_notes_file}" ]]; then
-        warn "Release notes file ${_notes_file} not found — creating release without notes."
-        _notes_file=""
-    fi
-    if ! command -v gh >/dev/null 2>&1; then
-        warn "gh CLI not available — skipping GitHub release creation."
-        warn "  Run manually: gh release create ${RELEASE_VERSION} --target main"
-    else
-        # Resolve <owner>/<repo> from origin so we don't hard-code.
-        _repo_slug="$(git -C "${REPO_ROOT}" config --get remote.origin.url \
-                       | sed -E 's|.*github.com[:/](.*/.+).git$|\1|; s|.*github.com[:/](.*/.+)$|\1|')"
-        if gh release view "${RELEASE_VERSION}" --repo "${_repo_slug}" >/dev/null 2>&1; then
-            log "  ✓ GitHub release ${RELEASE_VERSION} already exists — skipping create."
-        else
-            if [[ -n "${_notes_file}" ]]; then
-                gh release create "${RELEASE_VERSION}" \
-                    --repo "${_repo_slug}" \
-                    --target main \
-                    --title "${RELEASE_VERSION}" \
-                    --notes-file "${_notes_file}" \
-                    || warn "gh release create failed — create manually."
-            else
-                gh release create "${RELEASE_VERSION}" \
-                    --repo "${_repo_slug}" \
-                    --target main \
-                    --title "${RELEASE_VERSION}" \
-                    --generate-notes \
-                    || warn "gh release create failed — create manually."
-            fi
-            log "  ✓ GitHub release ${RELEASE_VERSION} published."
-        fi
-    fi
+    _repo_slug="$(git -C "${REPO_ROOT}" config --get remote.origin.url \
+                   | sed -E 's|.*github.com[:/](.*/.+).git$|\1|; s|.*github.com[:/](.*/.+)$|\1|')"
+    publish_github_release "${RELEASE_VERSION}" "${_repo_slug}" "${REPO_ROOT}/docs/releases/${RELEASE_VERSION}.md"
 
     # The GitHub release above is independent of the docs, so it is created
     # either way; an undeployed site still fails the run.
@@ -1655,6 +1747,15 @@ if [[ "${STAGE_AND_WRITE}" -eq 1 ]]; then
 fi
 if [[ "${APPLY}" -eq 1 ]]; then
     DO_BRANCH=1
+fi
+
+# Writing a release needs to be told its version: --release-version, or a
+# release/X.Y.Z branch. Guessing the next minor from the last tag is how a
+# 0.24.0 cut was written in place of 0.23.1 (#1077). Checked here, before
+# any bootstrap, so a missing version fails at once.
+if [[ ( "${DO_WRITES}" -eq 1 || "${DO_BRANCH}" -eq 1 ) && -z "${RELEASE_VERSION}" ]] \
+        && ! [[ "$(git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD 2>/dev/null)" =~ ^release/[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    die "No release version given. Run on a release/X.Y.Z branch, or pass --release-version X.Y.Z."
 fi
 
 # Preflight: dead relative links in GitHub-facing repo-root markdown (#626).
@@ -1727,16 +1828,13 @@ fi
 # release artefacts and the operator has reviewed `git diff --cached`.
 # Bypasses the detector entirely — just runs the git commands.
 if [[ "${COMMIT}" -eq 1 && "${APPLY}" -ne 1 ]]; then
-    # Auto-detect release version from the last release tag if not pinned.
+    # The version comes from --release-version or the release/X.Y.Z branch,
+    # as for stage; never a guess from the last tag (#1077).
     if [[ -z "${RELEASE_VERSION}" ]]; then
-        last_tag="$(git -C "${REPO_ROOT}" describe --tags --abbrev=0 2>/dev/null || true)"
-        if [[ "${last_tag}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-            maj="${BASH_REMATCH[1]}"
-            min="${BASH_REMATCH[2]}"
-            RELEASE_VERSION="${maj}.$((min + 1)).0"
-        else
-            die "--commit needs --release-version X.Y.Z (no prior release tag to auto-detect from)."
-        fi
+        _commit_branch="$(git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD)"
+        [[ "${_commit_branch}" =~ ^release/([0-9]+\.[0-9]+\.[0-9]+)$ ]] \
+            || die "--commit needs --release-version X.Y.Z, or to run on a release/X.Y.Z branch."
+        RELEASE_VERSION="${BASH_REMATCH[1]}"
     fi
     branch="$(git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD)"
     if [[ ! "${branch}" =~ ^release/ ]]; then
@@ -1825,7 +1923,7 @@ if [[ ${#FP_COMMITS[@]} -eq 0 ]]; then
     log "No first-parent commits found in ${SINCE_REF}..HEAD. Nothing to release."
     exit 0
 fi
-phase "    ${#FP_COMMITS[@]} commit(s) to analyze"
+phase "    ${#FP_COMMITS[@]} commit(s) to analyse"
 
 phase "Scanning component metadata files..."
 mapfile -t COMPONENTS < <(
@@ -2121,7 +2219,7 @@ pr_ref_suffix() {
     printf '%s' "${out}"
 }
 
-phase "Analyzing ${#FP_COMMITS[@]} commit(s) for component impact..."
+phase "Analysing ${#FP_COMMITS[@]} commit(s) for component impact..."
 _commit_idx=0
 _commit_total=${#FP_COMMITS[@]}
 for sha in "${FP_COMMITS[@]}"; do
@@ -2315,7 +2413,7 @@ elif [[ ${#PLAN_COMPONENTS[@]} -eq 0 && "${STAGE_AND_WRITE}" -ne 1 && "${ACCEPT_
         log "    ./release.sh stage <module>     (or: ./release.sh <module>)"
         log "    ./release.sh stage all          (stage every qualifying module)"
         log "  Then apply:"
-        log "    ./release.sh --apply --release-version ${RELEASE_VERSION}"
+        log "    ./release.sh --apply --release-version ${RELEASE_VERSION:-<X.Y.Z>}"
         exit 1
     fi
     # Fall through to read-only table view (no writes happen).
@@ -2472,8 +2570,34 @@ for e in r["evidence"]: print(e)' 2>/dev/null)" || out=""
     return 0
 }
 
+# Aggregate SHA256 of the *.h files directly in a directory (not recursive),
+# keyed by file name. Used for a header-only component's interface: its
+# current/*.h against the released <version>/include/*.h. Empty when there are
+# no headers.
+compute_header_hash_for_dir() {
+    local dir="$1"
+    [[ -d "${dir}" ]] || { echo ""; return 0; }
+    local h
+    h="$(find "${dir}" -maxdepth 1 -name '*.h' -type f 2>/dev/null \
+        | sort \
+        | while IFS= read -r f; do
+            printf '%s:%s\n' "$(basename "${f}")" "$(sha256sum "${f}" 2>/dev/null | awk '{print $1}')"
+          done \
+        | sha256sum 2>/dev/null | awk '{print $1}')"
+    [[ "${h}" == "$(echo -n "" | sha256sum | awk '{print $1}')" ]] && h=""
+    echo "${h}"
+}
+
+is_header_only_component() {
+    local comp="$1"
+    [[ ! -f "${REPO_ROOT}/${comp}/current/interface.yaml" ]] || return 1
+    compgen -G "${REPO_ROOT}/${comp}/current/*.h" >/dev/null
+}
+
 # Compare a module's current/ AIDL hash against the highest tracked
 # snapshot. Echoes one of: "unchanged" / "CHANGED" / "new" / "missing".
+# A header-only component compares its headers instead (current/*.h against
+# <latest>/include/*.h), since the headers are its whole interface.
 aidl_hash_status() {
     local comp="$1"
     local latest
@@ -2483,8 +2607,13 @@ aidl_hash_status() {
         return 0
     fi
     local cur_hash snap_hash
-    cur_hash="$(compute_aidl_hash_for_dir "${REPO_ROOT}/${comp}/current")"
-    snap_hash="$(compute_aidl_hash_for_dir "${REPO_ROOT}/${comp}/${latest}")"
+    if is_header_only_component "${comp}"; then
+        cur_hash="$(compute_header_hash_for_dir "${REPO_ROOT}/${comp}/current")"
+        snap_hash="$(compute_header_hash_for_dir "${REPO_ROOT}/${comp}/${latest}/include")"
+    else
+        cur_hash="$(compute_aidl_hash_for_dir "${REPO_ROOT}/${comp}/current")"
+        snap_hash="$(compute_aidl_hash_for_dir "${REPO_ROOT}/${comp}/${latest}")"
+    fi
     if [[ -z "${cur_hash}" || -z "${snap_hash}" ]]; then
         echo "missing"  # one side has no .aidl files
         return 0
@@ -2793,6 +2922,11 @@ is_buildable_component() {
     [[ -f "${REPO_ROOT}/${comp}/current/interface.yaml" ]]
 }
 
+# A header-only component (e.g. halcompat) ships hand-authored C++ headers
+# and no AIDL: current/*.h and no current/interface.yaml. It is released and
+# versioned like any other component — bumped by its labels, gated on its
+# header content instead of an AIDL hash — but has no bindings or library,
+# so its snapshot is a copy of current/ with the headers staged in include/.
 # ----------------------------------------------------------------------------
 # Frozen interface VERSION + contract HASH (#633)
 # ----------------------------------------------------------------------------
@@ -2967,10 +3101,13 @@ create_snapshot() {
         fi
     fi
 
-    [[ "${VERBOSE}" -eq 1 ]] && log "  [${comp}] regenerating bindings via build_modules.sh..."
     local build_log="${REPO_ROOT}/out/release-snapshot-${comp//\//_}.log"
     mkdir -p "$(dirname "${build_log}")"
-    if [[ "${VERBOSE}" -eq 1 ]]; then
+    if is_header_only_component "${comp}"; then
+        # No AIDL, so no bindings to regenerate and no library to build.
+        [[ "${VERBOSE}" -eq 1 ]] && log "  [${comp}] header-only: no bindings to regenerate"
+    elif [[ "${VERBOSE}" -eq 1 ]]; then
+        log "  [${comp}] regenerating bindings via build_modules.sh..."
         if ! (cd "${REPO_ROOT}" && ./build_modules.sh "${comp}" 2>&1 | tee "${build_log}"); then
             warn "Failed to regenerate ${comp} bindings — see ${build_log}."
             _restore_current
@@ -3433,6 +3570,13 @@ create_release_branch() {
         (cd "${REPO_ROOT}" && git add "${_comp}/metadata.yaml") || \
             die "git add ${_comp}/metadata.yaml failed."
     done
+    # The RAG report is built from every metadata.yaml, so regenerate it now
+    # that the bumped versions are written (#1084); an earlier run reflects
+    # the previous release.
+    [[ -x "${REPO_ROOT}/scripts/generate_rag_report.sh" ]] \
+        || die "scripts/generate_rag_report.sh is missing or not executable; the release would commit a stale RAG_STATUS_REPORT.md."
+    "${REPO_ROOT}/scripts/generate_rag_report.sh" >/dev/null \
+        || die "generate_rag_report.sh failed; the release would commit a stale RAG_STATUS_REPORT.md."
     local rel_notes_file="docs/releases/${release_version}.md"
     for _f in mkdocs.yml versions_released.yaml CHANGELOG.md RAG_STATUS_REPORT.md "${rel_notes_file}"; do
         if [[ -f "${REPO_ROOT}/${_f}" ]]; then
@@ -3473,8 +3617,8 @@ create_release_branch() {
         fi
         (cd "${REPO_ROOT}" && git add -- "${_rel}/") || \
             warn "git add ${_rel}/ failed"
-    done < <(find "${REPO_ROOT}" -maxdepth 2 -mindepth 2 -type d \
-                -regex '.*/[a-z][a-z0-9_]*/[0-9][0-9.]*' -print0 2>/dev/null)
+    done < <(find "${REPO_ROOT}" -maxdepth 3 -mindepth 2 -type d -regextype posix-extended \
+                -regex "${REPO_ROOT}/(vsi/)?[a-z][a-z0-9_]*/[0-9][0-9.]*" -print0 2>/dev/null)
 
     if [[ "${COMMIT}" -eq 1 ]]; then
         # Idempotent: if nothing's staged and HEAD already has the
@@ -3564,6 +3708,7 @@ auto_detect_release_version() {
 RELEASE_VERSION_AUTO=0
 auto_detect_release_version
 
+
 # ----------------------------------------------------------------------------
 # versions_released.yaml updater
 # ----------------------------------------------------------------------------
@@ -3649,8 +3794,6 @@ for comp, version in bumps.items():
 # Append new components alphabetically just before the end of the block.
 if new_components:
     indent = "  "
-    for _, (i, _) in existing.items():
-        pass
     for i in range(start, end):
         m = entry_re.match(lines[i])
         if m:
@@ -3694,10 +3837,13 @@ generate_release_notes_skeleton() {
         echo ""
         echo "## Component bumps"
         echo ""
+        echo "| Component | From | To | Class | Why |"
+        echo "| --- | --- | --- | --- | --- |"
         for entry in "${BUMPED_COMPONENTS[@]}"; do
             local comp="${entry%%:*}"
             local version="${entry##*:}"
-            echo "- \`${comp}\` → ${version}${PIN_CLASS[$comp]:+ (confirmed $(_bump_class "${PIN_CLASS[$comp]}"): ${PIN_REASON[$comp]:-})}"
+            _notes_bump_row "${comp}" "$(discover_current_version "${comp}")" "${version}" \
+                "${PIN_CLASS[$comp]:-}" "${PIN_REASON[$comp]:-}"
         done
         echo ""
         echo "## Highlights"
@@ -3727,6 +3873,36 @@ generate_release_notes_skeleton() {
 # the function leaves the file untouched (the operator may have hand-
 # edited the prose).
 
+# One "- <title> [`#N`](url)" line per first-parent commit in <range>. A PR
+# merge commit ("Merge pull request #N from ...") is listed by the PR title,
+# the first line of its body (#1082); other merges of branches and tags are
+# skipped. A plain commit is listed by its subject, linked to the PR in a
+# trailing "(#N)" when it has one.
+changelog_entries() {
+    local range="$1" repo="$2" sha subject title pr
+    local _merge_regex='^Merge pull request #([0-9]+) ' _pr_regex='\(#([0-9]+)\)[[:space:]]*$'
+    git -C "${REPO_ROOT}" log --first-parent --format='%H%x09%s' "${range}" \
+        | while IFS=$'\t' read -r sha subject; do
+            pr=""
+            if [[ "${subject}" =~ $_merge_regex ]]; then
+                pr="${BASH_REMATCH[1]}"
+                # awk reads the whole body: a reader that quits early would kill git log
+                # with SIGPIPE on a long body, and pipefail would abort the release.
+                title="$(git -C "${REPO_ROOT}" log -1 --format=%b "${sha}" | awk 'NF && !seen { print; seen = 1 }')"
+                subject="${title:-${subject}}"
+            elif [[ "${subject}" =~ ^Merge\ (branch|tag|remote-tracking\ branch)\  ]]; then
+                continue
+            elif [[ "${subject}" =~ $_pr_regex ]]; then
+                pr="${BASH_REMATCH[1]}"
+            fi
+            if [[ -n "${pr}" ]]; then
+                echo "- ${subject} [\`#${pr}\`](https://github.com/${repo}/pull/${pr})"
+            else
+                echo "- ${subject}"
+            fi
+        done
+}
+
 regenerate_changelog() {
     local release_version="$1"
     local changelog="${REPO_ROOT}/CHANGELOG.md"
@@ -3751,20 +3927,8 @@ regenerate_changelog() {
         echo ""
         echo "#### [${release_version}](${compare_url})"
         echo ""
-        local _pr_regex='\(#([0-9]+)\)[[:space:]]*$'
-        git -C "${REPO_ROOT}" log --first-parent --pretty='%s' "${SINCE_REF}..HEAD" \
-            | grep -vE '^Merge (branch|tag|pull request)' \
-            | while IFS= read -r subject; do
-                pr=""
-                if [[ "${subject}" =~ $_pr_regex ]]; then
-                    pr="${BASH_REMATCH[1]}"
-                fi
-                if [[ -n "${pr}" ]]; then
-                    echo "- ${subject} [\`#${pr}\`](https://github.com/${gh_owner_repo}/pull/${pr})"
-                else
-                    echo "- ${subject}"
-                fi
-            done
+        changelog_entries "${SINCE_REF}..HEAD" "${gh_owner_repo}"
+        echo ""
     } > "${tmp_section}"
 
     # Prepend the new section after the existing intro lines (before the
@@ -3813,12 +3977,12 @@ audit_version_refs() {
         local matches
         matches="$(grep -nE '\b0\.[0-9]+\.[0-9]+\.[0-9]+\b' "${file}" 2>/dev/null || true)"
         [[ -z "${matches}" ]] || found+=("${file}|${matches}")
-    done < <(find "${REPO_ROOT}" -maxdepth 4 -type f \
-        \( -path '*/current/docs/*.md' \
-        -o -name CMakeLists.txt -path '*/current/*' \
-        -o -name interface.yaml  -path '*/current/*' \
-        -o -name 'hfp-*.yaml'    -path '*/current/*' \
-        -o -name mkdocs.yml      -path '*/current/*' \) -print0)
+    # Every depth (vsi/<comp>/current/, sensor/current/docs/<sub>/), tracked
+    # or new, but never build/ or out/ (gitignored).
+    done < <(git -C "${REPO_ROOT}" ls-files -z --cached --others --exclude-standard -- \
+        '*/current/docs/*.md' '*/current/*CMakeLists.txt' '*/current/*interface.yaml' \
+        '*/current/*hfp-*.yaml' '*/current/*mkdocs.yml' \
+        | sort -zu | sed -z "s|^|${REPO_ROOT}/|")
 
     [[ ${#found[@]} -eq 0 ]] && return 0
 
@@ -4163,8 +4327,12 @@ run_structural_audit() {
             _pin_recovered=1
             _pin_note="staged at ${_pin} by an earlier stage run"
             local _confirmed
-            _confirmed="$(grep -hoE "^- \`${comp}\` → ${_pin//./\\.} \(confirmed (major|minor|bugfix): .*\)$" \
-                "${REPO_ROOT}"/docs/releases/*.md 2>/dev/null | head -1 | sed -E 's/^[^(]*\((.*)\)$/\1/' || true)"
+            local _nf
+            _confirmed=""
+            for _nf in "${REPO_ROOT}"/docs/releases/*.md; do
+                _confirmed="$(_notes_confirmed "${comp}" "${_pin}" "${_nf}")"
+                [[ -n "${_confirmed}" ]] && break
+            done
             if [[ -n "${_confirmed}" ]]; then
                 _pin_note="${_confirmed/:/ (${_pin}):}"
                 _pin_recovered=2
@@ -4425,9 +4593,8 @@ run_sync_labels() {
         for pr in ${prs}; do PR_TOUCHED[$pr]+="${comp} "; done
         reason="${PIN_REASON[$comp]:-}"
         if [[ -z "${reason}" ]]; then
-            reason="$(grep -hoE "^- \`${comp}\` → ${rel//./\\.} \(confirmed (major|minor|bugfix): .*\)$" \
-                "${REPO_ROOT}/docs/releases/${release_version}.md" 2>/dev/null | head -1 \
-                | sed -E 's/^[^:]*: (.*)\)$/\1/' || true)"
+            reason="$(_notes_confirmed "${comp}" "${rel}" "${REPO_ROOT}/docs/releases/${release_version}.md" \
+                | sed -E 's/^confirmed [a-z]+: //')"
         fi
         local owners=""
         if [[ -n "${reason}" ]]; then
@@ -4544,7 +4711,7 @@ for comp in "${TOUCHED_COMPONENTS[@]}"; do
     # bumping/snapshotting. They re-enter as soon as interface.yaml is
     # added. Reason text is sourced from metadata.yaml notes.status_detail
     # when present, so the operator sees WHY without spelunking.
-    if ! is_buildable_component "${comp}"; then
+    if ! is_buildable_component "${comp}" && ! is_header_only_component "${comp}"; then
         reason="$(awk '
             /^notes:/ {in_notes=1; next}
             in_notes && /^[^ ]/ {in_notes=0}
@@ -4862,8 +5029,7 @@ for comp in "${TOUCHED_COMPONENTS[@]}"; do
             continue
         fi
         # Untracked but matches the about-to-be-created next version: fine,
-        # it'll be created (and the existing-dir check inside
-        # create_snapshot() will catch a stale one with mismatched contents).
+        # create_snapshot() regenerates, deletes and re-copies it.
         if [[ "${NEXT_VERSION_BY_COMP[$comp]:-}" == "${version}" ]]; then
             continue
         fi
@@ -4882,7 +5048,7 @@ if [[ ${#stale_snapshots[@]} -gt 0 ]]; then
     log "    per-component release tool. Remove them before --apply, e.g.:"
     log ""
     for snap in "${stale_snapshots[@]}"; do
-        log "        rm -rf ${snap}/"
+        log "        rm -rf -- \"${snap}/\""
     done
 fi
 
@@ -4891,8 +5057,12 @@ fi
 # ----------------------------------------------------------------------------
 
 if [[ "${DRY_RUN}" -eq 1 && ${#BUMPED_COMPONENTS[@]} -gt 0 ]]; then
+    # A tagless clone has no derivable version; show where it is needed.
+    _rv="${RELEASE_VERSION:-<X.Y.Z>}"
+    _skip() { [[ "$1" -eq 1 ]] && printf '  [SKIPPED: %s]' "$2"; return 0; }
     log ""
-    log "Pipeline preview — what default ./release.sh would do:"
+    log "Pipeline preview — what ./release.sh stage would do:"
+    [[ -z "${RELEASE_VERSION}" ]] && log "  (no release tag to derive a version from — pass --release-version X.Y.Z)"
     log ""
     log "  For each bumped component (in order):"
     for entry in "${BUMPED_COMPONENTS[@]}"; do
@@ -4902,30 +5072,34 @@ if [[ "${DRY_RUN}" -eq 1 && ${#BUMPED_COMPONENTS[@]} -gt 0 ]]; then
             log "    ${comp} ${version}: placeholder component (no current/) — metadata.yaml bump only, no snapshot"
             continue
         fi
+        if is_header_only_component "${comp}"; then
+            log "    ${comp} ${version}: header-only component — cp -r ${comp}/current/ ${comp}/${version}/, stage *.h into ${version}/include/, git add, bump metadata.yaml"
+            continue
+        fi
         log "    ${comp} ${version}:"
-        log "        1. ./build_modules.sh ${comp}     (regenerate current/include + current/src)"
-        log "        2. cp -r ${comp}/current/  ${comp}/${version}/"
-        log "        3. git add ${comp}/${version}/"
+        log "        1. ./build_modules.sh ${comp}     (regenerate current/include + current/src)$(_skip "${NO_SNAPSHOT}" --no-snapshot)"
+        log "        2. cp -r ${comp}/current/  ${comp}/${version}/$(_skip "${NO_SNAPSHOT}" --no-snapshot)"
+        log "        3. git add ${comp}/${version}/$(_skip "${NO_SNAPSHOT}" --no-snapshot)"
         log "        4. sed -i version: in ${comp}/metadata.yaml -> ${version}"
     done
     log ""
     log "  Then once per release:"
     log "    5. Update versions_released.yaml components: map"
-    log "    6. Insert mkdocs.yml nav entries for the ${#BUMPED_COMPONENTS[@]} new <module>/<version>/ doc sets"
-    log "    7. Generate docs/releases/${RELEASE_VERSION}.md release-notes skeleton (if absent) and list it under Release Notes"
-    log "    8. Prepend a new ${RELEASE_VERSION} section to CHANGELOG.md, then ./docs/build_docs.sh build"
+    log "    6. Insert mkdocs.yml nav entries for the ${#BUMPED_COMPONENTS[@]} new <module>/<version>/ doc sets$(_skip "${NO_MKDOCS}" --no-mkdocs)"
+    log "    7. Generate docs/releases/${_rv}.md release-notes skeleton (if absent) and list it under Release Notes"
+    log "    8. Prepend a new ${_rv} section to CHANGELOG.md, then ./docs/build_docs.sh build$(_skip "${NO_MKDOCS}" "--no-mkdocs: build")"
     log "    9. Audit docs + build configs for version-shaped strings (review only)"
-    log "   10. ./build_modules.sh all                 (build current cohort)"
-    log "   11. ./build_modules.sh manifest            (build released cohort via versions_released.yaml)"
+    log "   10. ./build_modules.sh all                 (build current cohort)$(_skip "${NO_BUILD}" --no-build)"
+    log "   11. ./build_modules.sh manifest            (build released cohort via versions_released.yaml)$(_skip "${NO_BUILD}" --no-build)"
     log ""
-    log "  With --apply, additionally:"
-    log "   12. git checkout -b release/${RELEASE_VERSION}"
+    log "  Then ./release.sh --apply:"
+    log "   12. git checkout -b release/${_rv}"
     log "  With --apply --commit, additionally:"
     log "   13. git commit  release artefacts (snapshots + manifests + nav + notes + CHANGELOG)"
-    log "   14. git push origin release/${RELEASE_VERSION}"
-    log "   15. mike deploy ${RELEASE_VERSION} --push  &&  mike set-default ${RELEASE_VERSION} --push"
+    log "   14. git push origin release/${_rv}"
+    log "   15. mike deploy ${_rv} --push  &&  mike set-default ${_rv} --push"
     log ""
-    log "  The tag is created by 'git flow release finish ${RELEASE_VERSION}' on main,"
+    log "  The tag is created by 'git flow release finish ${_rv}' on main,"
     log "  not by this script."
 fi
 
@@ -4933,13 +5107,13 @@ fi
 # Stage pipeline (default + --apply)
 # ----------------------------------------------------------------------------
 #
-# Default mode (DO_WRITES=1, DO_BRANCH=0): regenerate, snapshot, update
+# stage (DO_WRITES=1, DO_BRANCH=0): regenerate, snapshot, update
 # metadata.yaml + versions_released.yaml + mkdocs.yml + release-notes
 # skeleton, run a verification build. Leaves changes in the working tree
 # for review via `git diff --cached`.
 #
-# --apply (DO_WRITES=1, DO_BRANCH=1): all of the above PLUS create
-# release/X.Y.Z branch, commit, tag.
+# --apply (DO_WRITES=0, DO_BRANCH=1): none of the above; creates the
+# release/X.Y.Z branch below, and commits and pushes it with --commit.
 
 if [[ "${DO_WRITES}" -eq 1 && "${changed_count}" -gt 0 ]]; then
     if [[ -x "${REPO_ROOT}/scripts/generate_rag_report.sh" ]]; then
@@ -5109,11 +5283,14 @@ if [[ "${DO_WRITES}" -eq 1 && "${changed_count}" -gt 0 ]]; then
     fi
 fi
 
-# Branch + commit + tag — runs only with --apply.
+# Branch + commit — runs only with --apply. The tag is made by git flow.
 if [[ "${DO_BRANCH}" -eq 1 ]]; then
     if [[ "${changed_count}" -eq 0 ]]; then
         die "--apply requested but nothing is staged for release. Use ./release.sh stage <module> first."
     fi
+    # Checked before the manifest build, so a tagless clone fails in seconds.
+    [[ -n "${RELEASE_VERSION}" ]] \
+        || die "--apply needs a release version: no prior release tag to derive one from. Pass --release-version X.Y.Z"
     # Manifest verification: re-run only if writes didn't happen this
     # invocation (operator ran --apply cold on a pre-staged worktree).
     # When writes happened, stage already ran it at the end. The current
@@ -5128,7 +5305,7 @@ if [[ "${DO_BRANCH}" -eq 1 ]]; then
             "${REPO_ROOT}/out/release-build-released.log" \
             manifest
     fi
-    phase "Creating release branch and tag ${RELEASE_VERSION}..."
+    phase "Creating release branch release/${RELEASE_VERSION}..."
     log ""
     create_release_branch "${RELEASE_VERSION}"
 fi
@@ -5160,7 +5337,7 @@ if [[ "${DO_BRANCH}" -eq 1 ]]; then
         log "Review with \`git diff --cached\`, then: ./release.sh --commit"
     fi
 elif [[ "${CHECK_MODE}" -eq 1 ]]; then
-    log "Stage modules with: ./release.sh <module>     Apply with: ./release.sh --apply --release-version ${RELEASE_VERSION}"
+    log "Stage modules with: ./release.sh <module>     Apply with: ./release.sh --apply --release-version ${RELEASE_VERSION:-<X.Y.Z>}"
 elif [[ "${_planned_count}" -eq 0 ]]; then
     log "Plan: 0 / ${_qualifying_count} qualifying module(s) staged (of ${_total_touched} touched)."
     log "Stage with: ./release.sh stage <module>   or   ./release.sh stage all"
@@ -5185,7 +5362,7 @@ else
     if [[ "${_cut_committed}" -eq 1 ]]; then
         log "Cut committed on release/${RELEASE_VERSION}. Next: ./release.sh --complete    |    Labels: ./release.sh --sync-labels"
     else
-        log "Apply: ./release.sh --apply --release-version ${RELEASE_VERSION}    |    Reset: ./release.sh clean"
+        log "Apply: ./release.sh --apply --release-version ${RELEASE_VERSION:-<X.Y.Z>}    |    Reset: ./release.sh clean"
     fi
 fi
 

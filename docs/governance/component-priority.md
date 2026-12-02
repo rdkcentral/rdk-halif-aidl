@@ -54,7 +54,7 @@ Worked on after P0.
 | General documentation | `documentation` | P1 | Documentation the delivery depends on. |
 | Repository infrastructure and CI/CD | `scope:infrastructure` | P1 | Build tooling and CI the delivery depends on. |
 | HAL overview | `scope:overview` | P1 | Work across the whole HAL, with no one directory to change. |
-| HAL compatibility helper | `component:halcompat` | P1 | Shared client tooling, with no directory of its own. |
+| HAL compatibility helper | `component:halcompat` | P1 | Shared client tooling: `halcompat.h`, header-only, with no vendor implementation. |
 
 \* Video Decoder is P1 for its importance to the core delivery; its prioritisation is not yet complete.
 
