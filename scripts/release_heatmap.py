@@ -337,9 +337,15 @@ def metadata(row, root=ROOT):
             "status": status if status in ("GREEN", "AMBER", "RED") else None}
 
 
+# A component's metadata.yaml status, as a circle before its name. Circles, so they never read as
+# the row's PR markers, which are squares.
+STATUS_MARKER = {"GREEN": "🟢 ", "AMBER": "🟡 ", "RED": "🔴 "}
+
+
 def status_marker(row, root=ROOT):
-    """🟥 before a component whose metadata.yaml status is RED; nothing otherwise."""
-    return "🟥 " if metadata(row, root).get("status") == "RED" else ""
+    """🟢, 🟡 or 🔴 before a component whose metadata.yaml status is GREEN, AMBER or RED; nothing
+    when it has no status."""
+    return STATUS_MARKER.get(metadata(row, root).get("status"), "")
 
 
 def version_of(row, root=ROOT):
@@ -624,9 +630,63 @@ BACKLOG_PAGE = "Backlog-Review"
 BACKLOG_DAYS = 365   # an issue open this long is listed for review (#1061)
 
 
-def render_backlog(tickets, generated, days=BACKLOG_DAYS):
+DISCUSSIONS = """
+query($owner:String!,$name:String!,$cursor:String){
+  repository(owner:$owner,name:$name){
+    discussions(first:100,after:$cursor,states:OPEN,orderBy:{field:CREATED_AT,direction:ASC}){
+      pageInfo{ hasNextPage endCursor }
+      nodes{ number title url createdAt updatedAt isAnswered category{ name } comments{ totalCount } }
+    }
+  }
+}
+"""
+# A category that holds notices, not questions: never backlog.
+NOT_DISCUSSED = {"Announcements"}
+
+
+def fetch_discussions(today, repo=REPO):
+    """The repo's open discussions, oldest first, as backlog rows."""
+    owner, name = repo.split("/")
+    out, cursor = [], None
+    while True:
+        page = graphql(DISCUSSIONS, owner=owner, name=name, cursor=cursor)["repository"]["discussions"]
+        out += [discussion_row(d, today) for d in page["nodes"]
+                if (d.get("category") or {}).get("name") not in NOT_DISCUSSED]
+        if not page["pageInfo"]["hasNextPage"]:
+            return out
+        cursor = page["pageInfo"]["endCursor"]
+
+
+def discussion_row(d, today):
+    return {"number": d["number"], "title": d["title"], "url": d["url"],
+            "category": (d.get("category") or {}).get("name") or "?",
+            "age": age_days(d.get("createdAt"), today), "updated": (d.get("updatedAt") or "")[:10],
+            "comments": (d.get("comments") or {}).get("totalCount", 0),
+            # Only a Q&A discussion can be answered; GitHub gives null for the rest.
+            "answered": {True: "yes", False: "no"}.get(d.get("isAnswered"), "—")}
+
+
+def render_discussions(discussions):
+    """Every open discussion, oldest first: each needs a conclusion, an issue, or closing."""
+    ds = sorted(discussions, key=lambda d: (-(d["age"] or 0), d["number"]))
+    lines = ["", "## Open discussions", "",
+             "%d open discussions, oldest first. Each one needs an outcome: a conclusion written into it, "
+             "an issue raised from it, or closing. A discussion is never closed automatically." % len(ds), ""]
+    if not ds:
+        return lines + ["None."]
+    lines += [md_row(["Discussion", "Category", "Age", "Last activity", "Comments", "Answered"]),
+              md_row(["---"] * 6)]
+    for d in ds:
+        lines.append(md_row(["[#%d %s](%s)" % (d["number"], d["title"].replace("|", "\\|"), d["url"]),
+                             d["category"], age_text(d["age"]), d["updated"] or "?", str(d["comments"]),
+                             d["answered"]]))
+    return lines
+
+
+def render_backlog(tickets, generated, days=BACKLOG_DAYS, discussions=None):
     """Every open issue older than `days` with no PR, oldest first, for review by hand: nothing is
-    closed here. An issue with a PR, open or merged, has work on it and is not backlog."""
+    closed here. An issue with a PR, open or merged, has work on it and is not backlog. Then, when
+    given, every open discussion."""
     old = sorted((t for t in tickets if (t.get("age") or 0) >= days and not t["prs"] and not t["open_prs"]
                   and not t.get("ref_prs")),
                  key=lambda t: (-t["age"], t["number"]))
@@ -638,12 +698,15 @@ def render_backlog(tickets, generated, days=BACKLOG_DAYS):
              "closed automatically. The open work by component is on [Release heatmap](%s)." % (
                  len(old), days, WIKI_PAGE), ""]
     if not old:
-        return "\n".join(lines + ["None."]) + "\n"
-    lines += [md_row(["Issue", "Title", "Component", "Milestone", "Age", "Last activity"]), md_row(["---"] * 6)]
-    for t in old:
-        lines.append(md_row([badge(t), t["title"].replace("|", "\\|"), ", ".join(t["components"]),
-                             TRIAGE if t["milestone"] == NO_MILESTONE else t["milestone"],
-                             age_text(t["age"]), t.get("updated") or "?"]))
+        lines.append("None.")
+    else:
+        lines += [md_row(["Issue", "Title", "Component", "Milestone", "Age", "Last activity"]), md_row(["---"] * 6)]
+        for t in old:
+            lines.append(md_row([badge(t), t["title"].replace("|", "\\|"), ", ".join(t["components"]),
+                                 TRIAGE if t["milestone"] == NO_MILESTONE else t["milestone"],
+                                 age_text(t["age"]), t.get("updated") or "?"]))
+    if discussions is not None:
+        lines += render_discussions(discussions)
     return "\n".join(lines) + "\n"
 
 
@@ -745,7 +808,7 @@ def legend():
             "\n\n🟧 a Major or CR-Major PR is open · 🟩 only compatible PRs are open · "
             "⬜ a PR is open with no change class yet · no marker: no PR yet. "
             "On a component it covers the whole row, on a cell just that due date. "
-            "🟥 before a component: its status in metadata.yaml is RED.")
+            "Before a component, its status in metadata.yaml: 🟢 GREEN, stable · 🟡 AMBER · 🔴 RED.")
 
 
 def row_marker(tickets):
@@ -1022,7 +1085,7 @@ def main(argv):
     title = project["title"] or "project %d" % PROJECT_NUMBER
     page = render(tickets, milestones, generated, title, sections, components,
                   history=release_history(), backlog_page=BACKLOG_PAGE)
-    backlog = render_backlog(tickets, generated)
+    backlog = render_backlog(tickets, generated, discussions=fetch_discussions(today))
 
     if a.output:
         with open(a.output, "w") as fh:

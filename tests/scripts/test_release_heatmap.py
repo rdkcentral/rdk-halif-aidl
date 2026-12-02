@@ -478,6 +478,35 @@ def _meta(root, d, version):
 class Backlog(unittest.TestCase):
 
 
+
+
+    def test_announcements_are_not_discussions(self):
+        node = lambda n, cat: {"number": n, "title": "t", "url": "u", "createdAt": "2026-01-01T00:00:00Z",
+                               "updatedAt": "2026-01-02T00:00:00Z", "isAnswered": None,
+                               "category": {"name": cat}, "comments": {"totalCount": 0}}
+        page = {"repository": {"discussions": {"pageInfo": {"hasNextPage": False},
+                                               "nodes": [node(1, "Announcements"), node(2, "General")]}}}
+        real = rh.graphql
+        try:
+            rh.graphql = lambda *a, **k: page
+            self.assertEqual([d["number"] for d in rh.fetch_discussions("2026-11-25")], [2])
+        finally:
+            rh.graphql = real
+    def test_open_discussions_are_listed_oldest_first(self):
+        raw = lambda n, created, answered=None, cat="General": {
+            "number": n, "title": "D%d | x" % n, "url": "d%d" % n, "createdAt": created,
+            "updatedAt": "2026-11-01T00:00:00Z", "isAnswered": answered, "category": {"name": cat},
+            "comments": {"totalCount": 2}}
+        ds = [rh.discussion_row(raw(9, "2026-10-01T00:00:00Z"), "2026-11-25"),
+              rh.discussion_row(raw(3, "2025-12-02T00:00:00Z", False, "Q&A"), "2026-11-25")]
+        page = rh.render_backlog([], "now", discussions=ds)
+        self.assertIn("## Open discussions", page)
+        self.assertIn("2 open discussions, oldest first.", page)
+        rows = [l for l in page.split("## Open discussions")[1].splitlines() if l.startswith("| [#")]
+        self.assertEqual([r.split("](d")[1][0] for r in rows], ["3", "9"])
+        self.assertIn("| [#3 D3 \\| x](d3) | Q&A | 51w | 2026-11-01 | 2 | no |", page)
+        self.assertIn("| General | 7w | 2026-11-01 | 2 | — |", page)        # not Q&A: no answer to give
+        self.assertNotIn("## Open discussions", rh.render_backlog([], "now"))  # none fetched, no section
     def test_an_issue_with_a_merged_refs_pr_is_not_backlog(self):
         mk = lambda n, **kw: rh.classify(issue(n, labels=["component:panel"], created="2024-06-01T00:00:00Z", **kw),
                                          set(), "2026-11-25", None)
@@ -580,7 +609,7 @@ class MetadataPriority(unittest.TestCase):
         self.assertEqual(rh.devices_of("ffv", root), "STB, TV")
         self.assertEqual(rh.metadata("crypto", root), {})
 
-    def test_metadata_reads_status_and_red_marks_the_row(self):
+    def test_metadata_reads_status_and_marks_the_row(self):
         root = tmpdir()
         for d, status in (("wifi", "RED"), ("panel", "AMBER"), ("drm", "GREEN"), ("ffv", None)):
             os.makedirs(os.path.join(root, d))
@@ -588,9 +617,8 @@ class MetadataPriority(unittest.TestCase):
                 fh.write("component: %s\nversion: 0.0.0.1\n" % d + ("status: %s\n" % status if status else ""))
         self.assertEqual(rh.metadata("wifi", root)["status"], "RED")
         self.assertEqual(rh.metadata("ffv", root)["status"], None)
-        self.assertEqual(rh.status_marker("wifi", root), "🟥 ")
-        self.assertEqual([rh.status_marker(d, root) for d in ("panel", "drm", "ffv", "crypto", "(overview)")],
-                         [""] * 5)
+        self.assertEqual([rh.status_marker(d, root) for d in ("wifi", "panel", "drm")], ["🔴 ", "🟡 ", "🟢 "])
+        self.assertEqual([rh.status_marker(d, root) for d in ("ffv", "crypto", "(overview)")], [""] * 3)
 
     def test_metadata_priority_places_the_component_and_rows_group_by_device(self):
         root = tmpdir()
