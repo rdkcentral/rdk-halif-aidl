@@ -48,7 +48,7 @@ parcelable KeyParameters {
      */
     Digest digest = Digest.UNSET;
     /**
-     * Allowed usages: the KeyPurpose values the key may be used for (KeyMint Tag::PURPOSE).
+     * Allowed usages: the KeyPurpose values the key may be used for.
      * For a keypair, the usages of the private key. KeyPurpose.DIGEST is not a usage.
      */
     KeyPurpose[] usages = {};

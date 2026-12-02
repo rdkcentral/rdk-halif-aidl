@@ -67,7 +67,7 @@ keyvault:
       persistsAcrossSleep: true
       storageCapacityBytes: 131072    # 128 KB
       extractable: false
-      wrappedKeyFormats: [RAW, KEYMINT_SECURE_KEY_WRAPPER]   # KeyMint format optional
+      wrappedKeyFormats: [RAW, SECURE_KEY_WRAPPER]   # optional
 
     - name: "msl"
       description: "Message Security Layer session keys"

@@ -176,15 +176,13 @@ This means:
 - **No vault key in REE RAM.** The CryptoEngine and KeyVault never see the vault key.
 - **Device-bound.** A different device has a different OTP, so it derives a different vault key and cannot decrypt the blobs.
 
-### Extractable keys and KeyMint
+### Extractable keys
 
-Android KeyMint never lets secret or private key material leave the secure environment: it has no export of such keys, and its key blobs are opaque. This HAL differs on purpose. A key created with `extractable = true` can be exported in plaintext with `exportKey()`, following WebCrypto's `extractable` key attribute; the example `general-purpose` vault allows it.
+A key created with `extractable = true` can be exported in plaintext with `exportKey()`, following WebCrypto's `extractable` key attribute; the example `general-purpose` vault allows it. The rule a vendor builds to is:
 
-The rule a vendor builds to is:
-
-- A non-extractable secret or private key never leaves the TEE in plaintext (HAL.KV.3). This matches KeyMint, and is the HFP default for every TEE vault in the example profile.
-- An extractable key may leave it, through `exportKey()` only. A KeyMint TA cannot do this as it stands; the vendor adds an export path to the TA for extractable keys, or keeps extractable keys in a `SOFTWARE` vault.
-- Public keys are always exportable, as in KeyMint.
+- A non-extractable secret or private key never leaves the TEE in plaintext (HAL.KV.3). This is the HFP default for every TEE vault in the example profile.
+- An extractable key may leave it, through `exportKey()` only. A TEE backend that has no export path adds one for extractable keys, or keeps extractable keys in a `SOFTWARE` vault.
+- Public keys are always exportable.
 
 ### Key principles
 
@@ -211,7 +209,7 @@ The rule a vendor builds to is:
 
 With the private and derived keys created non-extractable, their material never leaves the TEE; the caller holds only aliases and descriptors.
 
-ECDH works the same way: generate an EC keypair (P-256, P-384, P-521 or X25519) with `usages=[AGREE_KEY]`, and call `deriveIntoVault()` with `config{algorithm=EC, kdf=HKDF or CONCAT_KDF, digest, salt, info}`. The engine feeds the shared secret to that KDF and stores only the output keys. A key-agreement source (ECDH, DH, NFLX-DH) needs `AGREE_KEY`, as in KeyMint; an HKDF or PBKDF2 source needs `DERIVE_KEY`.
+ECDH works the same way: generate an EC keypair (P-256, P-384, P-521 or X25519) with `usages=[AGREE_KEY]`, and call `deriveIntoVault()` with `config{algorithm=EC, kdf=HKDF or CONCAT_KDF, digest, salt, info}`. The engine feeds the shared secret to that KDF and stores only the output keys. A key-agreement source (ECDH, DH, NFLX-DH) needs `AGREE_KEY`; an HKDF or PBKDF2 source needs `DERIVE_KEY`.
 
 ```mermaid
 sequenceDiagram
@@ -387,7 +385,7 @@ The KeyVault HAL has three layers:
 |---|-------------|---------|
 | HAL.KV.1 | The service shall register with Binder Service Manager using the service name `KeyVault`. | Defined as `IKeyVault.serviceName`. |
 | HAL.KV.2 | Platform-provisioned vaults shall be available immediately after service startup. | Defined in HFP `vaults` section. |
-| HAL.KV.3 | Secret and private key material in a TEE-backed vault shall leave the secure environment in plaintext only through `exportKey()` of a key created with `extractable = true`. | Export returns `EX_SECURITY` for non-extractable keys. See [Extractable keys and KeyMint](#extractable-keys-and-keymint). |
+| HAL.KV.3 | Secret and private key material in a TEE-backed vault shall leave the secure environment in plaintext only through `exportKey()` of a key created with `extractable = true`. | Export returns `EX_SECURITY` for non-extractable keys. See [Extractable keys](#extractable-keys). |
 | HAL.KV.4 | Key material at rest shall be encrypted using OTP-derived root keys. | Per-vault encryption with HMAC-authenticated keystores. |
 | HAL.KV.5 | On deep sleep, the HAL is closed. On resume, the HAL is reopened and vaults re-initialise. | Callers check `getVaultState()` after `open()`. |
 | HAL.KV.6 | `flush()` shall persist all pending changes and re-sign the keystore HMAC. | Write failure returns `EX_SERVICE_SPECIFIC`. |
@@ -408,7 +406,7 @@ The KeyVault HAL has three layers:
 | `KeyParameters.aidl` | Parcelable: parameters bound to a key at generation or import (algorithm, size, curve, digest, usages, extractability) |
 | `KeyDescriptor.aidl` | Parcelable: key alias, algorithm, type, size, usages, extractability, digest, version, timestamps |
 | `VaultState.aidl` | Enum: READY, ERROR |
-| `WrappedKeyFormat.aidl` | Enum: RAW, KEYMINT_SECURE_KEY_WRAPPER (format passed to importWrappedKey) |
+| `WrappedKeyFormat.aidl` | Enum: RAW, SECURE_KEY_WRAPPER (format passed to importWrappedKey) |
 
 ---
 
@@ -501,7 +499,7 @@ sequenceDiagram
 
 ### Naming a vault key in an operation
 
-An operation names a vault key by alias in `CryptoConfig.keyAlias`, on the engine controller attached to the vault session. This follows KeyMint's `begin(purpose, keyBlob, params)`: the alias stands where KeyMint has the key blob, and the rest of `CryptoConfig` carries the operation parameters.
+An operation names a vault key by alias in `CryptoConfig.keyAlias`, on the engine controller attached to the vault session. The rest of `CryptoConfig` carries the operation parameters.
 
 - `keyAlias` and `keyData` are exclusive; setting both is rejected with `EX_ILLEGAL_ARGUMENT`.
 - `keyVersion` selects a version of the key after `rotateKey()`; `-1` (the default) is the latest. A caller that encrypts across a rotation reads `KeyDescriptor.keyVersion`, pins `keyVersion` to it when encrypting and records it with the data to pin again when decrypting; `-1` may select a newer version than the one recorded if another caller rotates in between.
@@ -514,7 +512,7 @@ An operation names a vault key by alias in `CryptoConfig.keyAlias`, on the engin
 - `importKey(alias, keyType, keyData, params)` — encrypts the key material at rest using the vault's root-derived key; `params` (a `KeyParameters`) binds algorithm, size, curve, digest, usages and extractability
 - `importWrappedKey(alias, format, keyType, wrappedKeyData, wrappingKeyAlias, maskingKey, config, params)` — unwraps `wrappedKeyData` with a vault key that has `UNWRAP_KEY` usage and stores the result under `alias`; the unwrapped material never leaves the secure environment. Use it in place of `begin(UNWRAP_KEY)` on the engine, which returns the unwrapped bytes to the caller. The caller names the format, from those the vault lists in `wrappedKeyFormats`:
   - `RAW` — AES Key Wrap or RSA-OAEP; `params` is bound to the key
-  - `KEYMINT_SECURE_KEY_WRAPPER` — KeyMint's DER `SecureKeyWrapper` with its 32-byte masking key (optional); the wrapper's own key parameters are bound, and `params` that disagree with them are rejected
+  - `SECURE_KEY_WRAPPER` — a DER `SecureKeyWrapper`, as used to provision keys from a server, with its 32-byte masking key (optional); the wrapper's own key parameters are bound, and `params` that disagree with them are rejected
 - `exportKey(alias)` — returns the key material only if `extractable == true`, or for a public key
 - Key material is raw bytes for secret keys, DER SubjectPublicKeyInfo for public keys and DER PKCS#8 for private keys, on import and export alike
 - `deleteKey(alias)` — securely erases key material and re-persists the keystore
@@ -569,7 +567,7 @@ Queried at runtime via `IKeyVaultController.getCapabilities()`:
 | `persistsAcrossSleep` | Whether keys survive deep sleep |
 | `storageCapacityBytes` | Total keystore partition size |
 | `storageUsedBytes` | Current usage |
-| `wrappedKeyFormats` | Formats `importWrappedKey()` accepts: `RAW` always, `KEYMINT_SECURE_KEY_WRAPPER` optionally |
+| `wrappedKeyFormats` | Formats `importWrappedKey()` accepts: `RAW` always, `SECURE_KEY_WRAPPER` optionally |
 
 ---
 

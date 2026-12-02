@@ -21,28 +21,24 @@ package com.rdk.hal.cryptoengine;
 /**
  * @brief Padding modes for cipher and signature operations.
  *
- * Values match Android KeyMint (android-14,
- * android.hardware.security.keymint.PaddingMode) so a SoC vendor can reuse a
- * KeyMint TA's identifiers. Values from 1000 up are RDK additions with no
- * KeyMint equivalent; a KeyMint TA does not support them unless the
- * vendor adds them.
+ * Values are fixed and are not renumbered. Gaps between values are
+ * reserved and must not be used. Values from 1000 up are RDK-specific.
  *
- * KeyMint's RSA_PKCS1_1_5_ENCRYPT (4) is left out: PKCS#1 v1.5
- * encryption is not offered.
+ * PKCS#1 v1.5 encryption is not offered.
  */
 @VintfStability
 @Backing(type="int")
 enum PaddingMode {
     /** Not configured. Must be explicitly set by the caller. */
     UNSET = -1,
-    /** No padding. Caller must ensure data is block-aligned. KeyMint NONE. */
+    /** No padding. Caller must ensure data is block-aligned. */
     NONE = 1,
-    /** RSA Optimal Asymmetric Encryption Padding. KeyMint RSA_OAEP. */
+    /** RSA Optimal Asymmetric Encryption Padding. */
     RSA_OAEP = 2,
-    /** RSA Probabilistic Signature Scheme. KeyMint RSA_PSS. */
+    /** RSA Probabilistic Signature Scheme. */
     RSA_PSS = 3,
-    /** RSA PKCS#1 v1.5 signature. KeyMint RSA_PKCS1_1_5_SIGN. */
+    /** RSA PKCS#1 v1.5 signature. */
     RSA_PKCS1_V1_5 = 5,
-    /** PKCS#7 padding for AES block ciphers. KeyMint PKCS7. */
+    /** PKCS#7 padding for AES block ciphers. */
     PKCS7 = 64,
 }

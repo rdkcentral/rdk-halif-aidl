@@ -24,24 +24,21 @@ package com.rdk.hal.cryptoengine;
  * Based on PRD Firebolt Cryptography Capabilities requirements and
  * W3C WebCrypto algorithm registry.
  *
- * Values match Android KeyMint (android-14,
- * android.hardware.security.keymint.Algorithm) so a SoC vendor can reuse a
- * KeyMint TA's identifiers. Values from 1000 up are RDK additions with no
- * KeyMint equivalent; a KeyMint TA does not support them unless the
- * vendor adds them.
+ * Values are fixed and are not renumbered. Gaps between values are
+ * reserved and must not be used. Values from 1000 up are RDK-specific.
  */
 @VintfStability
 @Backing(type="int")
 enum Algorithm {
     /** Not configured. Must be explicitly set by the caller. */
     UNSET = -1,
-    /** RSA asymmetric cipher (RSA-OAEP, RSA-PSS, RSASSA-PKCS1-v1_5). KeyMint RSA. */
+    /** RSA asymmetric cipher (RSA-OAEP, RSA-PSS, RSASSA-PKCS1-v1_5). */
     RSA = 1,
-    /** Elliptic Curve (ECDSA sign/verify, ECDH key agreement, Ed25519). KeyMint EC. */
+    /** Elliptic Curve (ECDSA sign/verify, ECDH key agreement, Ed25519). */
     EC = 3,
-    /** AES symmetric cipher (128, 192, 256-bit). KeyMint AES. */
+    /** AES symmetric cipher (128, 192, 256-bit). */
     AES = 32,
-    /** HMAC message authentication code. KeyMint HMAC. */
+    /** HMAC message authentication code. */
     HMAC = 128,
     /** ChaCha20-Poly1305 authenticated encryption (RFC 8439). RDK addition. */
     CHACHA20_POLY1305 = 1000,

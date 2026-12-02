@@ -21,24 +21,21 @@ package com.rdk.hal.cryptoengine;
 /**
  * @brief Block cipher modes.
  *
- * Values match Android KeyMint (android-14,
- * android.hardware.security.keymint.BlockMode) so a SoC vendor can reuse a
- * KeyMint TA's identifiers. Values from 1000 up are RDK additions with no
- * KeyMint equivalent; a KeyMint TA does not support them unless the
- * vendor adds them.
+ * Values are fixed and are not renumbered. Gaps between values are
+ * reserved and must not be used. Values from 1000 up are RDK-specific.
  */
 @VintfStability
 @Backing(type="int")
 enum BlockMode {
     /** Not configured. Must be explicitly set by the caller. */
     UNSET = -1,
-    /** Electronic Codebook (not recommended for general use). KeyMint ECB. */
+    /** Electronic Codebook (not recommended for general use). */
     ECB = 1,
-    /** Cipher Block Chaining. KeyMint CBC. */
+    /** Cipher Block Chaining. */
     CBC = 2,
-    /** Counter mode. KeyMint CTR. */
+    /** Counter mode. */
     CTR = 3,
-    /** Galois/Counter Mode (authenticated encryption). KeyMint GCM. */
+    /** Galois/Counter Mode (authenticated encryption). */
     GCM = 32,
     /** AES Key Wrap (RFC 3394). RDK addition. */
     KW = 1000,

@@ -22,46 +22,38 @@ package com.rdk.hal.cryptoengine;
  * @brief Purposes of an operation, and the usages of a key.
  *
  * begin() takes one value. A key's usages (KeyParameters.usages,
- * KeyDescriptor.usages, DerivedKeySpec.usages) are a list of values, as
- * KeyMint's repeated Tag::PURPOSE is; the values are not bit flags.
+ * KeyDescriptor.usages, DerivedKeySpec.usages) are a list of values;
+ * the values are not bit flags.
  *
- * Values match Android KeyMint (android-14,
- * android.hardware.security.keymint.KeyPurpose) so a SoC vendor can reuse a
- * KeyMint TA's identifiers. Values from 1000 up are RDK additions with no
- * KeyMint equivalent; a KeyMint TA does not support them unless the
- * vendor adds them.
+ * Values are fixed and are not renumbered. Gaps between values are
+ * reserved and must not be used. Values from 1000 up are RDK-specific.
  *
- * KeyMint's reserved 4 (Keymaster's DERIVE_KEY) is not used, so a
- * KeyMint TA never reads a value it treats as reserved.
- *
- * KeyMint's ATTEST_KEY (7) is not defined: key attestation is owned by
- * the SoC vendor and is not part of this HAL.
+ * Value 4 is reserved. Value 7 is reserved for key attestation, which is
+ * owned by the SoC vendor and is not part of this HAL.
  */
 @VintfStability
 @Backing(type="int")
 enum KeyPurpose {
-    /** Encrypt data. KeyMint ENCRYPT. */
+    /** Encrypt data. */
     ENCRYPT = 0,
-    /** Decrypt data. KeyMint DECRYPT. */
+    /** Decrypt data. */
     DECRYPT = 1,
-    /** Create a signature or MAC. KeyMint SIGN. */
+    /** Create a signature or MAC. */
     SIGN = 2,
-    /** Verify a signature or MAC. KeyMint VERIFY. */
+    /** Verify a signature or MAC. */
     VERIFY = 3,
     /**
-     * Wrap a key for transport or storage (AES-KW, RSA-OAEP). KeyMint WRAP_KEY.
-     * KeyMint uses WRAP_KEY on the key that unwraps an imported wrapped key;
-     * this HAL splits wrap and unwrap into WRAP_KEY and UNWRAP_KEY.
+     * Wrap a key for transport or storage (AES-KW, RSA-OAEP). Unwrapping
+     * is the separate UNWRAP_KEY.
      */
     WRAP_KEY = 5,
-    /** Key agreement (ECDH, DH, NFLX-DH). KeyMint AGREE_KEY. */
+    /** Key agreement (ECDH, DH, NFLX-DH). */
     AGREE_KEY = 6,
     /** Unwrap a wrapped key. RDK addition. */
     UNWRAP_KEY = 1000,
     /**
      * Derive a new key from this key (HKDF, PBKDF2, CONCAT_KDF). RDK
-     * addition. KeyMint has no derive purpose; 4, Keymaster's old
-     * DERIVE_KEY, is reserved in KeyMint and left unused here.
+     * addition.
      */
     DERIVE_KEY = 1001,
     /** Derive raw secret bits from a key. RDK addition. */

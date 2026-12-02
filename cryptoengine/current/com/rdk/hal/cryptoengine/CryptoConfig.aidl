@@ -44,9 +44,8 @@ import com.rdk.hal.cryptoengine.PaddingMode;
  * Setting both is rejected with EX_ILLEGAL_ARGUMENT. A keyless operation
  * (KeyPurpose.DIGEST) sets neither.
  *
- * This follows KeyMint's begin(purpose, keyBlob, params): keyAlias plays
- * the part of the key blob, and the remaining fields the part of the
- * operation parameters. The engine treats the alias as an opaque name and
+ * keyAlias names the key; the remaining fields carry the operation
+ * parameters. The engine treats the alias as an opaque name and
  * never sees how the vault stores the key.
  */
 @VintfStability

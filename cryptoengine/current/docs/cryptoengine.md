@@ -87,53 +87,38 @@ The engine supports:
 | `KeyType.aidl` | Enum: SECRET, PUBLIC, PRIVATE |
 | `SecurityLevel.aidl` | Enum: SOFTWARE, TEE |
 
-### Enum values and Android KeyMint
+### Enum values
 
-`Algorithm`, `BlockMode`, `Digest`, `EcCurve`, `KeyPurpose`, `PaddingMode` and `SecurityLevel` use the values of the same enums in Android KeyMint (android-14, `android.hardware.security.keymint`), so a SoC vendor with a KeyMint TA can pass identifiers through without a translation table. Values from 1000 up are RDK additions that KeyMint does not have. `UNSET = -1` is ours; KeyMint has no unset value. `KeyDerivation` and `KeyType` have no KeyMint counterpart.
+The values of `Algorithm`, `BlockMode`, `Digest`, `EcCurve`, `KeyPurpose`, `PaddingMode` and `SecurityLevel` are fixed and are not renumbered. The gaps between them are reserved and must not be used. Values from 1000 up are RDK-specific. `UNSET = -1` marks a field not yet configured.
 
-| Enum | This HAL | KeyMint |
-|------|----------|---------|
-| `Algorithm` | RSA 1, EC 3, AES 32, HMAC 128 | same |
-| | CHACHA20_POLY1305 1000, CMAC 1001, DH 1002 | none |
-| | (not offered) | TRIPLE_DES 33 |
-| `BlockMode` | ECB 1, CBC 2, CTR 3, GCM 32 | same |
-| | KW 1000 | none |
-| `Digest` | NONE 0, SHA_2_224 3, SHA_2_256 4, SHA_2_384 5, SHA_2_512 6 | same |
-| | SHA_3_256 1000, SHA_3_384 1001, SHA_3_512 1002 | none |
-| | (not offered) | MD5 1, SHA1 2 |
-| `EcCurve` | P_256 1, P_384 2, P_521 3 | same |
-| | ED25519 4 | CURVE_25519 4 (purpose SIGN) |
-| | X25519 1000 | CURVE_25519 4 (purpose AGREE_KEY) |
-| | (not offered) | P_224 0 |
-| `PaddingMode` | NONE 1, RSA_OAEP 2, RSA_PSS 3, PKCS7 64 | same |
-| | RSA_PKCS1_V1_5 5 | RSA_PKCS1_1_5_SIGN 5 |
-| | (not offered) | RSA_PKCS1_1_5_ENCRYPT 4 |
-| `KeyPurpose` | ENCRYPT 0, DECRYPT 1, SIGN 2, VERIFY 3, WRAP_KEY 5, AGREE_KEY 6 | same |
-| | UNWRAP_KEY 1000, DERIVE_KEY 1001, DERIVE_BITS 1002, DIGEST 1003 | none |
-| | (not used) | 4 reserved (Keymaster's DERIVE_KEY) |
-| | (vendor-owned) | ATTEST_KEY 7 |
-| `SecurityLevel` | SOFTWARE 0, TEE 1 | SOFTWARE 0, TRUSTED_ENVIRONMENT 1 |
-| | (vendor-owned) | STRONGBOX 2 |
+| Enum | Reserved values |
+|------|-----------------|
+| `Algorithm` | 33 |
+| `Digest` | 1, 2 (MD5, SHA-1: not offered) |
+| `EcCurve` | 0 (P-224: not offered) |
+| `PaddingMode` | 4 (PKCS#1 v1.5 encryption: not offered) |
+| `KeyPurpose` | 4; 7 (key attestation, vendor-owned) |
+| `SecurityLevel` | 2 (discrete secure element, vendor-owned) |
 
-A key's usages are a list of `KeyPurpose` values, as KeyMint's repeated `Tag::PURPOSE` is, not a bitmask; `begin()` takes one purpose.
+A key's usages are a list of `KeyPurpose` values, not a bitmask; `begin()` takes one purpose.
 
 
-### Beyond KeyMint
+### Extended operations
 
-These are supported by this HAL but have no KeyMint equivalent, so a vendor building on a KeyMint TA adds them to the TA or runs them in the REE engine:
+These go beyond the basic encrypt, decrypt, sign, verify, wrap and key-agreement operations. A TEE backend that lacks one adds it to its trusted application or runs it in the REE engine:
 
 | Item | Where in the HAL | Status |
 |------|------------------|--------|
 | ChaCha20-Poly1305 | `Algorithm.CHACHA20_POLY1305` | Supported |
 | AES-CMAC | `Algorithm.CMAC`, `begin(SIGN/VERIFY)` | Optional; see vendor-owned items |
 | SHA-3 (256, 384, 512) | `Digest.SHA_3_*` | Optional per platform |
-| Keyless digest | `computeDigest()`, `begin(DIGEST)` | Supported. KeyMint only applies a digest inside a keyed operation. |
+| Keyless digest | `computeDigest()`, `begin(DIGEST)` | Supported |
 | HKDF | `KeyDerivation.HKDF` | Supported |
 | PBKDF2 | `KeyDerivation.PBKDF2` | Supported |
 | Finite-field DH | `Algorithm.DH`, `KeyDerivation.DH` | Supported (RFC 7919 groups) |
 | AES Key Wrap, separate unwrap, raw derived bits | `BlockMode.KW`, `KeyPurpose.UNWRAP_KEY`, `KeyPurpose.DERIVE_BITS` | Supported |
-| Unwrap AES-KW / RSA-OAEP into a vault | `IKeyVaultController.importWrappedKey()` with `WrappedKeyFormat.RAW` | Supported. KeyMint imports only its `SecureKeyWrapper`, which the vault also takes as `KEYMINT_SECURE_KEY_WRAPPER` (optional). |
-| Derive purpose | `KeyPurpose.DERIVE_KEY` (1001) | Supported. KeyMint has none; key agreement uses `AGREE_KEY` as in KeyMint. |
+| Unwrap into a vault | `IKeyVaultController.importWrappedKey()` | Supported |
+| Derive purpose | `KeyPurpose.DERIVE_KEY` (1001) | Supported. Key agreement uses `AGREE_KEY`. |
 
 ### Vendor-owned and optional
 
@@ -143,9 +128,9 @@ These belong to the SoC vendor. This HAL does not require them; a platform that 
 |------|------------------------|-------------|
 | NFLX-DH | Usually runs inside the vendor's DRM or Netflix TA. | `KeyDerivation.NFLX_DH`, optional |
 | AES-CMAC and CMAC KDF | Usually run inside the DRM TA (e.g. the Widevine OEMCrypto key ladder). | `Algorithm.CMAC`, `KeyDerivation.CMAC_KDF`, optional |
-| Key attestation | Needs the vendor's provisioned attestation keys and certificate chain. | Not defined (KeyMint `ATTEST_KEY`) |
-| User-authentication binding | Needs a vendor trusted path for authentication tokens. | Not defined (KeyMint `USER_SECURE_ID`, `AUTH_TIMEOUT`) |
-| Rollback resistance | Needs vendor secure storage that survives a storage rollback. | Not defined (KeyMint `ROLLBACK_RESISTANCE`) |
+| Key attestation | Needs the vendor's provisioned attestation keys and certificate chain. | Not defined; `KeyPurpose` value 7 is reserved for it |
+| User-authentication binding | Needs a vendor trusted path for authentication tokens. | Not defined |
+| Rollback resistance | Needs vendor secure storage that survives a storage rollback. | Not defined |
 | StrongBox | Needs a discrete secure element. | Not defined; `SecurityLevel` value 2 is kept free for it |
 
 ---

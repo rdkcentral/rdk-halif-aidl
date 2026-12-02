@@ -279,7 +279,7 @@ interface IKeyVaultController {
      *
      * The source key must already exist in this vault (referenced by the
      * sourceKeyAlias parameter). A key-agreement source (ECDH, DH, NFLX-DH)
-     * needs AGREE_KEY usage, as in KeyMint; any other source needs
+     * needs AGREE_KEY usage; any other source needs
      * DERIVE_KEY usage.
      *
      * @param config Crypto configuration for the derivation (kdf, digest, salt, info, etc.).
@@ -324,8 +324,8 @@ interface IKeyVaultController {
      * the encoding for keyType (see Key encoding). params is bound to the
      * stored key. maskingKey must be null.
      *
-     * <h4>WrappedKeyFormat.KEYMINT_SECURE_KEY_WRAPPER</h4>
-     * wrappedKeyData is KeyMint's DER SecureKeyWrapper. The wrapping key
+     * <h4>WrappedKeyFormat.SECURE_KEY_WRAPPER</h4>
+     * wrappedKeyData is a DER SecureKeyWrapper (see WrappedKeyFormat). The wrapping key
      * must be RSA; config gives its OAEP digest. maskingKey is the 32-byte
      * masking key. The parameters in the wrapper's KeyDescription are
      * bound to the stored key; a field set in params that disagrees with
@@ -341,7 +341,7 @@ interface IKeyVaultController {
      * @param keyType Key type of the unwrapped key (SECRET or PRIVATE).
      * @param wrappedKeyData The wrapped key.
      * @param wrappingKeyAlias Alias of the unwrapping key in this vault.
-     * @param maskingKey 32-byte masking key for KEYMINT_SECURE_KEY_WRAPPER; null for RAW.
+     * @param maskingKey 32-byte masking key for SECURE_KEY_WRAPPER; null for RAW.
      * @param config Unwrap configuration (algorithm, block mode or padding, digest).
      * @param params Parameters bound to the unwrapped key; keySizeBits 0 takes the size from the unwrapped key.
      * @returns KeyDescriptor for the stored key.

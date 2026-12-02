@@ -34,12 +34,26 @@ enum WrappedKeyFormat {
      */
     RAW = 0,
     /**
-     * Android KeyMint's DER SecureKeyWrapper (android-14,
-     * IKeyMintDevice.importWrappedKey()): an AES-256-GCM transport key,
-     * encrypted with RSA-OAEP and XORed with a 32-byte masking key, that
-     * encrypts the key and authenticates its KeyDescription.
-     * Optional; a vault that does not list it rejects it with
-     * EX_UNSUPPORTED_OPERATION.
+     * A DER SecureKeyWrapper, for keys provisioned to a device by a server:
+     *
+     *   SecureKeyWrapper ::= SEQUENCE {
+     *       version               INTEGER,       -- 0
+     *       encryptedTransportKey OCTET STRING,  -- RSA-OAEP with the wrapping key
+     *       initializationVector  OCTET STRING,  -- 12 bytes
+     *       keyDescription        KeyDescription,
+     *       encryptedKey          OCTET STRING,  -- AES-256-GCM
+     *       tag                   OCTET STRING   -- GCM tag
+     *   }
+     *   KeyDescription ::= SEQUENCE {
+     *       keyFormat INTEGER,                   -- 0 SubjectPublicKeyInfo, 1 PKCS#8, 3 raw
+     *       keyParams AuthorizationList          -- the key's parameters
+     *   }
+     *
+     * The transport key is the decrypted encryptedTransportKey XORed with
+     * the 32-byte masking key. It decrypts encryptedKey, with the DER
+     * keyDescription as the GCM additional data, so the key's parameters
+     * are authenticated with it. Optional; a vault that does not list it
+     * rejects it with EX_UNSUPPORTED_OPERATION.
      */
-    KEYMINT_SECURE_KEY_WRAPPER = 1,
+    SECURE_KEY_WRAPPER = 1,
 }
