@@ -376,8 +376,9 @@ class Priorities(unittest.TestCase):
 
     def test_reads_the_component_priority_list(self):
         secs = rh.read_priorities()
-        self.assertEqual([s["priority"] for s in secs], ["P1", "P2", "P3"])
+        self.assertEqual([s["priority"] for s in secs], ["P0", "P1", "P2", "P3"])
         rank = rh.rank_of(secs)
+        self.assertEqual(rank["hdmicec"], 0)   # the first module SoC vendors bring up
         self.assertEqual((rank["drm"], rank["avclock"], rank["hdmioutput"]), (1, 1, 1))
         self.assertEqual((rank["bootreason"], rank["vsi/abstractfilesystem"], rank["sensor"]), (1, 3, 1))
         self.assertEqual((rank["panel"], rank["(documentation)"], rank["(infrastructure)"], rank["deviceinfo"]), (3, 1, 1, 1))

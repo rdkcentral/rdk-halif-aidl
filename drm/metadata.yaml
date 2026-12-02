@@ -23,7 +23,7 @@
 # status      - RAG status: GREEN / AMBER / RED                          [manual]
 # description - One-line human-readable summary                          [manual]
 # type        - Responsibility: SOC or OEM                                [manual]
-# priority    - Delivery priority: P1, P2 or P3; ~ when not yet set       [manual]
+# priority    - Delivery priority: P0 to P3; ~ when not yet set           [manual]
 #               (docs/governance/component-priority.md)
 # devices     - Device classes that use it: stb, tv                       [manual]
 # labels      - GitHub labels for it, when not component:<directory>      [manual]

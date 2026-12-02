@@ -5,7 +5,7 @@ The order in which HAL components are worked on. The [Release-Heatmap](https://g
 ## Where the priority is kept
 
 - A component is a directory with a `metadata.yaml`. Its tickets are those carrying `component:<directory>`, or the labels its `labels` field names instead (Boot's is `component:boot`, Sensor's are `component:motion_sensor` and `component:thermal_sensor`).
-- Each component's `metadata.yaml` holds its `priority` (`P1`, `P2`, `P3`, or `~` when not yet set) and its `devices` (`stb`, `tv`, or both). The scripts read them from there; this page gives the reasons.
+- Each component's `metadata.yaml` holds its `priority` (`P0`, `P1`, `P2`, `P3`, or `~` when not yet set) and its `devices` (`stb`, `tv`, or both). The scripts read them from there; this page gives the reasons.
 - A component with a `metadata.yaml` must carry the same priority here and there: `tests/scripts/test_release_heatmap.py` fails when they differ. Change both in the same PR.
 - Rows here with no directory, such as Crypto, are not components yet: they appear on the heatmap only while a ticket carries their label. They, and the documentation and infrastructure rows, take their priority from this page alone.
 - Within each priority, the heatmap lists the components used on both STB and TV first, then STB only, then TV only.
@@ -15,13 +15,21 @@ The order in which HAL components are worked on. The [Release-Heatmap](https://g
 - A ticket or PR takes the priority of its highest-priority `component:*` label. One with no component label takes the priority of its `scope:infrastructure`, `scope:overview` or `documentation` row.
 - Work with no clear directory to change, such as infrastructure, overview and documentation, is P1.
 - `scripts/release_heatmap.py --set-priority` writes that priority into the [halif_aidl](https://github.com/orgs/rdkcentral/projects/41) project's `Priority` field for every open ticket and PR. Run it with `--dry-run` first, to see what will change.
-- `P0 - Critical` is set by hand on a single ticket, and the script never changes it.
+- A ticket on a P0 component is `P0 - Critical`. `P0` can also be set by hand on a single ticket, and the script never lowers a `P0`.
 - On a ticket with no component label, the script fills in `Priority` only where it is empty. A value set by hand stays, so build tooling can be raised above P3 one ticket at a time.
 - Components with no row here go under **Not yet prioritised**, and their tickets keep whatever `Priority` they already have.
 
+## P0 – Highest priority
+
+Worked on before everything else.
+
+| Component | Label | Priority | Scope |
+| --- | --- | --- | --- |
+| HDMI-CEC | `component:hdmicec` | P0 | The first module SoC vendors bring up: every open ticket on it is cleared first. |
+
 ## P1 – Critical priority
 
-Worked on first.
+Worked on after P0.
 
 | Component | Label | Priority | Scope |
 | --- | --- | --- | --- |
@@ -36,7 +44,6 @@ Worked on first.
 | DRM | `component:drm` | P1 | Needs further technical discussion. |
 | Firmware Update | `component:firmwareupdate` | P1 | — |
 | HDMI Output | `component:hdmioutput` | P1 | Every open ticket, as soon as possible: needed for platform qualification. |
-| HDMI-CEC | `component:hdmicec` | P1 | — |
 | Indicator | `component:indicator` | P1 | — |
 | Plane Control | `component:planecontrol` | P1 | Graphics and video plane composition for HDMI output. |
 | Ring Buffer | `component:ringbuffer` | P1 | — |
