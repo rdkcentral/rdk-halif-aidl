@@ -27,7 +27,7 @@
 # devices     - Device classes that use it: stb, tv                       [manual]
 # labels      - GitHub labels for it, when not component:<directory>      [manual]
 component: panel
-version: 0.2.0.0
+version: 0.2.0.1
 status: GREEN
 description: "Front panel display and button control"
 type: OEM

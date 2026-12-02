@@ -27,7 +27,7 @@
 # devices     - Device classes that use it: stb, tv                       [manual]
 # labels      - GitHub labels for it, when not component:<directory>      [manual]
 component: videodecoder
-version: 0.3.0.0
+version: 0.3.1.0
 status: AMBER
 description: "Video decoder resource management and codec support"
 type: SOC
