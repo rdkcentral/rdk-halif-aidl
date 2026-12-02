@@ -635,7 +635,7 @@ query($owner:String!,$name:String!,$cursor:String){
   repository(owner:$owner,name:$name){
     discussions(first:100,after:$cursor,states:OPEN,orderBy:{field:CREATED_AT,direction:ASC}){
       pageInfo{ hasNextPage endCursor }
-      nodes{ number title url createdAt updatedAt isAnswered category{ name } comments{ totalCount } }
+      nodes{ number title url createdAt updatedAt isAnswered category{ name isAnswerable } comments{ totalCount } }
     }
   }
 }
@@ -662,8 +662,10 @@ def discussion_row(d, today):
             "category": (d.get("category") or {}).get("name") or "?",
             "age": age_days(d.get("createdAt"), today), "updated": (d.get("updatedAt") or "")[:10],
             "comments": (d.get("comments") or {}).get("totalCount", 0),
-            # Only a Q&A discussion can be answered; GitHub gives null for the rest.
-            "answered": {True: "yes", False: "no"}.get(d.get("isAnswered"), "—")}
+            # Only a discussion in an answerable category (Q&A) can be answered; for the rest
+            # GitHub may still say false, so the category decides.
+            "answered": ({True: "yes"}.get(d.get("isAnswered"), "no")
+                         if (d.get("category") or {}).get("isAnswerable") else "—")}
 
 
 def render_discussions(discussions):

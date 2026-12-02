@@ -495,9 +495,10 @@ class Backlog(unittest.TestCase):
     def test_open_discussions_are_listed_oldest_first(self):
         raw = lambda n, created, answered=None, cat="General": {
             "number": n, "title": "D%d | x" % n, "url": "d%d" % n, "createdAt": created,
-            "updatedAt": "2026-11-01T00:00:00Z", "isAnswered": answered, "category": {"name": cat},
-            "comments": {"totalCount": 2}}
-        ds = [rh.discussion_row(raw(9, "2026-10-01T00:00:00Z"), "2026-11-25"),
+            "updatedAt": "2026-11-01T00:00:00Z", "isAnswered": answered,
+            "category": {"name": cat, "isAnswerable": cat == "Q&A"}, "comments": {"totalCount": 2}}
+        # GitHub can say isAnswered false for a General discussion too; it has no answer to give.
+        ds = [rh.discussion_row(raw(9, "2026-10-01T00:00:00Z", False), "2026-11-25"),
               rh.discussion_row(raw(3, "2025-12-02T00:00:00Z", False, "Q&A"), "2026-11-25")]
         page = rh.render_backlog([], "now", discussions=ds)
         self.assertIn("## Open discussions", page)
