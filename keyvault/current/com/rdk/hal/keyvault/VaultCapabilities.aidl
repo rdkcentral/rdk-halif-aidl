@@ -48,4 +48,10 @@ parcelable VaultCapabilities {
     long storageUsedBytes = 0;
     /** Wrapped key formats importWrappedKey() accepts. RAW is always listed. */
     WrappedKeyFormat[] wrappedKeyFormats = {};
+    /**
+     * Whether keys in this vault may be created extractable. When false,
+     * creating or importing a key with extractable = true is rejected with
+     * EX_SECURITY, so no secret or private key in the vault can be exported.
+     */
+    boolean extractable = false;
 }

@@ -35,6 +35,9 @@ keyvault:
   # Maximum number of application-created vaults (0 = unlimited)
   maxApplicationVaults: 16
 
+  # Whether an application vault may be created with extractable keys
+  allowExtractableApplicationVaults: false
+
   # Platform-provisioned vault instances
   # These are created at boot and available immediately.
   vaults:
@@ -46,7 +49,7 @@ keyvault:
       supportedKeySizes: [256, 384, 521, 2048, 4096]
       persistsAcrossSleep: true
       storageCapacityBytes: 65536
-      extractable: false         # Keys in this vault are never extractable
+      extractable: false         # Creating an extractable key here is rejected
       wrappedKeyFormats: [RAW]
 
     - name: "app-secure-storage"

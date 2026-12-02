@@ -114,12 +114,16 @@ interface IKeyVault {
      * @param vaultName Unique name for the new vault.
      * @param securityLevel Requested security level (SOFTWARE or TEE).
      * @param maxKeys Maximum number of keys this vault can hold.
+     * @param extractable Whether keys in the new vault may be created extractable (VaultCapabilities.extractable).
      * @returns true if the vault was created successfully.
      * @exception binder::Status EX_ILLEGAL_ARGUMENT if vaultName already exists.
      * @exception binder::Status EX_ILLEGAL_STATE if max application vaults reached.
      * @exception binder::Status EX_UNSUPPORTED_OPERATION if application vault creation is not permitted.
+     * @exception binder::Status EX_SECURITY if extractable is true and the HFP does not allow extractable
+     *   application vaults (allowExtractableApplicationVaults).
      */
-    boolean createVault(in @utf8InCpp String vaultName, in SecurityLevel securityLevel, in int maxKeys);
+    boolean createVault(in @utf8InCpp String vaultName, in SecurityLevel securityLevel, in int maxKeys,
+            in boolean extractable);
 
     /**
      * @brief Destroy a runtime-created vault and all its keys.

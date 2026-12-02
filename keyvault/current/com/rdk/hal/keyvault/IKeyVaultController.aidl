@@ -43,6 +43,15 @@ import com.rdk.hal.keyvault.WrappedKeyFormat;
  * CryptoConfig.keyVersion) on the engine's begin(), encrypt() or
  * decrypt().
  *
+ * <h3>Extractable keys</h3>
+ * Each vault allows extractable keys or not, fixed when the vault is
+ * provisioned or created and reported in VaultCapabilities.extractable.
+ * In a vault that does not allow them, every call that creates a key
+ * (generateKey(), generateKeyPair(), importKey(), deriveIntoVault(),
+ * importWrappedKey()) rejects extractable = true with EX_SECURITY. The
+ * per-key flag then decides, within a vault that allows them, which keys
+ * exportKey() may return.
+ *
  * <h3>Key encoding</h3>
  * Key material crossing this interface (importKey(), exportKey(), the
  * peerPublicKey of deriveIntoVault(), the unwrapped key of
@@ -137,6 +146,8 @@ interface IKeyVaultController {
      * @exception binder::Status EX_ILLEGAL_ARGUMENT if alias already exists, algorithm/size is invalid, an HMAC key has
      *   no digest, or usages are incompatible with algorithm.
      * @exception binder::Status EX_SERVICE_SPECIFIC if the vault has reached its key limit.
+     * @exception binder::Status EX_SECURITY if extractable is requested and the vault does not allow
+     *   extractable keys (VaultCapabilities.extractable).
      */
     KeyDescriptor generateKey(in @utf8InCpp String alias, in KeyParameters params);
 
@@ -163,6 +174,8 @@ interface IKeyVaultController {
      * @exception binder::Status EX_ILLEGAL_ARGUMENT if aliases already exist, an EC keypair has no curve, or params are
      *   invalid.
      * @exception binder::Status EX_SERVICE_SPECIFIC if the vault has reached its key limit.
+     * @exception binder::Status EX_SECURITY if extractable is requested and the vault does not allow
+     *   extractable keys (VaultCapabilities.extractable).
      */
     KeyDescriptor[] generateKeyPair(
             in @utf8InCpp String publicAlias,
@@ -182,6 +195,8 @@ interface IKeyVaultController {
      * @returns KeyDescriptor for the imported key.
      * @exception binder::Status EX_ILLEGAL_ARGUMENT if alias already exists, keyData is empty or not in the required
      *   encoding, or params do not match keyData.
+     * @exception binder::Status EX_SECURITY if extractable is requested and the vault does not allow
+     *   extractable keys (VaultCapabilities.extractable).
      */
     KeyDescriptor importKey(in @utf8InCpp String alias, in KeyType keyType, in byte[] keyData, in KeyParameters params);
 
@@ -294,6 +309,8 @@ interface IKeyVaultController {
      *   are invalid.
      * @exception binder::Status EX_SECURITY if the source key doesn't have AGREE_KEY or DERIVE_KEY usage, as above.
      * @exception binder::Status EX_ILLEGAL_STATE if no crypto engine is attached.
+     * @exception binder::Status EX_SECURITY if an output spec requests extractable and the vault does not allow
+     *   extractable keys (VaultCapabilities.extractable).
      */
     KeyDescriptor[] deriveIntoVault(
             in CryptoConfig config,
@@ -352,6 +369,8 @@ interface IKeyVaultController {
      * @exception binder::Status EX_UNSUPPORTED_OPERATION if format is not in VaultCapabilities.wrappedKeyFormats.
      * @exception binder::Status EX_ILLEGAL_STATE if no crypto engine is attached.
      * @exception binder::Status EX_SERVICE_SPECIFIC if the vault has reached its key limit.
+     * @exception binder::Status EX_SECURITY if extractable is requested and the vault does not allow
+     *   extractable keys (VaultCapabilities.extractable).
      */
     KeyDescriptor importWrappedKey(
             in @utf8InCpp String alias,

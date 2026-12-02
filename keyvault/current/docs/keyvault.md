@@ -178,11 +178,12 @@ This means:
 
 ### Extractable keys
 
-A key created with `extractable = true` can be exported in plaintext with `exportKey()`, following WebCrypto's `extractable` key attribute; the example `general-purpose` vault allows it. The rule a vendor builds to is:
+A key created with `extractable = true` can be exported in plaintext with `exportKey()`, following WebCrypto's `extractable` key attribute; the example `general-purpose` vault allows it. Whether a vault allows extractable keys at all is set per vault: in the HFP for provisioned vaults, and by `createVault()` (within `allowExtractableApplicationVaults`) for application vaults. A platform can run both kinds side by side. The rule a vendor builds to is:
 
 - A non-extractable secret or private key never leaves the TEE in plaintext (HAL.KV.3). This is the HFP default for every TEE vault in the example profile.
 - An extractable key may leave it, through `exportKey()` only. A TEE backend that has no export path adds one for extractable keys, or keeps extractable keys in a `SOFTWARE` vault.
 - Public keys are always exportable.
+- In a vault that does not allow extractable keys, creating or importing a key with `extractable = true` is rejected with `EX_SECURITY` (HAL.KV.9), so nothing in it can be exported. A TEE backend with no export path keeps all its TEE vaults this way.
 
 ### Key principles
 
@@ -335,7 +336,7 @@ Isolation is enforced in two layers:
 
 **Binder caller UID (defence-in-depth)** — the RDK Crypto Service calls `getCallingUid()` on every request and checks it against a mapping of UID to permitted vault names. This catches misconfigured AppArmor profiles and provides a second verification of caller identity.
 
-Both checks must pass. If either fails, the service returns `EX_SECURITY` and the request never reaches the HAL.
+Both checks must pass. If either fails, the service returns `EX_SECURITY` and the request never reaches the HAL. This holds only because the HAL's own Binder service is reachable by the Crypto Service alone, which the platform's AppArmor policy enforces (HAL.KV.10).
 
 ### Vault Access Policy
 
@@ -391,6 +392,8 @@ The KeyVault HAL has three layers:
 | HAL.KV.6 | `flush()` shall persist all pending changes and re-sign the keystore HMAC. | Write failure returns `EX_SERVICE_SPECIFIC`. |
 | HAL.KV.7 | Application-created vaults shall be subject to HFP limits (`allowApplicationVaults`, `maxApplicationVaults`). | `createVault()` returns `EX_UNSUPPORTED_OPERATION` if not permitted. |
 | HAL.KV.8 | Platform-provisioned vaults shall not be destroyable. | `destroyVault()` returns `EX_ILLEGAL_ARGUMENT`. |
+| HAL.KV.9 | In a vault whose `extractable` setting is false, every call that creates or imports a key shall reject `extractable = true`. | Returns `EX_SECURITY`. Set per vault in the HFP, or by `createVault()` within `allowExtractableApplicationVaults`; reported in `VaultCapabilities.extractable`. |
+| HAL.KV.10 | The KeyVault Binder service shall be reachable only by the RDK Crypto Service. | Enforced by AppArmor; the Crypto Service applies the vault access policy before any request reaches the HAL. |
 
 ---
 
@@ -456,7 +459,7 @@ Example provisioned vaults:
 | `IKeyVault.close(controller)` | Aborts active operations, releases the session. Key material remains persisted. |
 | `IKeyVaultController.attachCryptoEngine(engine)` | Binds a crypto engine to this vault session. Only one engine per session. |
 | `IKeyVaultController.detachCryptoEngine()` | Unbinds the engine. Aborts in-flight operations using vault keys. |
-| `IKeyVault.createVault(name, level, maxKeys)` | Creates a runtime vault (subject to HFP limits). |
+| `IKeyVault.createVault(name, level, maxKeys, extractable)` | Creates a runtime vault (subject to HFP limits, including `allowExtractableApplicationVaults`). |
 | `IKeyVault.destroyVault(name)` | Destroys a runtime vault and securely erases all its keys. |
 
 - Multiple sessions can be open to the same vault concurrently.
@@ -567,6 +570,7 @@ Queried at runtime via `IKeyVaultController.getCapabilities()`:
 | `persistsAcrossSleep` | Whether keys survive deep sleep |
 | `storageCapacityBytes` | Total keystore partition size |
 | `storageUsedBytes` | Current usage |
+| `extractable` | Whether keys in this vault may be created extractable |
 | `wrappedKeyFormats` | Formats `importWrappedKey()` accepts: `RAW` always, `SECURE_KEY_WRAPPER` optionally |
 
 ---
