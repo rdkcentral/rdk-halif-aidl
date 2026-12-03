@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Generated** | 2026-11-27 |
-| **Components** | 32 |
+| **Generated** | 2026-12-03 |
+| **Components** | 34 |
 | 🟢 **GREEN** | 21 |
 | 🟡 **AMBER** | 11 |
-| 🔴 **RED** | 0 |
+| 🔴 **RED** | 2 |
 
 ---
 
@@ -16,7 +16,7 @@
 |--------|-------|---------|
 | 🟢 GREEN | **21** | Reviewed & Approved — Interface stable on develop |
 | 🟡 AMBER | **11** | Under Active Ingestion — Will enter sprint review when ready |
-| 🔴 RED | **0** | Not Started / Blocked — Strategy or definition required |
+| 🔴 RED | **2** | Not Started / Blocked — Strategy or definition required |
 
 ---
 
@@ -90,6 +90,8 @@
 
 | | Component | Current Version | Priority | Detail | Action Required | Review Deadline | Target GREEN | Owners |
 |---|-----------|---------|----------|--------|-----------------|-----------------|--------------|--------|
+| 🔴 | cryptoengine | 0.1.0.0 | 2 | Initial interface definition — under review | Architecture review and vendor alignment | — | — | Architecture + Security |
+| 🔴 | keyvault | 0.1.0.0 | 2 | Initial interface definition — under review | Architecture review and vendor alignment | — | — | Architecture + Security |
 
 
 ### OEM Components
@@ -134,6 +136,8 @@
 
 | | Component | Progress | Arch | Prod | AV | Broadcast | Ctrl Mgr | Graphics | Connectivity | Kernel | Vendor |
 |---|-----------|----------|------|------|-----|-----------|----------|----------|--------------|--------|--------|
+| 🔴 | cryptoengine | 0/4 | ☐ | ☐ | N/A | N/A | N/A | N/A | N/A | N/A | ☐ |
+| 🔴 | keyvault | 0/4 | ☐ | ☐ | N/A | N/A | N/A | N/A | N/A | N/A | ☐ |
 
 ### OEM — 🟢 GREEN
 
