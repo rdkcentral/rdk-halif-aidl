@@ -212,6 +212,8 @@ With the private and derived keys created non-extractable, their material never 
 
 ECDH works the same way: generate an EC keypair (P-256, P-384, P-521 or X25519) with `usages=[AGREE_KEY]`, and call `deriveIntoVault()` with `config{algorithm=EC, kdf=HKDF or CONCAT_KDF, digest, salt, info}`. The engine feeds the shared secret to that KDF and stores only the output keys. A key-agreement source (ECDH, DH, NFLX-DH) needs `AGREE_KEY`; an HKDF or PBKDF2 source needs `DERIVE_KEY`.
 
+When `outputKeys` holds more than one spec, the KDF runs once for the sum of their `keySizeBits` and the output is cut in order: the first spec takes the first `keySizeBits / 8` bytes, the next spec the bytes after, and so on. Each `keySizeBits` is a multiple of 8, and `config.derivedKeyLengthBits` is 0 or that sum. A remote peer cuts its own KDF output the same way to hold the same keys. NFLX-DH derives its three keys as its own specification defines.
+
 ```mermaid
 sequenceDiagram
     participant App as Application
@@ -505,7 +507,7 @@ sequenceDiagram
 An operation names a vault key by alias in `CryptoConfig.keyAlias`, on the engine controller attached to the vault session. The rest of `CryptoConfig` carries the operation parameters.
 
 - `keyAlias` and `keyData` are exclusive; setting both is rejected with `EX_ILLEGAL_ARGUMENT`.
-- `keyVersion` selects a version of the key after `rotateKey()`; `-1` (the default) is the latest. A caller that encrypts across a rotation reads `KeyDescriptor.keyVersion`, pins `keyVersion` to it when encrypting and records it with the data to pin again when decrypting; `-1` may select a newer version than the one recorded if another caller rotates in between.
+- `keyVersion` selects a version of the key after `rotateKey()`; `-1` (the default) is the latest. It applies to the one vault key the call names: `keyAlias` on the engine, `sourceKeyAlias` for `deriveIntoVault()`, `wrappingKeyAlias` for `importWrappedKey()`. A caller that encrypts across a rotation reads `KeyDescriptor.keyVersion`, pins `keyVersion` to it when encrypting and records it with the data to pin again when decrypting; `-1` may select a newer version than the one recorded if another caller rotates in between.
 - The vault enforces what was bound at creation: the purpose passed to `begin()` must be one of the key's usages (else `EX_SECURITY`), and algorithm, size, curve and digest must match where the key binds them. Fields left `UNSET` or `0` take the key's value.
 - A `keyAlias` on an engine controller that is not attached to a vault session is rejected with `EX_ILLEGAL_STATE`. A controller is attached to at most one vault session at a time.
 - The engine treats the alias as opaque. How the vault hands the key to the engine or the TA is the implementation's choice and is not part of either interface.

@@ -28,8 +28,10 @@ package com.rdk.hal.keyvault;
 @Backing(type="int")
 enum WrappedKeyFormat {
     /**
-     * The key encrypted with the wrapping key alone: AES Key Wrap
-     * (RFC 3394, RFC 5649) with an AES key, or RSA-OAEP with an RSA key.
+     * The key encrypted with the wrapping key alone: AES Key Wrap with an
+     * AES key (RFC 3394, CryptoConfig.blockMode KW, or RFC 5649 with
+     * padding, KWP), or RSA-OAEP with an RSA key. The caller names the
+     * variant in config; the vault never tries one after the other.
      * The caller's KeyParameters are bound to the stored key.
      */
     RAW = 0,

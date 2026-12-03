@@ -58,6 +58,7 @@ cryptoengine:
     - GCM
     - ECB
     - KW
+    - KWP
 
   # Supported padding modes
   supportedPaddingModes:

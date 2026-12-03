@@ -65,6 +65,21 @@ interface ICryptoOperation {
      * For signing: returns the signature.
      * For verification: input is the signature to verify; returns empty on success.
      * For a digest: returns the digest.
+     * For key agreement: input is the peer's public key; returns the shared
+     *   secret (see ICryptoEngineController.begin(), AGREE_KEY).
+     *
+     * <h4>Signature encoding</h4>
+     * The signature returned on signing, and the one accepted on
+     * verification, is encoded as:
+     * - ECDSA: DER Ecdsa-Sig-Value SEQUENCE { r INTEGER, s INTEGER }
+     *   (RFC 3279 section 2.2.3), on every curve. The fixed-width
+     *   IEEE P1363 r || s form is not accepted.
+     * - Ed25519: the 64-byte signature of RFC 8032 section 5.1.6.
+     * - RSA (PSS and PKCS#1 v1.5): the octet string of RFC 8017, as long
+     *   as the modulus.
+     * - HMAC and AES-CMAC: the MAC, full length unless config.macLengthBits
+     *   truncates it.
+     * Verification of a signature in any other form fails.
      *
      * After finish(), this operation handle is invalidated.
      *

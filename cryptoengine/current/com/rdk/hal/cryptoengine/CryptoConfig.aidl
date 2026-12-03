@@ -60,7 +60,19 @@ parcelable CryptoConfig {
 
     /** Block mode for AES operations (CBC, CTR, GCM, ECB, KW). */
     BlockMode blockMode = BlockMode.UNSET;
-    /** Padding mode (NONE, PKCS7 for AES; RSA_OAEP, RSA_PSS for RSA). */
+    /**
+     * Padding mode (NONE, PKCS7 for AES; RSA_OAEP, RSA_PSS for RSA).
+     *
+     * RSA padding follows one fixed profile, so two implementations given
+     * the same config produce compatible output:
+     * - RSA_OAEP (RFC 8017 section 7.1): the hash and the MGF1 hash are
+     *   both config.digest, and the label is empty.
+     * - RSA_PSS (RFC 8017 section 8.1): the hash and the MGF1 hash are
+     *   both config.digest, and the salt is as long as that digest's
+     *   output (32 bytes for SHA-256).
+     * - RSA_PKCS1_V1_5 (RFC 8017 section 8.2): DigestInfo for config.digest.
+     * No other MGF1 hash, salt length or label is offered.
+     */
     PaddingMode paddingMode = PaddingMode.UNSET;
     /** Key size in bits (128, 192, 256 for AES; 2048, 3072, 4096 for RSA). 0 = not set. */
     int keySizeBits = 0;
@@ -127,13 +139,12 @@ parcelable CryptoConfig {
     @nullable byte[] info;
     /** Iteration count for PBKDF2. 0 = not set. */
     int pbkdf2Iterations = 0;
-    /** Desired output key length in bits for key derivation. 0 = not set. */
+    /**
+     * Output length in bits for key derivation; a multiple of 8. 0 = not set.
+     * For IKeyVaultController.deriveIntoVault() it is the sum of the
+     * outputKeys sizes, and 0 takes that sum (see the split rule there).
+     */
     int derivedKeyLengthBits = 0;
-
-    // -- RSA parameters --
-
-    /** RSA public exponent. Only used for RSA key generation. 0 = not set. */
-    long rsaPublicExponent = 0;
 
     // -- Key wrapping --
 
@@ -143,10 +154,18 @@ parcelable CryptoConfig {
     // -- Vault key version --
 
     /**
-     * Version of the vault-managed key named by keyAlias to use
+     * Version of the vault-managed key the operation names
      * (KeyDescriptor.keyVersion). -1 selects the latest version.
-     * Ignored when keyAlias is empty.
-     * Decrypting data encrypted before a rotation passes the version
+     *
+     * The key it applies to is the one vault key the call names:
+     * - keyAlias, for begin(), encrypt() and decrypt();
+     * - sourceKeyAlias, for IKeyVaultController.deriveIntoVault();
+     * - wrappingKeyAlias, for IKeyVaultController.importWrappedKey().
+     * Ignored when the call names no vault key. A version the vault no
+     * longer holds is rejected with EX_ILLEGAL_ARGUMENT.
+     *
+     * Decrypting data encrypted before a rotation, or importing a key
+     * wrapped before the wrapping key was rotated, passes the version
      * recorded with that data.
      */
     int keyVersion = -1;

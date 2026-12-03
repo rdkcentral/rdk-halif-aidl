@@ -167,6 +167,9 @@ interface IKeyVaultController {
      *
      * @param publicAlias Alias for the public key in the vault.
      * @param privateAlias Alias for the private key in the vault.
+     * An RSA keypair always uses the public exponent 65537 (F4); no other
+     * exponent is offered.
+     *
      * @param params Key parameters: algorithm (EC, RSA, DH), the curve for EC,
      *               the size for RSA and DH, the private key's usages and
      *               extractability, and optionally a digest for signing keys.
@@ -283,6 +286,18 @@ interface IKeyVaultController {
      * For NFLX-DH, three output specs are expected (encryption, hmac, wrapping).
      * For HKDF/PBKDF2, typically one output spec.
      *
+     * <h4>Splitting the output</h4>
+     * The KDF runs once, with config.salt and config.info, for an output
+     * as long as the sum of outputKeys[i].keySizeBits; each keySizeBits is
+     * a multiple of 8. The output is cut in order: outputKeys[0] takes the
+     * first keySizeBits / 8 bytes, outputKeys[1] the next, and so on, so
+     * no two output keys share material. config.derivedKeyLengthBits is
+     * 0 or that sum; any other value is rejected with EX_ILLEGAL_ARGUMENT.
+     * A remote peer derives the same keys by running the same KDF for the
+     * same total length and cutting it the same way. NFLX-DH is the
+     * exception: it derives its three keys as its own specification
+     * defines, in the order encryption, HMAC, wrapping.
+     *
      * <h4>ECDH</h4>
      * The source key is an EC private key (P-256, P-384, P-521 or X25519)
      * and peerPublicKey the peer's EC public key on the same curve. Set
@@ -299,7 +314,7 @@ interface IKeyVaultController {
      *
      * @param config Crypto configuration for the derivation (kdf, digest, salt, info, etc.).
      *               config.keyData and config.keyAlias are ignored — the source key is taken from the vault via
-     *               sourceKeyAlias.
+     *               sourceKeyAlias, and config.keyVersion selects its version.
      * @param sourceKeyAlias Alias of the source key in this vault.
      * @param peerPublicKey Peer's public key for ECDH/DH/NFLX-DH, as SubjectPublicKeyInfo (see Key encoding). Null for
      *   HKDF/PBKDF2.
@@ -336,8 +351,10 @@ interface IKeyVaultController {
      * wrapping key must have UNWRAP_KEY usage in either format.
      *
      * <h4>WrappedKeyFormat.RAW</h4>
-     * config selects the unwrap: AES with BlockMode.KW, or RSA with
-     * PaddingMode.RSA_OAEP and its digest. The unwrapped bytes must be in
+     * config selects the unwrap: AES with BlockMode.KW (RFC 3394) or
+     * BlockMode.KWP (RFC 5649), or RSA with PaddingMode.RSA_OAEP and its
+     * digest. A secret key whose length is a multiple of 8 bytes may use
+     * either AES variant; a PKCS#8 private key needs KWP. The unwrapped bytes must be in
      * the encoding for keyType (see Key encoding). params is bound to the
      * stored key. maskingKey must be null.
      *
@@ -351,7 +368,9 @@ interface IKeyVaultController {
      * format.
      *
      * In both formats config.keyData, config.keyAlias and
-     * config.wrappedKeyData are ignored.
+     * config.wrappedKeyData are ignored. config.keyVersion selects the
+     * version of the wrapping key, so a key wrapped before a rotation of
+     * wrappingKeyAlias is imported with the version it was wrapped under.
      *
      * @param alias Unique name for the unwrapped key within this vault.
      * @param format Format of wrappedKeyData.

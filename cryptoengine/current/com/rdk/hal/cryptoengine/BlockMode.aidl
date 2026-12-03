@@ -37,6 +37,14 @@ enum BlockMode {
     CTR = 3,
     /** Galois/Counter Mode (authenticated encryption). */
     GCM = 32,
-    /** AES Key Wrap (RFC 3394). RDK addition. */
+    /**
+     * AES Key Wrap (RFC 3394). RDK addition. The wrapped input must be a
+     * multiple of 8 bytes and at least 16 bytes; use KWP otherwise.
+     */
     KW = 1000,
+    /**
+     * AES Key Wrap with Padding (RFC 5649). RDK addition. Takes input of
+     * any length from 1 byte, such as a PKCS#8 private key.
+     */
+    KWP = 1001,
 }

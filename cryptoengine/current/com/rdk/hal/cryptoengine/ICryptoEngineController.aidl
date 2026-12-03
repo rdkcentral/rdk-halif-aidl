@@ -64,10 +64,26 @@ interface ICryptoEngineController {
      * Supported operation types:
      * - ENCRYPT / DECRYPT: AES-CBC, AES-CTR, AES-GCM, AES-ECB, ChaCha20-Poly1305, RSA-OAEP
      * - SIGN / VERIFY: HMAC, ECDSA, Ed25519, RSA-PSS, RSA-PKCS1-v1_5, AES-CMAC (optional)
-     * - AGREE_KEY: ECDH (P-256, P-384, X25519)
-     * - WRAP_KEY / UNWRAP_KEY: AES-KW, RSA-OAEP
+     * - AGREE_KEY: ECDH (P-256, P-384, P-521, X25519)
+     * - WRAP_KEY / UNWRAP_KEY: AES-KW (RFC 3394), AES-KWP (RFC 5649), RSA-OAEP
      * - DERIVE_KEY / DERIVE_BITS: HKDF, PBKDF2, DH, CONCAT_KDF; NFLX-DH and CMAC_KDF (optional)
      * - DIGEST: keyless streaming hash; config.digest selects the algorithm
+     *
+     * <h4>AGREE_KEY</h4>
+     * The key named by config.keyData or config.keyAlias is the local EC
+     * private key; config.algorithm is EC and config.ecCurve its curve.
+     * The peer's public key is the input to finish(), as DER
+     * SubjectPublicKeyInfo (RFC 5280, RFC 8410) on the same curve;
+     * update() is not used and rejects any call with EX_ILLEGAL_STATE.
+     * finish() returns the raw shared secret:
+     * - P-256, P-384, P-521: the x-coordinate of the shared point,
+     *   big-endian, padded to the field size (32, 48 or 66 bytes),
+     *   as in SEC 1 section 3.3.1;
+     * - X25519: the 32-byte output of RFC 7748 section 6.1.
+     * A peer key on another curve, or not a valid point, is rejected with
+     * EX_ILLEGAL_ARGUMENT. No KDF is applied; to derive keys from the
+     * secret without it leaving the secure environment, use
+     * IKeyVaultController.deriveIntoVault().
      *
      * <h4>IV handling</h4>
      * If config.iv is null, the engine auto-generates a random IV and prepends

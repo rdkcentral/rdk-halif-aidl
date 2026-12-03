@@ -45,7 +45,7 @@ The engine supports:
 - **Asymmetric encryption/decryption** — RSA-OAEP
 - **Signing/verification** — HMAC, ECDSA, Ed25519, RSA-PSS, RSA-PKCS1-v1_5, AES-CMAC (optional)
 - **Key agreement** — ECDH (P-256, P-384, X25519)
-- **Key wrapping** — AES-KW, RSA-OAEP
+- **Key wrapping** — AES-KW (RFC 3394), AES-KWP (RFC 5649), RSA-OAEP
 - **Key derivation** — HKDF, PBKDF2, DH, Concat KDF; NFLX-DH and CMAC KDF (optional, vendor-owned)
 - **Digest** — SHA-2-224, SHA-2-256, SHA-2-384, SHA-2-512; SHA-3-256, SHA-3-384, SHA-3-512 (optional); one-shot or streaming, no key needed
 - **Random number generation** — hardware RNG when available
@@ -65,6 +65,9 @@ The engine supports:
 | HAL.CE.7 | After `finish()` or `abort()`, the `ICryptoOperation` handle shall be invalidated. | Further calls to `update()`/`finish()` return `EX_ILLEGAL_STATE`. |
 | HAL.CE.8 | Streaming authenticated decryption (AES-GCM, ChaCha20-Poly1305) shall release no plaintext before the tag verifies: `update()` returns empty, `finish()` returns the whole plaintext. | Messages above `maxAeadDecryptBytes` are rejected with `EX_ILLEGAL_ARGUMENT`. The limit shall keep the `finish()` reply within the Binder transaction buffer (under 1 MiB by default in libbinder); the reference value is 262144 (256 KiB). |
 | HAL.CE.9 | An algorithm, digest, curve or key derivation that the platform does not advertise in its HFP shall be rejected with `EX_UNSUPPORTED_OPERATION`. | Vendor-owned items (NFLX-DH, CMAC, CMAC KDF) and SHA-3 are optional; see [Vendor-owned and optional](#vendor-owned-and-optional). |
+| HAL.CE.10 | RSA-OAEP and RSA-PSS shall use `config.digest` for both the hash and MGF1; OAEP shall use an empty label and PSS a salt as long as the digest. | No other profile is offered, so any two implementations interoperate. See [Fixed profiles and encodings](#fixed-profiles-and-encodings). |
+| HAL.CE.11 | Signatures shall be returned and accepted in one encoding per algorithm: DER `Ecdsa-Sig-Value` for ECDSA, 64 bytes for Ed25519, modulus-length octets for RSA. | IEEE P1363 `r \|\| s` is not accepted for ECDSA. |
+| HAL.CE.12 | `AGREE_KEY` shall take the peer's public key as DER SubjectPublicKeyInfo in `finish()` and return the raw shared secret, with no KDF applied. | `update()` is rejected with `EX_ILLEGAL_STATE` for `AGREE_KEY`. |
 
 ---
 
@@ -78,7 +81,7 @@ The engine supports:
 | `CryptoConfig.aidl` | Parcelable: full configuration for a crypto operation |
 | `EngineCapabilities.aidl` | Parcelable: advertised algorithms, block modes, padding modes, digests, EC curves, key derivation functions, key sizes and limits |
 | `Algorithm.aidl` | Enum: RSA, EC, AES, HMAC, CHACHA20_POLY1305, CMAC, DH |
-| `BlockMode.aidl` | Enum: ECB, CBC, CTR, GCM, KW |
+| `BlockMode.aidl` | Enum: ECB, CBC, CTR, GCM, KW, KWP |
 | `PaddingMode.aidl` | Enum: NONE, RSA_OAEP, RSA_PSS, RSA_PKCS1_V1_5, PKCS7 |
 | `Digest.aidl` | Enum: NONE, SHA-2 family (224, 256, 384, 512), SHA-3 family (256, 384, 512) |
 | `EcCurve.aidl` | Enum: P-256, P-384, P-521, Ed25519, X25519 |
@@ -116,7 +119,7 @@ These go beyond the basic encrypt, decrypt, sign, verify, wrap and key-agreement
 | HKDF | `KeyDerivation.HKDF` | Supported |
 | PBKDF2 | `KeyDerivation.PBKDF2` | Supported |
 | Finite-field DH | `Algorithm.DH`, `KeyDerivation.DH` | Supported (RFC 7919 groups) |
-| AES Key Wrap, separate unwrap, raw derived bits | `BlockMode.KW`, `KeyPurpose.UNWRAP_KEY`, `KeyPurpose.DERIVE_BITS` | Supported |
+| AES Key Wrap, with and without padding, separate unwrap, raw derived bits | `BlockMode.KW` (RFC 3394), `BlockMode.KWP` (RFC 5649), `KeyPurpose.UNWRAP_KEY`, `KeyPurpose.DERIVE_BITS` | Supported |
 | Unwrap into a vault | `IKeyVaultController.importWrappedKey()` | Supported |
 | Derive purpose | `KeyPurpose.DERIVE_KEY` (1001) | Supported. Key agreement uses `AGREE_KEY`. |
 
@@ -427,6 +430,24 @@ sequenceDiagram
 ```
 
 Uses the platform hardware RNG when available.
+
+---
+
+### Fixed profiles and encodings
+
+Every parameter that would otherwise be left to a backend default is fixed, so a device and a remote peer given the same `CryptoConfig` produce compatible bytes.
+
+| Operation | Fixed by the contract |
+|---|---|
+| RSA-OAEP | Hash and MGF1 hash are both `config.digest`; label empty (RFC 8017 §7.1). |
+| RSA-PSS | Hash and MGF1 hash are both `config.digest`; salt as long as the digest output (RFC 8017 §8.1). |
+| RSA key generation | Public exponent 65537. |
+| ECDSA signature | DER `Ecdsa-Sig-Value` (RFC 3279 §2.2.3), on every curve. |
+| Ed25519 signature | 64 bytes (RFC 8032 §5.1.6). |
+| RSA signature | Octet string as long as the modulus (RFC 8017). |
+| `AGREE_KEY` input | Peer public key as DER SubjectPublicKeyInfo, passed to `finish()`. |
+| `AGREE_KEY` output | P-256/P-384/P-521: x-coordinate, big-endian, field-size bytes (SEC 1 §3.3.1). X25519: 32 bytes (RFC 7748 §6.1). |
+| AES key wrap | `BlockMode.KW` is RFC 3394 (input a multiple of 8 bytes, at least 16); `BlockMode.KWP` is RFC 5649 (any length). |
 
 ---
 
