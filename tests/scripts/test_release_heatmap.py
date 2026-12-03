@@ -204,6 +204,14 @@ class Render(unittest.TestCase):
         page = rh.render([t], [{"title": "0.24.0", "due": None}], "now")
         self.assertIn("![Interface Change](https://img.shields.io/badge/%23n-Interface%20Change-c5def5)", page)
 
+    def test_an_issue_needing_triage_carries_a_t(self):
+        t = rh.classify(issue(165, labels=["Triage", "component:deepsleep"], milestone="0.25.0"),
+                        set(), "2026-11-03", None)
+        self.assertEqual(rh.badge(t), "[![#165 Interface Change, needs triage]"
+                                      "(https://img.shields.io/badge/%23165-T-4d23df?labelColor=c5def5)](u165)")
+        page = rh.render([t], [{"title": "0.25.0", "due": None}], "now")
+        self.assertIn("![needs triage](https://img.shields.io/badge/%23n-T-4d23df?labelColor=c5def5)", page)
+
     def test_the_strongest_pr_class_wins(self):
         t = {"number": 6, "url": "u6", "effect": "BugFix",
              "open_prs": [{"effect": "Minor"}, {"effect": None}, {"effect": "CR-Major"}, {"effect": "Major"}]}
