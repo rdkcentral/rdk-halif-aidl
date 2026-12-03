@@ -25,19 +25,21 @@ components:
   audiosink:      current
   avbuffer:       current
   avclock:        current
-  bootreason:  current
-  common:         current
+  bootreason:     current
+  broadcast:      current
   compositeinput: current
   deepsleep:      current
   deviceinfo:     current
   drm:            current
   firmwareupdate: current
+  halcompat:      current
   hdmicec:        current
   hdmiinput:      current
   hdmioutput:     current
   indicator:      current
   panel:          current
   planecontrol:   current
+  ringbuffer:     current
   sensor:         current
   videodecoder:   current
   videosink:      current

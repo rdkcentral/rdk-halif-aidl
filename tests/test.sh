@@ -25,6 +25,11 @@ set -euo pipefail
 # path below is relative to the repo root.
 cd "$(dirname "$0")/.."
 
+# The direct-CMake tests below bypass the wrappers, so apply the native-host
+# compiler compatibility here too (no-op for a cross CXX).
+source ./dev_env_guard.sh
+halif_host_compat_flags
+
 # Color codes for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -37,6 +42,19 @@ TESTS_PASSED=0
 TESTS_FAILED=0
 
 CMAKE_INSTALL_PREFIX="${CMAKE_INSTALL_PREFIX:-$(pwd)/out/target}"
+
+# The binder wire protocol the cross-compiled SDK is built for. It follows the
+# KERNEL the image runs, not the toolchain, so it is stated rather than
+# inherited. The ARM target here is row B of
+# docs/standards/build_integration.md: 32-bit userspace on a protocol-8 kernel,
+# which is every kernel from 4.18 and every 64-bit kernel. Set 7 for the legacy
+# row A.
+HALIF_BINDER_PROTOCOL="${HALIF_BINDER_PROTOCOL:-8}"
+case "${HALIF_BINDER_PROTOCOL}" in
+    7|8) ;;
+    *) echo "HALIF_BINDER_PROTOCOL must be 7 or 8 (got '${HALIF_BINDER_PROTOCOL}')" >&2
+       exit 1 ;;
+esac
 
 usage() {
     echo "Usage: $0 [--from ID] [--to ID] [--only ID[,ID...]] [--list] [--help]"
@@ -617,22 +635,22 @@ test_10() {
         return 1
     fi
     
-    # Test 2: Build common module
+    # Test 2: Build hdmicec module (no HAL imports)
     echo ""
-    echo "==> Test 10.2: Build common module (current version)"
-    if cmake -S . -B build/test10-common \
-        -DINTERFACE_TARGET=common \
+    echo "==> Test 10.2: Build hdmicec module (current version)"
+    if cmake -S . -B build/test10-hdmicec \
+        -DINTERFACE_TARGET=hdmicec \
         -DAIDL_SRC_VERSION=current \
         -DCMAKE_INSTALL_PREFIX="${CMAKE_INSTALL_PREFIX}" \
-        >/tmp/cmake_test10_common_config.log 2>&1 && \
-       cmake --build build/test10-common -- -j"$(nproc)" \
-        >/tmp/cmake_test10_common_build.log 2>&1 && \
-       cmake --install build/test10-common \
-        >/tmp/cmake_test10_common_install.log 2>&1; then
-        echo "✅ Common module build successful"
-        verify_module_library common || return 1
+        >/tmp/cmake_test10_hdmicec_config.log 2>&1 && \
+       cmake --build build/test10-hdmicec -- -j"$(nproc)" \
+        >/tmp/cmake_test10_hdmicec_build.log 2>&1 && \
+       cmake --install build/test10-hdmicec \
+        >/tmp/cmake_test10_hdmicec_install.log 2>&1; then
+        echo "✅ HDMI CEC module build successful"
+        verify_module_library hdmicec || return 1
     else
-        echo "❌ Common module build failed!"
+        echo "❌ HDMI CEC module build failed!"
         return 1
     fi
     
@@ -745,13 +763,40 @@ test_11() {
           -DCMAKE_INSTALL_PREFIX=${current_dir}/out/target \
           -DCMAKE_INSTALL_LIBDIR=lib/binder \
           -DBUILD_HOST_AIDL=OFF \
-          -DTARGET_LIB32_VERSION=ON \
+          -DBINDER_PROTOCOL=${HALIF_BINDER_PROTOCOL} \
           -DCMAKE_BUILD_TYPE=Release && \
         cmake --build build/binder -- -j\$(nproc) && \
         cmake --install build/binder" \
         >/tmp/arm_sdk_build.log 2>&1; then
         echo "✅ ARM Binder SDK built successfully"
         echo ""
+
+        # The wire protocol is compiled into libbinder, so verify the artifact
+        # rather than trusting the switch. Parcel::ipcSetDataReference takes a
+        # const binder_size_t*, and the protocol selects that type's width, so
+        # the mangled third parameter names the protocol the library speaks:
+        # PKy (const unsigned long long*) is 8, PKj (const unsigned int*) is 7.
+        local sdk_lib="${current_dir}/out/target/lib/binder/libbinder.so"
+        local want_proto="${HALIF_BINDER_PROTOCOL}"
+        local sym=""
+        [ -f "${sdk_lib}" ] && sym=$(grep -ao 'ipcSetDataReferenceEPKh[jm]PK[yj]' "${sdk_lib}" | head -n 1 || true)
+        local got_proto
+        case "${sym}" in
+            *PKy) got_proto=8 ;;
+            *PKj) got_proto=7 ;;
+            *)    got_proto="undetermined" ;;
+        esac
+        if [ "${got_proto}" = "${want_proto}" ]; then
+            echo "✅ ARM Binder SDK speaks protocol ${got_proto}, as requested"
+            echo ""
+        else
+            echo "❌ ARM Binder SDK speaks protocol ${got_proto}, expected ${want_proto}"
+            echo "   libbinder compares protocol versions for exact equality when it"
+            echo "   opens the driver. A mismatch is not caught at build time - every"
+            echo "   binder process terminates at startup on the device."
+            echo "   Library: ${sdk_lib}"
+            return 1
+        fi
     else
         echo "❌ ARM SDK build FAILED!"
         echo ""
@@ -938,11 +983,11 @@ test_11() {
 }
 
 test_12() {
-    echo "Validating Yocto integration (meta-rdk-halif + vendor/MW roles)..."
+    echo "Validating Yocto integration (meta-rdk-halif-aidl + vendor/MW roles)..."
     echo ""
     echo "==> Test 12.1: component list matches the snapshots (gen_recipes.py --check)"
     if ! ./tests/yocto/meta-rdk-halif-aidl/gen_recipes.py --check; then
-        echo "❌ meta-rdk-halif component list is out of date - run ./tests/yocto/meta-rdk-halif-aidl/gen_recipes.py"
+        echo "❌ meta-rdk-halif-aidl component list is out of date - run ./tests/yocto/meta-rdk-halif-aidl/gen_recipes.py"
         return 1
     fi
     echo "✅ component list in sync"

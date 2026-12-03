@@ -17,21 +17,17 @@
  * limitations under the License.
  */
 package com.rdk.hal.audiomixer;
- 
-/** 
- * @brief     HAL component states.
+
+/**
+ * @brief   HAL component connection states.
+ *          Used in output port properties to describe physical or logical connection status.
  * @author    Luc Kennedy-Lamb
  * @author    Peter Stieglitz
  * @author    Douglas Adler
  * @author    Gerald Weatherup
  */
-
-/**
- * @brief   HAL component connection states.
- *          Used in output port properties to describe physical or logical connection status.
- */
 @VintfStability
-@Backing(type="int")
+@Backing(type = "int")
 enum ConnectionState {
     UNKNOWN = 0,      /**< Connection state cannot be determined (e.g., not supported by hardware) */
     DISCONNECTED = 1, /**< Explicitly disconnected */

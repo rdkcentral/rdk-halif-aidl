@@ -17,11 +17,11 @@
  * limitations under the License.
  */
 package com.rdk.hal.videosink;
-import com.rdk.hal.videodecoder.IVideoDecoder;
 import com.rdk.hal.videodecoder.FrameMetadata;
+import com.rdk.hal.videosink.AVClockId;
 import com.rdk.hal.videosink.Property;
-import com.rdk.hal.PropertyValue;
-import com.rdk.hal.avclock.IAVClock;
+import com.rdk.hal.videosink.PropertyValue;
+import com.rdk.hal.videosink.VideoDecoderId;
 
 /**
  *  @brief     Video Sink Controller HAL interface.
@@ -42,26 +42,58 @@ import com.rdk.hal.avclock.IAVClock;
  *      returns `false` until queue space becomes available again. Frames
  *      remain in the queue across the no-clock period.</li>
  *  <li><b>AVClock attached and started</b>: the sink consumes queued frames
- *      at the rate dictated by the clock and renders them on the mapped video
- *      plane — AV synchronisation is in effect (lip-synced with any audio
- *      sink presenting against the same clock). If the clock is paused,
- *      consumption pauses with it and the queue will eventually fill.</li>
+ *      at the rate dictated by the clock, rendering them when a video plane
+ *      is mapped — AV synchronisation is in effect (lip-synced with any audio
+ *      sink presenting against the same clock) whether or not a plane is
+ *      mapped. If the clock is paused, consumption pauses with it and the
+ *      queue will eventually fill.</li>
  *  </ul>
  *  `attachClock()` / `detachClock()` are callable in `READY` or `STARTED` and
  *  do not change the sink's state-machine state. Detaching during `STARTED`
  *  suspends consumption but does not flush the queue or stop the sink.
  *
+ *  <h3>Video plane mapping and rendering</h3>
+ *  The attached clock gates frame consumption; the mapped video plane gates
+ *  visibility. The plane mapping is owned by Plane Control rather than by this
+ *  controller — it is set for `SourceType::VIDEO_SINK` at this sink's
+ *  `RESOURCE_ID` through
+ *  `IPlaneControl.setVideoSourceDestinationPlaneMapping()`, where a
+ *  `destinationPlaneIndex` of -1 means the sink has no plane.
+ *  <ul>
+ *  <li><b>Plane mapped</b>: queued frames are consumed at their presentation
+ *      times on the attached clock and rendered on that plane.</li>
+ *  <li><b>No plane mapped</b>: queued frames are consumed at their
+ *      presentation times and their buffers freed via `IAVBuffer.free()` at
+ *      exactly the same points as when a plane is mapped, and nothing is
+ *      displayed. The queue drains at clock rate, so the sink stays in sync
+ *      with any audio sink presenting against the same clock and video is
+ *      lip-synced from the moment a plane is mapped.</li>
+ *  </ul>
+ *  `Property.RENDER_FIRST_FRAME` is independent of this contract: it only
+ *  governs whether a single first frame may be displayed ahead of the
+ *  attached clock, and does not change when frames are consumed, freed, or
+ *  when `onEndOfStream()` fires.
+ * The mapping may be set or cleared at any point in the session, including
+ * while `STARTED`. A successful mapping change leaves the sink's state-machine
+ * state unchanged and does not flush the queue. On becoming
+ *  mapped, the sink renders from the first queued frame whose presentation
+ *  time is at or after the current clock time; queued frames whose
+ *  presentation time has already passed are discarded rather than displayed
+ *  late.
+ *
  *  <h3>Exception Handling</h3>
  *  Unless otherwise specified, this interface follows standard Android Binder semantics:
- *  - <b>Success</b>: The method returns `binder::Status::Exception::EX_NONE` and all output parameters/return values are valid.
- *  - <b>Failure (Exception)</b>: The method returns a service-specific exception (e.g., `EX_SERVICE_SPECIFIC`, `EX_ILLEGAL_ARGUMENT`).
- *    In this case, output parameters and return values contain undefined (garbage) memory and must not be used.
- *    The caller must ignore any output variables.
+ *  - <b>Success</b>: The method returns `binder::Status::Exception::EX_NONE` and all output parameters/return values
+ * are valid.
+ *  - <b>Failure (Exception)</b>: The method returns a service-specific exception (e.g., `EX_SERVICE_SPECIFIC`,
+ * `EX_ILLEGAL_ARGUMENT`). In this case, output parameters and return values contain undefined (garbage) memory and must
+ * not be used. The caller must ignore any output variables.
  */
 
 @VintfStability
-interface IVideoSinkController
-{
+interface IVideoSinkController {
+    /** Undefined presentation time, in nanoseconds. */
+    const long UNDEFINED_TIME = -1L;
     /**
      * Sets a property.
      *
@@ -82,18 +114,23 @@ interface IVideoSinkController
     /**
      * Sets the Video Decoder ID linked to this Video Sink.
      *
-     * `IVideoDecoder.Id.UNDEFINED` means that no Video Decoder source is
+     * `VideoDecoderId.UNDEFINED` means that no Video Decoder source is
      * associated. It is the default when the Video Sink is opened and may be
      * passed here to clear an existing association, equivalent in effect to
      * the state at `open()`.
      *
-     * A valid Video Decoder ID is one returned by
-     * `IVideoDecoderManager.getVideoDecoderIds()`. A valid association is
-     * required before the pipeline is started in both tunnelled and
-     * non-tunnelled modes.
+     * `VideoDecoderId.EXTERNAL` indicates that the Video Sink is fed by an
+     * external non-HAL component rather than a HAL Video Decoder. A session
+     * associated with `EXTERNAL` may be started.
+     *
+     * A valid video decoder ID carries the `value` of an `IVideoDecoder.Id` returned by
+     * `IVideoDecoderManager.getVideoDecoderIds()`. A valid association, or
+     * `VideoDecoderId.EXTERNAL`, is required before the pipeline is started
+     * in both tunnelled and non-tunnelled modes.
      *
      * @param[in] videoDecoderId
-     *      The ID of the Video Decoder source, or `IVideoDecoder.Id.UNDEFINED`
+     *      The ID of the Video Decoder source, `VideoDecoderId.EXTERNAL`
+     *      for an external non-HAL source, or `VideoDecoderId.UNDEFINED`
      *      to clear the association.
      *
      * @exception binder::Status::Exception::EX_NONE
@@ -104,26 +141,28 @@ interface IVideoSinkController
      *
      * @returns boolean
      * @retval true
-     *      The Video Decoder ID was set, or the association was cleared with
-     *      `IVideoDecoder.Id.UNDEFINED`.
+     *      The Video Decoder ID was set, the source was set to
+     *      `VideoDecoderId.EXTERNAL`, or the association was cleared with
+     *      `VideoDecoderId.UNDEFINED`.
      *
      * @retval false
-     *      The ID is not one returned by
+     *      The ID is not `VideoDecoderId.EXTERNAL` and not one returned by
      *      `IVideoDecoderManager.getVideoDecoderIds()`.
      *
      * @pre The resource must be in State::READY.
      *
      * @see getVideoDecoder(), IVideoDecoderManager.getVideoDecoderIds()
      */
-    boolean setVideoDecoder(in IVideoDecoder.Id videoDecoderId);
+    boolean setVideoDecoder(in VideoDecoderId videoDecoderId);
 
     /**
      * Gets the Video Decoder ID linked to this Video Sink.
      *
-     * Returns the currently associated `IVideoDecoder.Id` in both tunnelled
+     * Returns the currently associated video decoder ID in both tunnelled
      * and non-tunnelled modes.
      *
-     * @returns IVideoDecoder.Id which can be IVideoDecoder.Id.UNDEFINED.
+     * @returns The video decoder ID, which can be `VideoDecoderId.UNDEFINED` or
+     *          `VideoDecoderId.EXTERNAL`.
      *
      * @exception binder::Status::Exception::EX_NONE for success
      * @exception binder::Status::Exception::EX_ILLEGAL_STATE if the resource
@@ -134,7 +173,7 @@ interface IVideoSinkController
      *
      * @see setVideoDecoder()
      */
-    IVideoDecoder.Id getVideoDecoder();
+    VideoDecoderId getVideoDecoder();
 
     /**
      * Attaches an AVClock to this video sink for AV synchronisation.
@@ -150,7 +189,7 @@ interface IVideoSinkController
      * clock relationship; the AVClock does not need to be made aware.
      *
      * If a different clock is already attached, this call replaces the
-     * attachment. Calling with `IAVClock.Id.UNDEFINED` is equivalent to
+     * attachment. Calling with `AVClockId.UNDEFINED` is equivalent to
      * `detachClock()`.
      *
      * Can be called in `READY` or `STARTED` state. Attaching during `STARTED`
@@ -158,8 +197,10 @@ interface IVideoSinkController
      * once the clock is started; the call does not change the sink's
      * state-machine state.
      *
-     * @param[in] clockId   The ID of the AVClock to attach, or
-     *                      `IAVClock.Id.UNDEFINED` to detach.
+     * @param[in] clockId   The ID of the AVClock to attach (carrying the `value` of an
+     *                      `IAVClock.Id` returned by
+     *                      `IAVClockManager.getAVClockIds()`), or
+     *                      `AVClockId.UNDEFINED` to detach.
      *
      * @exception binder::Status::Exception::EX_NONE for success.
      * @exception binder::Status::Exception::EX_ILLEGAL_ARGUMENT if `clockId`
@@ -171,14 +212,14 @@ interface IVideoSinkController
      *
      * @see detachClock(), getClock(), IAVClockManager.getAVClockIds()
      */
-    void attachClock(in IAVClock.Id clockId);
+    void attachClock(in AVClockId clockId);
 
     /**
      * Detaches the currently attached AVClock from this video sink.
      *
      * After this call the sink does NOT consume or render further frames
      * until a clock is attached again. Equivalent to calling
-     * `attachClock(IAVClock.Id.UNDEFINED)`. See the interface @brief for the
+     * `attachClock(AVClockId.UNDEFINED)`. See the interface @brief for the
      * full AVClock-association contract.
      *
      * Idempotent: calling when no clock is attached is a no-op.
@@ -200,7 +241,7 @@ interface IVideoSinkController
     /**
      * Gets the AVClock ID currently attached to this video sink.
      *
-     * @returns IAVClock.Id, which is `IAVClock.Id.UNDEFINED` when no clock is
+     * @returns The AVClock ID, which is `AVClockId.UNDEFINED` when no clock is
      *          attached. With no clock attached the sink does not consume or
      *          render output — see the interface @brief.
      *
@@ -212,7 +253,7 @@ interface IVideoSinkController
      *
      * @see attachClock(), detachClock()
      */
-    IAVClock.Id getClock();
+    AVClockId getClock();
 
     /**
      * Starts the Video Sink.
@@ -221,27 +262,35 @@ interface IVideoSinkController
      * If successful the Video Sink transitions to a `STARTING` state and then
      * a `STARTED` state.
      *
-     * The client must call `setVideoDecoder()` with a valid decoder ID before
+     * The client must call `setVideoDecoder()` with a valid decoder ID, or
+     * `VideoDecoderId.EXTERNAL` for an external non-HAL source, before
      * calling this method in both tunnelled and non-tunnelled modes. Starting
      * a Video Sink while the associated decoder ID is
-     * `IVideoDecoder.Id.UNDEFINED` shall fail.
+     * `VideoDecoderId.UNDEFINED` shall fail.
+     *
+     * The Video Decoder association is the only association this call
+     * requires. The AVClock attachment and the video plane mapping are
+     * independent of it: a sink started with no plane mapped runs normally
+     * and displays nothing until a plane is mapped — see the interface
+     * @brief.
      *
      * @exception binder::Status::Exception::EX_NONE for success
      *
      * @exception binder::Status::Exception::EX_ILLEGAL_STATE
      *      The resource is not in State::READY, or the associated Video
-     *      Decoder ID is `IVideoDecoder.Id.UNDEFINED`.
+     *      Decoder ID is `VideoDecoderId.UNDEFINED`.
      *
      * @pre The resource must be in State::READY.
      * @pre The associated Video Decoder ID must not be
-     *      `IVideoDecoder.Id.UNDEFINED`; set it using `setVideoDecoder()`.
+     *      `VideoDecoderId.UNDEFINED`; set a valid decoder ID or
+     *      `VideoDecoderId.EXTERNAL` using `setVideoDecoder()`.
      *
      * @see stop(), IVideoSink.open(), setVideoDecoder()
      */
     void start();
 
     /**
-	 * Stops the Video Sink.
+     * Stops the Video Sink.
      *
      * The sink enters the `STOPPING` state and then the sink enters the `READY` state.
      *
@@ -258,7 +307,9 @@ interface IVideoSinkController
      * Queues a video frame for display.
      *
      * When the presentation time occurs for the video frame the current mapped video plane is used
-     * to render the video frame.
+     * to render the video frame. With no plane mapped the frame is consumed
+     * and freed at that same presentation time and nothing is displayed — see
+     * the interface @brief.
      *
      * Consumption is gated by the AVClock attachment — see the interface
      * @brief for the full contract. Summary: the sink consumes queued frames
@@ -309,7 +360,8 @@ interface IVideoSinkController
      *               until space is available.
      *
      * @exception binder::Status::Exception::EX_NONE for success
-     * @exception binder::Status::Exception::EX_ILLEGAL_STATE if the resource is not in `STARTED`, or if a video frame is passed after `signalEndOfStream()`.
+     * @exception binder::Status::Exception::EX_ILLEGAL_STATE if the resource is not in `STARTED`, or if a video frame
+     * is passed after `signalEndOfStream()`.
      * @exception binder::Status::Exception::EX_UNSUPPORTED_OPERATION if the controller is configured for tunnel mode.
      * @exception binder::Status::Exception::EX_ILLEGAL_ARGUMENT
      *
@@ -321,13 +373,17 @@ interface IVideoSinkController
      * Signals end-of-stream to the video sink.
      *
      * Asserts that no further frames will be queued via `queueVideoFrame()`.
-     * The sink renders every already-queued frame in the usual way and then
+     * The sink consumes every already-queued frame at its presentation time
+     * — and, where a plane is mapped, renders it — in the usual way, then
      * fires `IVideoSinkControllerListener.onEndOfStream(nsPresentationTime)`
-     * with the presentation time of the final rendered frame.
+     * with the presentation time of the final queued frame.
+     *
+     * The callback is keyed on that presentation time passing on the attached
+     * clock, so it fires whether or not a video plane is mapped.
      *
      * If no frames are queued when this is called, the sink fires
      * `onEndOfStream()` with an undefined-time sentinel
-     * (`IAVClock.UNDEFINED_TIME`) so the client sees the same callback in all
+     * (`UNDEFINED_TIME`) so the client sees the same callback in all
      * cases.
      *
      * A second call is a no-op. After this call `queueVideoFrame()` throws

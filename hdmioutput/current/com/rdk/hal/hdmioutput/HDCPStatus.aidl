@@ -18,7 +18,7 @@
  */
 package com.rdk.hal.hdmioutput;
 
-/** 
+/**
  *  @brief     HDCP status type enum.
  *
  *  Describes the current state of HDCP negotiation and authentication on the HDMI output.
@@ -31,15 +31,16 @@ package com.rdk.hal.hdmioutput;
  */
 @VintfStability
 @Backing(type = "int")
-enum HDCPStatus
-{
+enum HDCPStatus {
     /**
      * Connection status is unknown or the sink is not powered.
      */
     UNKNOWN = -1,
 
     /**
-     * HDMI sink is connected but HDCP authentication has not occurred.
+     * An HDMI sink is connected but HDCP authentication has not occurred.
+     * HDCP authentication has been terminated due to a HAL stop() operation.
+     * The previously connected HDMIsink(HDCP Authenticated) has been disconnected or unplugged.
      */
     UNAUTHENTICATED = 0,
 
