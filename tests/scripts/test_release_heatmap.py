@@ -148,9 +148,9 @@ class Render(unittest.TestCase):
         self.assertIn("⬜ a PR is open but not classified yet", page)
         self.assertIn("never its change class", page)
         # The PR carries the class: number and letter in the class's colour, then its review state.
-        self.assertIn("[![PR 9 Major open](https://img.shields.io/badge/%E2%86%B39%20M-open-bf8700?labelColor=d73a4a)](p9)",
+        self.assertIn("[![PR 9 Major open](https://img.shields.io/badge/%E2%86%B3%20M-open-bf8700?labelColor=d73a4a)](p9)",
                       page)
-        self.assertIn("[![PR 7 PR not classified yet open](https://img.shields.io/badge/%E2%86%B37%20%3F-open-bf8700"
+        self.assertIn("[![PR 7 PR not classified yet open](https://img.shields.io/badge/%E2%86%B3%20%3F-open-bf8700"
                       "?labelColor=d0d7de)](p7)", page)
         self.assertIn("| 🟧<br>", page)   # a Major PR makes the cell amber
         # The key is the colour chart, and the intro is how to read the page.
@@ -386,7 +386,7 @@ class Render(unittest.TestCase):
         t = rh.classify(issue(1, labels=["Minor Change", "component:panel"], milestone="0.24.0",
                               prs=[{"number": 9, "state": "OPEN"}]), set(), "2026-11-03", None)
         page = rh.render([t], [{"title": "0.24.0", "due": None}], "now")
-        self.assertIn("(u1)<br>[![PR 9 PR not classified yet open](https://img.shields.io/badge/%E2%86%B39%20%3F-open-bf8700?labelColor=d0d7de)](p9)", page)
+        self.assertIn("(u1)<br>[![PR 9 PR not classified yet open](https://img.shields.io/badge/%E2%86%B3%20%3F-open-bf8700?labelColor=d0d7de)](p9)", page)
 
     def test_a_ticket_on_several_components_is_in_its_first_row(self):
         one = rh.classify(issue(1, labels=["component:panel"], milestone="0.24.0"), set(), "2026-11-03", None)

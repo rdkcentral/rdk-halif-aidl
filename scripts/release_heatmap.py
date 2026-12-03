@@ -766,14 +766,15 @@ def class_letter(effect):
 
 
 def pr_badge(p):
-    """The PR as a badge: its number and change-class letter in the class's colour, then its review
-    state in the state's colour. The PR is the only place a change class shows (#1053)."""
+    """The PR as a badge under its issue: an arrow and its change-class letter in the class's colour,
+    then its review state in the state's colour. The PR is the only place a change class shows
+    (#1053). Its number is left to the link and the alt text: the arrow ties it to the issue above."""
     word, colour = PR_STATE[p["state"]]
     effect = p.get("effect") or UNCLASSIFIED
     letter, class_colour = BADGE.get(effect, (effect, "57606a"))
     # The arrow is inside the badge, so it cannot wrap away from it; short, to fit a narrow column.
     return "[![PR %d %s %s](%s)](%s)" % (p["number"], effect, word,
-                                         shield("↳%d %s" % (p["number"], letter), word, colour, class_colour), p["url"])
+                                         shield("↳ %s" % letter, word, colour, class_colour), p["url"])
 
 
 def ticket(t, shown=None):
@@ -947,7 +948,7 @@ def render(tickets, milestones, generated, project_title="halif_aidl", sections=
         "**How to read it.** A row is a component, grouped by priority. A column is a due date; "
         "**No date** is a milestone without one, **Triage required** is no milestone. A cell lists "
         "its issues, most urgent first, each with its open PRs below it, marked ↳. Only a PR shows a "
-        "change class: its number and letter in the class's colour, then its review state.", "",
+        "change class: an arrow and its letter in the class's colour, then its review state; the badge links to the PR.", "",
         legend(),
     ]
     if stray:
