@@ -2,9 +2,9 @@
 
 ## Overview
 
-The AudioMixer HAL provides access to platform audio mixing resources, abstracting complex hardware and middleware audio routing logic into a unified interface. It supports secure and non-secure audio processing paths, input stream mixing, and output port control. The HAL exposes both static capabilities (e.g., supported codecs and content types) and dynamic control interfaces (e.g., property-based output configuration, mixing state transitions).
+The AudioMixer HAL provides access to platform audio mixing resources, abstracting complex hardware and middleware audio routing logic into a unified interface. It supports secure and non-secure audio processing paths, input stream mixing, and output port control. The HAL exposes both static capabilities (e.g., supported content types and output formats) and dynamic control interfaces (e.g., property-based output configuration, mixing state transitions).
 
-Multiple mixer instances can exist on a platform, each capable of mixing multiple concurrent inputs into one or more outputs. It is designed to support Dolby MS12, AC3, and PCM codecs with extensible AQ (Audio Quality) processor and parameter interfaces.
+Multiple mixer instances can exist on a platform, each mixing several concurrent PCM inputs into one or more outputs. Mixer 0 (`MIXER_SYSTEM`) is the system mixer; each further mixer serves a separate output, such as associated audio on headphones. Output ports carry PCM or an encoded format (AC3, EAC3, MAT, DTS), with extensible AQ (Audio Quality) processor and parameter interfaces such as Dolby MS12.
 
 ---
 
@@ -25,7 +25,7 @@ Multiple mixer instances can exist on a platform, each capable of mixing multipl
 
 ## Functional Overview
 
-The AudioMixer HAL enables platform-abstracted audio mixing across secure and non-secure paths. It manages input stream types (e.g., TTS, STREAM, CLIP), codecs (e.g., AC3, PCM), and output routing. Each mixer resource may expose one or more output ports with configurable properties and format negotiation.
+The AudioMixer HAL enables platform-abstracted audio mixing across secure and non-secure paths. It manages PCM input stream types (e.g., TTS, STREAM, CLIP) and output routing. Each mixer resource may expose one or more output ports with configurable properties and format negotiation.
 
 Mixer instances are accessed and controlled via `IAudioMixer`, with additional lifecycle and runtime control through `IAudioMixerController`. Output configuration is handled per-port using `IAudioOutputPort`, which supports listener registration for runtime changes.
 
@@ -64,8 +64,8 @@ Mixer instances are accessed and controlled via `IAudioMixer`, with additional l
 | AudioCapturePcmInfo.aidl      | PCM capture format metadata                            |
 | Channel.aidl                  | Channel position enum for `AudioCapturePcmInfo.channelMap` and `ActiveOutputFormat.channelMap` |
 | AudioCaptureError.aidl        | Audio capture error codes                              |
-| Capabilities.aidl             | Supported input types, codecs, secure path flag and supported properties |
-| MixerInput.aidl               | Per-input supported codec and content type definitions |
+| Capabilities.aidl             | Supported inputs, secure path flag and supported properties |
+| MixerInput.aidl               | Per-input supported content type definitions           |
 | OutputPortCapabilities.aidl   | Describes per-port format and property support         |
 | OutputFormat.aidl             | Enumerates output encoding formats                     |
 | Property.aidl                 | Mixer-level configurable properties                    |
@@ -79,11 +79,10 @@ Mixer instances are accessed and controlled via `IAudioMixer`, with additional l
 | DolbyMs12_2_6_DownmixMode.aidl | MS12 downmix mode enum                                |
 | ContentType.aidl              | Classifies audio input usage (STREAM, CLIP, TTS)       |
 | AudioSourceType.aidl          | Audio source types for mixer input routing             |
-| InputRouting.aidl             | Maps audio sources to mixer inputs                     |
+| InputRouting.aidl             | Maps audio sources to mixer inputs, with a mix weight  |
 | Codec.aidl                    | Imported from audiodecoder HAL                         |
 | State.aidl                    | Lifecycle state machine (READY, STARTED, etc.)         |
 | ConnectionState.aidl          | Physical or logical connection status for output ports |
-| MixingMode.aidl               | Enumerates the mixer operating modes                   |
 
 ---
 
@@ -172,8 +171,9 @@ flowchart TD
 
 ## Operation and Data Flow
 
-* Mixer accepts input streams with declared `ContentType` and `Codec`.
-* Inputs are processed and mixed into one or more outputs.
+* Mixer inputs take PCM, each with a declared `ContentType`. Decoding happens upstream, in the Audio Decoder; mixing many PCM streams (application audio, system sounds) into one is the job of a middleware PCM pre-mixer, not of the mixer.
+* One middleware audio presentation manager holds the mixer controller and makes every routing change. Players ask it to add or remove their audio; it issues the atomic `setInputRouting()` calls.
+* Inputs are weighted and mixed into one or more outputs.
 * Output formats can be negotiated and configured using `IAudioOutputPortController.setProperty(OUTPUT_FORMAT, ...)` (controller acquired via `IAudioOutputPort.open()`).
 * For Dolby MS12 2.6 ports, `IAudioOutputPortController.getDolbyMs12_2_6_Dap()` returns the `IDolbyMs12_2_6_Dap` runtime command interface (bass enhancer, volume leveller, surround virtualizer, dialogue enhancer, EQ modes, DRC, Atmos lock, downmix, volume modeler, centre spreading, active downmix). Because the interface is acquired from the port controller, the port controller's ownership boundary gates all DAP access — reads as well as writes — for the lifetime of the controller. Port-level MS12 audio profile selection is exposed via `OutputPortProperty.DOLBY_MS12_AUDIO_PROFILE` against the profiles enumerated in `OutputPortCapabilities.dolbyMs12AudioProfiles`. `setAtmosLock()` is the only Atmos lock control in the HAL.
 * Where `OutputPortCapabilities.supportsAudioCapture` is true, capture is created from `IAudioOutputPortController.getAudioCapture(listener)` — like DAP runtime control, capture acquisition is gated by holding the port controller acquired via `IAudioOutputPort.open()`.
@@ -184,33 +184,34 @@ flowchart TD
 
 ## Mixing, Volume, and Ducking
 
-This section explains how audio is combined inside the mixer, how volumes are applied, and how the HAL prevents clipping when several sounds play at once. It is written for readers who have not worked with audio mixing before.
+This section explains how audio is combined inside the mixer, how gains are applied, and how the HAL prevents clipping when several sounds play at once. It is written for readers who have not worked with audio mixing before.
 
 ### Core concepts
 
-**A mixer combines audio.** It takes several input streams (one per source — for example, the main programme audio, descriptive narration, and a system notification beep), adds their samples together, and produces one or more outputs (for example, HDMI to a TV, S/PDIF to a soundbar).
+**A mixer combines audio.** It takes several PCM input streams (one per source — for example, the main programme audio, descriptive narration, and a system notification beep), adds their samples together, and produces one or more outputs (for example, HDMI to a TV, S/PDIF to a soundbar).
 
 **Full scale and clipping.** Digital audio has a maximum amplitude called *full scale* (`+1.0` on a normalised scale, or the largest signed integer in the chosen bit depth). If you naively add two full-scale signals together you get a result that is twice full scale — which the hardware cannot represent. The peaks get *clipped* (chopped flat), which sounds harsh and distorted.
 
-**Per-input volume vs per-output volume.** Two distinct controls:
+**Gain controls.** Three controls set how loud audio leaves the device:
 
 | Control | API | Purpose |
 |---|---|---|
-| Per-input volume | `IAudioMixerController.setInputVolume(inputIndex, 0..100)` | How loud *this one input* contributes to the mix |
-| Per-output port volume | `IAudioOutputPortController.setProperty(VOLUME, ...)` | How loud the *combined mix* leaves the device on a specific port (controller acquired via `IAudioOutputPort.open()`) |
+| Mix weight | `InputRouting.weight` in `IAudioMixerController.setInputRouting()` | How much *this one input* contributes to the mix: 0.0 silent to 1.0 unity |
+| Output port volume | `IAudioOutputPortController.setProperty(VOLUME, ...)` | How loud the *combined mix* leaves the device on one port (controller acquired via `IAudioOutputPort.open()`) |
+| Output port mute | `IAudioOutputPortController.setProperty(MUTE, ...)` | Silences the mix on one port; `VOLUME` keeps its value |
 
-Per-input volume is for relative balance between sources. Per-output volume is the master "speaker" volume.
+Mix weights set the relative balance between sources. Port volume is the master "speaker" volume. The mixer has no volume or mute of its own.
 
-**The HAL prevents clipping.** The mixer guarantees the output signal will not clip. When the sum of active inputs would exceed full scale, the HAL applies headroom management — typically a soft limiter on the master mix bus. Per-input volumes set via `setInputVolume()` are the *subjective* gains the application requests; the HAL handles the math to keep the output safe. Applications do not need to compute their own normalisation budget.
+**The HAL prevents clipping.** The mixer guarantees the output signal will not clip. When the sum of weighted inputs would exceed full scale, the HAL applies headroom management — typically a soft limiter on the master mix bus. Mix weights are the gains the client requests; the HAL handles the math to keep the output safe. Clients do not normalise the weights.
 
 ### How sounds combine inside the mixer
 
 ```mermaid
 flowchart LR
-    subgraph Inputs["Mixer inputs"]
-        A["Main programme<br/>setInputVolume(0, 100)"]
-        B["Descriptive audio<br/>setInputVolume(1, 80)"]
-        C["System notification<br/>setInputVolume(2, 70)"]
+    subgraph Inputs["Mixer inputs (PCM)"]
+        A["Main programme<br/>weight 1.0"]
+        B["Descriptive audio<br/>weight 0.8"]
+        C["System notification<br/>weight 0.7"]
     end
 
     subgraph Mix["Mix bus"]
@@ -219,7 +220,7 @@ flowchart LR
     end
 
     subgraph Output["Output ports"]
-        OUT["Per-port VOLUME<br/>and OUTPUT_FORMAT"]
+        OUT["Per-port VOLUME, MUTE<br/>and OUTPUT_FORMAT"]
     end
 
     A --> SUM
@@ -239,17 +240,40 @@ flowchart LR
     OUT:::green
 ```
 
-The application requests volumes per input. The HAL is responsible for the headroom — applications cannot cause the output to clip by setting high volumes on multiple inputs.
+The client requests a weight per input. The HAL is responsible for the headroom — clients cannot cause the output to clip by setting high weights on several inputs.
 
-### Smooth transitions: volume ramps
+### Ramping
 
-Setting a volume instantly is fine for steady state, but causes audible *clicks* or *zipper noise* when changed during playback. For any volume change that happens while audio is flowing, use a ramp:
+Changing a gain instantly during playback causes audible *clicks* or *zipper noise*, so the HAL ramps every gain change a client makes:
 
-```aidl
-boolean setInputVolumeRamp(in int inputIndex, in int targetVolume, in int overMs, in VolumeRamp curve);
+| Change | Made with |
+|---|---|
+| Mix weight of an input that keeps its source | `setInputRouting()` |
+| Port volume | `setProperty(VOLUME, ...)` |
+| Port mute and unmute | `setProperty(MUTE, ...)` |
+
+The ramp starts when the call returns and reaches the new gain within `IAudioMixerController.RAMP_TIME_MS`. The curve is the vendor's choice; it is monotonic and free of clicks. A conformance test checks the rule on a capture port: after the call, the captured level reaches the new gain within `RAMP_TIME_MS` and never moves away from it on the way.
+
+!!! warning "Ramp time under review"
+    `RAMP_TIME_MS` is 250 ms as a placeholder. The value is a question for the audiomixer review and is not agreed.
+
+### Routing changes
+
+`setInputRouting()` sets the source and weight of every input in one atomic call: every entry is applied, or none is. An entry replaces whatever was routed to that input, so switching an input from one source to another is one call. The call is valid in every state in which the client holds the `IAudioMixerController`, including `READY` and `STARTED`.
+
+After `setInputRouting()` has returned, an input that has been unrouted delivers no more audio data into the mixer. Audio already in the mixer continues through the pipeline to the output ports; the HAL does not flush or mute it. A client that wants silence across a switch mutes the affected output ports first.
+
+```mermaid
+sequenceDiagram
+    participant PM as Audio presentation manager
+    participant Mix as IAudioMixerController
+    Note over Mix: Input 0 = sink 0 at weight 1.0
+    PM->>Mix: setInputRouting([{AUDIO_SINK, 1, 0.0}])
+    Mix-->>PM: true
+    Note over Mix: Sink 0 delivers no more data.<br/>Its audio already in the mixer plays out.
+    PM->>Mix: setInputRouting([{AUDIO_SINK, 1, 1.0}])
+    Note over Mix: Sink 1 ramps up within RAMP_TIME_MS
 ```
-
-The HAL walks the volume from its current value to `targetVolume` over `overMs` milliseconds following the chosen curve (`LINEAR`, `IN_CUBIC` or `OUT_CUBIC` from `VolumeRamp`). Typical durations are 50–500 ms — long enough to avoid clicks, short enough to feel responsive.
 
 ### Use case 1 — Single-source playback
 
@@ -257,62 +281,52 @@ Main programme audio plays alone. One input is active, no special handling requi
 
 ```mermaid
 sequenceDiagram
-    participant App as Middleware
+    participant PM as Audio presentation manager
     participant Mix as IAudioMixerController
-    App->>Mix: setInputRouting([{AUDIO_SINK, 0}])
-    App->>Mix: setInputVolume(0, 100)
-    App->>Mix: start()
-    Note over Mix: Main audio plays at full volume
+    PM->>Mix: setInputRouting([{AUDIO_SINK, 0, 1.0}])
+    PM->>Mix: start()
+    Note over Mix: Main audio plays at unity gain
 ```
 
 ### Use case 2 — Ducking a system sound over main audio
 
-The user is watching a film at full volume. A notification beep needs to play. Without ducking, the beep adds to the film and the HAL limiter kicks in — the film gets noticeably quieter for the duration of the beep, which feels glitchy. With ducking, the application explicitly attenuates the main audio for the duration of the beep, giving the beep room without the limiter doing the work.
+The user is watching a film. A notification beep needs to play. Without ducking, the beep adds to the film and the HAL limiter kicks in — the film gets noticeably quieter for the duration of the beep, which feels glitchy. With ducking, the audio presentation manager lowers the main input's weight for the duration of the beep, giving the beep room without the limiter doing the work.
 
 ```mermaid
 sequenceDiagram
-    participant App as Middleware
+    participant PM as Audio presentation manager
     participant Mix as IAudioMixerController
-    Note over App,Mix: Main audio playing at volume 100<br/>System sound input idle
+    Note over PM,Mix: Main at weight 1.0, system input at weight 0.0
 
-    App->>App: System notification triggered
-    App->>Mix: setInputVolumeRamp(MAIN, 40, 200, LINEAR)
-    Note over Mix: Main audio fades from 100 → 40 over 200 ms
-    App->>Mix: setInputVolume(SYSTEM, 90)
-    Note over App: Plays the notification beep (~1 second)
-    App->>Mix: setInputVolume(SYSTEM, 0)
-    App->>Mix: setInputVolumeRamp(MAIN, 100, 300, LINEAR)
-    Note over Mix: Main audio fades back from 40 → 100 over 300 ms
+    PM->>PM: System notification triggered
+    PM->>Mix: setInputRouting([{MAIN, 0.4}, {SYSTEM, 0.9}])
+    Note over Mix: Main ramps 1.0 → 0.4, system 0.0 → 0.9
+    Note over PM: Notification beep plays (~1 second)
+    PM->>Mix: setInputRouting([{MAIN, 1.0}, {SYSTEM, 0.0}])
+    Note over Mix: Main ramps back to 1.0, system to 0.0
 ```
 
-The 200 ms attack and 300 ms release are typical values — fast enough to feel snappy, slow enough to avoid clicks.
+`{MAIN, 0.4}` stands for the main input's entry with its unchanged source and weight 0.4. Each ramp completes within `RAMP_TIME_MS`.
 
-### Use case 3 — Main + associated audio (`FADER_LEVEL`)
+### Use case 3 — Main + associated audio
 
-For accessibility content (descriptive video, descriptive audio), broadcast streams carry a *main* audio track and an *associated* audio track. The user (or platform) wants to balance the two — at one extreme, only the main; at the other, only the associated; in the middle, a balanced mix.
+For accessibility content (descriptive video, descriptive audio), broadcast streams carry a *main* audio track and an *associated* audio track, decoded to PCM and routed to two mixer inputs. The balance between the two is the ratio of their weights:
 
-This is what `FADER_LEVEL` controls. It is **orthogonal** to per-input volume:
-
-* `setInputVolume()` controls each input's level individually.
-* `FADER_LEVEL` applies an additional cross-input balance between the main and associated inputs, *after* per-input volumes are applied.
-
-| `FADER_LEVEL` | Effect |
-|---|---|
-| `0` | Main audio only (associated fully attenuated) |
-| `50` | Balanced mix (default) |
-| `100` | Associated audio only (main fully attenuated) |
-
-For system-sound ducking, do **not** use `FADER_LEVEL` — it is scoped to the main/associated pair, not arbitrary inputs. Use `setInputVolumeRamp()` on the main input.
+| Main weight | Associated weight | Effect |
+|---|---|---|
+| `1.0` | `0.0` | Main audio only |
+| `1.0` | `1.0` | Balanced mix |
+| `0.0` | `1.0` | Associated audio only |
 
 ### Use case 4 — Multi-stream mix without clipping
 
-Several sources are active at once: main film audio, an in-app voiceover, and a UI beep. All requested at high volume. The naive sum exceeds full scale.
+Several sources are active at once: main film audio, an in-app voiceover, and a UI beep, all at high weights. The naive sum exceeds full scale.
 
 ```mermaid
 flowchart LR
-    A["Main: vol 100<br/>(at 0 dBFS source)"]
-    B["Voiceover: vol 90"]
-    C["UI beep: vol 100"]
+    A["Main: weight 1.0<br/>(at 0 dBFS source)"]
+    B["Voiceover: weight 0.9"]
+    C["UI beep: weight 1.0"]
     SUM["Sum: 290%<br/>WOULD CLIP"]
     LIM["HAL limiter<br/>scales to ≤100%"]
     OUT["Safe output"]
@@ -334,26 +348,21 @@ flowchart LR
     OUT:::green
 ```
 
-The HAL ensures the output stays within full scale. The exact mechanism (master attenuation, soft-knee limiter, per-input scaling) is a vendor implementation detail — what is guaranteed is that the output will not clip. For predictable mixes, applications should use ducking (use case 2) rather than relying on the limiter.
+The HAL ensures the output stays within full scale. The exact mechanism (master attenuation, soft-knee limiter, per-input scaling) is a vendor implementation detail — what is guaranteed is that the output will not clip. For predictable mixes, the audio presentation manager ducks (use case 2) rather than relying on the limiter.
 
 ### Mute behaviour
 
-Two ways to silence an input:
-
-* **Per-input:** `setInputVolume(inputIndex, 0)` — that input stops contributing. Remaining active inputs keep their requested levels (no auto-scale-up). Restoring the volume re-introduces the input.
-* **Whole mixer:** `MUTE` property on `IAudioMixerController` — silences the entire output. All inputs continue to be processed; only the final output is muted.
+* **One input:** weight `0.0` in its `InputRouting` entry — that input stops contributing. Remaining inputs keep their weights (no auto-scale-up).
+* **One output port:** `OutputPortProperty.MUTE` — silences the mix on that port. The mixer keeps processing its inputs.
 
 ### Volume control summary
 
-| API | Scope | Ramp? | Use for |
+| API | Scope | Ramped by the HAL | Use for |
 |---|---|---|---|
-| `IAudioSinkController.setVolume()` / `setVolumeRamp()` | Per-stream (sink output) | Yes | Per-app or per-stream level; fade-out before stop |
-| `IAudioMixerController.setInputVolume()` / `setInputVolumeRamp()` | Per mixer input | Yes | Cross-source balance; **ducking**; works for tunnelled, sink-routed, and direct (HDMI/Composite) inputs |
-| `IAudioMixerController.setProperty(FADER_LEVEL)` | Main vs associated balance | No (instantaneous) | Accessibility (descriptive audio balance) |
-| `IAudioOutputPort.open()` -> `IAudioOutputPortController.setProperty(VOLUME, ...)` | Per output port | Vendor-specific | Master/speaker volume |
-| `IAudioMixerController.setProperty(MUTE)` | Whole mixer output | No | Hard mute of all output |
-
-The ducking pattern (use case 2) uses `setInputVolumeRamp()` because that is the only API that works uniformly across all input source types — sinks, tunnelled decoders, and direct HDMI/Composite inputs.
+| `IAudioSinkController.setVolume()` / `setVolumeRamp()` | Per stream (sink output) | Per the Audio Sink HAL | Per-stream level; fade-out before stop |
+| `InputRouting.weight` via `IAudioMixerController.setInputRouting()` | Per mixer input | Yes, within `RAMP_TIME_MS` | Cross-source balance; ducking; main/associated balance |
+| `IAudioOutputPortController.setProperty(VOLUME, ...)` | Per output port | Yes, within `RAMP_TIME_MS` | Master/speaker volume |
+| `IAudioOutputPortController.setProperty(MUTE, ...)` | Per output port | Yes, within `RAMP_TIME_MS` | Mute of one output |
 
 ---
 
@@ -371,11 +380,29 @@ Each output port declares both a human-readable `portName` (for logs / diagnosti
 | `SPDIF` | PCM, AC3, DTS passthrough | No hot-plug detection on most platforms |
 | `OPTICAL` | Same as SPDIF (TOSLINK) | Electrically distinct, same protocol |
 | `SPEAKERS` | PCM only | Always connected; no `CONNECTION_STATE` events |
-| `BLUETOOTH` | A2DP codec subset (SBC mandatory; AAC / aptX / LDAC optional) | Pairing handled outside the audiomixer HAL; `CONNECTION_STATE` reflects the active A2DP link |
+| `BLUETOOTH` | — | Deprecated: declared by no platform. Bluetooth audio leaves through a `CAPTURE` port |
 | `ARC` | PCM, AC3 (typical capability subset) | Logically an output despite the cable being HDMI input; format negotiation via CEC |
 | `EARC` | Full HDMI audio set incl. MAT / TrueHD / Atmos | Higher bandwidth than ARC; uses Audio Return Data Channel on TMDS |
 | `COMPOSITE` | PCM only | Bundled with composite video |
+| `LINE_OUTPUT` | PCM only | Analogue line-level output, including the headphone jack |
+| `CAPTURE` | PCM (`PCM_STEREO`, `PCM_MULTICHANNEL`) | Copy of the mix read with `IAudioOutputPortController.getAudioCapture()`, consumed off the HAL, e.g. by the Bluetooth stack, which owns pairing and A2DP |
 | `INTERNAL` | Vendor-specific | Use `portName` for differentiation |
+
+### Property defaults
+
+A read-write port property's default is the value `getProperty()` returns before any client has written it since the HAL service started. Some defaults are fixed for every product; the rest are declared per port in the HFP under `outputPorts[].defaults`.
+
+| `OutputPortProperty` | Default | Where set |
+|---|---|---|
+| `VOLUME` | Product-specific | HFP `defaults.VOLUME` |
+| `MUTE` | `false` | Every product |
+| `DELAY_MS` | `0`: no delay added beyond the platform's own latency | Every product |
+| `ENABLED` | Product-specific | HFP `defaults.ENABLED` |
+| `OUTPUT_FORMAT` | `AUTO` if the port lists it in `supportedOutputFormats`, else the first entry | Every product |
+| `DOLBY_MS12_AUDIO_PROFILE` | First entry of `dolbyMs12AudioProfiles` | HFP |
+| `VENDOR_EXTENSION` | Vendor-defined | Vendor |
+
+Read-only properties report state and have no default.
 
 ### Allowed output combinations
 
@@ -392,7 +419,7 @@ There is no API to query the full allowed-combination matrix at runtime — appl
 
 ### Hot-plug and hot-unplug
 
-Output ports whose `supportedProperties` (declared in `OutputPortCapabilities`) include `CONNECTION_STATE` expose that property (`UNKNOWN` / `DISCONNECTED` / `CONNECTED` / `PENDING` / `FAULT`). This typically applies to hotplug-capable ports such as HDMI / ARC / EARC / BLUETOOTH. Changes are signalled via `IAudioOutputPortListener.onPropertyChanged(CONNECTION_STATE, newValue)` — clients should check the port's declared supported properties and register the listener rather than poll.
+Output ports whose `supportedProperties` (declared in `OutputPortCapabilities`) include `CONNECTION_STATE` expose that property (`UNKNOWN` / `DISCONNECTED` / `CONNECTED` / `PENDING` / `FAULT`). This typically applies to hotplug-capable ports such as HDMI / ARC / EARC, and to `LINE_OUTPUT` where the platform detects a headphone plug. A `CAPTURE` port has no connection of its own: the Bluetooth link behind it is managed outside the HAL. Changes are signalled via `IAudioOutputPortListener.onPropertyChanged(CONNECTION_STATE, newValue)` — clients should check the port's declared supported properties and register the listener rather than poll.
 
 ```mermaid
 sequenceDiagram
@@ -430,7 +457,7 @@ sequenceDiagram
 
 ### Active output format
 
-`OUTPUT_FORMAT` is what the client configured (the HAL changes it only in the reconnect fallback to `AUTO` above); `ActiveOutputFormat` is what the port is emitting now. Read it with `IAudioOutputPort.getActiveOutputFormat()`; every change arrives whole in one `IAudioOutputPortListener.onActiveOutputFormatChanged()`, so format, channel layout and Atmos are never seen out of step. It is null while the port emits nothing: the port is disabled, the mixer is not `STARTED`, or `CONNECTION_STATE` is not `CONNECTED` on a port with connection detection (a non-hotplug port that declares `CONNECTION_STATE` and stays `UNKNOWN` is always connected). A `BLUETOOTH` port reports the PCM format handed to the A2DP encoder; the A2DP codec is not an `OutputFormat`.
+`OUTPUT_FORMAT` is what the client configured (the HAL changes it only in the reconnect fallback to `AUTO` above); `ActiveOutputFormat` is what the port is emitting now. Read it with `IAudioOutputPort.getActiveOutputFormat()`; every change arrives whole in one `IAudioOutputPortListener.onActiveOutputFormatChanged()`, so format, channel layout and Atmos are never seen out of step. It is null while the port emits nothing: the port is disabled, the mixer is not `STARTED`, or `CONNECTION_STATE` is not `CONNECTED` on a port with connection detection (a non-hotplug port that declares `CONNECTION_STATE` and stays `UNKNOWN` is always connected). A `CAPTURE` port reports the PCM format it delivers; a codec applied after capture, such as A2DP's, is not an `OutputFormat`.
 
 | Field | Meaning |
 |---|---|
@@ -452,13 +479,13 @@ A bitstream format with `DOLBY_ATMOS` means an external decoder renders the obje
 
 `DOLBY_ATMOS_SUPPORT` answers whether Atmos is possible with the device connected now; `OutputPortCapabilities.supportsDolbyAtmos` whether the port can ever carry it; `ActiveOutputFormat.immersive` whether it is being output.
 
-For ports without hot-plug detection (`SPDIF`, `SPEAKERS`, `COMPOSITE`), the HFP typically omits `CONNECTION_STATE` from `supportedProperties` — the port is treated as always connected and no events are fired. If a platform does declare `CONNECTION_STATE` for a non-hotplug port, it stays at `UNKNOWN`.
+For ports without hot-plug detection (`SPDIF`, `SPEAKERS`, `COMPOSITE`, `CAPTURE`), the HFP typically omits `CONNECTION_STATE` from `supportedProperties` — the port is treated as always connected and no events are fired. If a platform does declare `CONNECTION_STATE` for a non-hotplug port, it stays at `UNKNOWN`.
 
 ---
 
 ## Modes of Operation
 
-Mixers can operate in secure and non-secure paths. Mixer properties such as `MIXING_MODE`, `MUTE`, and `DEBUG_TAP_ENABLED` are written via `IAudioMixerController.setProperty()` (controller acquired via `IAudioMixer.open()`). Output-port properties such as `DOLBY_MS12_AUDIO_PROFILE` are written via `IAudioOutputPortController.setProperty()` (controller acquired via `IAudioOutputPort.open()`). Reads on both go through the read-side handle's `getProperty()`.
+Mixers can operate in secure and non-secure paths. Mixer properties such as `DEBUG_TAP_ENABLED` are written via `IAudioMixerController.setProperty()` (controller acquired via `IAudioMixer.open()`). Output-port properties such as `DOLBY_MS12_AUDIO_PROFILE` are written via `IAudioOutputPortController.setProperty()` (controller acquired via `IAudioOutputPort.open()`). Reads on both go through the read-side handle's `getProperty()`.
 
 ---
 
@@ -568,8 +595,8 @@ Clients should process callbacks in order.
 
 Declared in the HFP YAML:
 
-* `resources`: Mixer instances, supported source types, and input codec/content capability
-* `outputPorts`: Output port properties, formats, AQ processors, and `supportsAudioCapture`
+* `resources`: Mixer instances, supported source types, and input content types
+* `outputPorts`: Output port properties, product-specific property `defaults`, formats, AQ processors, and `supportsAudioCapture`
 * `outputPorts[].supportedAQProcessors[].setFunctions`: Non-boolean argument constraints and defaults for `IDolbyMs12_2_6_Dap` methods
 
 ---
