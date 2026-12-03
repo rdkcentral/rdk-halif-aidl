@@ -280,7 +280,7 @@ The Audio Decoder makes its own run-time choice about whether audio is tunnelled
 
 Tunnelled audio is required when any audio output ports are in passthrough mode. Tunnelled audio may also be required for some audio codecs that need a vendor integrated decoder/mixer such as Dolby MS12.
 
-When only tunnelled audio is in operation, no audio frame pool buffer handles containing decoded PCM audio are handed back to the controller client and the `frameBufferHandle` value -1 is passed in `onFrameOutput()` callbacks to indicate tunnelled mode.
+When only tunnelled audio is in operation, no audio frame pool buffer handles containing decoded PCM audio are handed back to the controller client and the `frameAVBufferHandle` value -1 is passed in `onFrameOutput()` callbacks to indicate tunnelled mode.
 
 ## Frame Metadata
 
@@ -322,6 +322,8 @@ An **in-codec** format change — the sample rate or channel count changing with
 
 Opus is the exception, and needs no detection: its decoded output is always 48 kHz regardless of the source, so an Opus stream cannot present a mid-stream sample-rate change. The `input sample rate` field in the identification header records the original source rate for information only and is not the output rate. Channel count is fixed for the stream by the same header.
 
+The client passes that identification header (`OpusHead`, RFC 7845 §5.1) to `parseCodecSpecificData()` with `CSDAudioFormat.OPUS_SPECIFIC_CONFIG` before the first frame. A multichannel stream (channel mapping family 1 or 255) cannot be decoded without it, because the header carries the stream count, coupled stream count and channel mapping table. For Opus in MP4, the client converts the `dOps` box to `OpusHead` first.
+
 **The change surfaces on the output side.** Frame metadata is delivered with the first decoded frame after `start()`, the first after `flush()`, and whenever it changes — so a format change is one of the occasions on which `FrameMetadata` is delivered. The first frame produced under the new format carries a non-null `FrameMetadata` whose `metadata` field holds the new `sampleRate`, `numChannels` and `channelTypes`. Frames after it carry null until some part of the frame metadata changes again, so the client retains the last values it was given. That delivery is the notification; there is no separate signal to subscribe to.
 
 `setAudioFormat()` is a **setup-time hint**, valid in `State::READY`. It supplies container-derived values for codecs whose codec-specific data does not carry them, so the decoder can size its output before the first frame arrives. It is not a runtime reconfiguration call.
@@ -355,7 +357,9 @@ End-of-stream is a discrete signal, not a per-buffer flag. The client drives it 
 
 This is distinct from `stop()` and `flush()`, which abruptly discard any held frames. `signalEndOfStream()` drains them: the HAL decodes and emits every held frame in presentation order via `onFrameOutput()` (each with its `FrameMetadata`), dropping none.
 
-**Output side:** after the final `onFrameOutput()` of the drained session, the HAL fires `IAudioDecoderControllerListener.onEndOfStream()` exactly once. It is delivered on the same listener and ordered in-band - it follows the last frame on the same ordered callback channel. After this callback the decoder remains in `State::STARTED` but is drained; no further `onFrameOutput()` is delivered until `flush()` or `stop()` + `start()`.
+**Output side:** after the final `onFrameOutput()` of the drained session, the HAL fires `IAudioDecoderControllerListener.onEndOfStream()` exactly once. It is delivered on the same listener and ordered in-band - it follows the last frame on the same ordered callback channel. After this callback the decoder remains in `State::STARTED` but is drained; no further `onFrameOutput()` is delivered until `flush(false)`, or `flush(true)` or `stop()` followed by `start()`.
+
+**Flush during a pending EOS:** if the client calls `flush()` after `signalEndOfStream()` but before `onEndOfStream()` has fired - for example a flushing seek that arrives while the decoder is still draining - the flush takes effect normally: input buffers not yet decoded are freed and any held frames are discarded rather than drained, so no new `onFrameOutput()` is issued for the pre-flush segment. A callback the HAL issued before the flush may still arrive after it, and its buffer is the client's (see [audio-decoder-states](#audio-decoder-states)). The requested end-of-stream is still honoured: the HAL fires `onEndOfStream()` exactly once after the flush completes. The flush completes first: the decoder has entered `State::STARTED` (reset=false) or `State::READY` (reset=true) and sent the `onStateChanged()` that ends `FLUSHING` before it sends `onEndOfStream()`. The two callbacks are on separate listeners (`IAudioDecoderEventListener` and `IAudioDecoderControllerListener`), so a client must not rely on receiving them in that order; the state is settled by the time the EOS is sent.
 
 Behaviour is identical in tunnelled and non-tunnelled modes. In tunnelled mode the decoder→sink data flow is vendor-internal, so the vendor propagates the EOS signal from decoder to sink. The middleware observes the same sequencing in both modes: `decoder.onEndOfStream()` (decode complete) followed by `sink.onEndOfStream(nsPresentationTime)` (presentation complete) with the correct presentation timing.
 
@@ -524,7 +528,7 @@ Decoded audio frame buffers are only passed from the audio decoder to the client
 
 If the input [AV Buffer](../avbuffer/av_buffer.md) that contained the coded audio frame was passed in a secure buffer, then the corresponding decoded audio frame must be output in a secure audio frame buffer.
 
-Audio frame buffers are passed back as handles in the `IAudioDecoderControllerListener.onFrameOutput()` function `frameBufferHandle` parameter. In tunnelled mode, -1 is passed as the handle value to indicate that no frame buffer handle is being provided since the audio is consumed internally by the vendor layer.
+Audio frame buffers are passed back as handles in the `IAudioDecoderControllerListener.onFrameOutput()` function `frameAVBufferHandle` parameter. In tunnelled mode, -1 is passed as the handle value to indicate that no frame buffer handle is being provided since the audio is consumed internally by the vendor layer.
 
 The format of the data in the decoded audio frame buffer is always PCM and described by the `FrameMetadata`.
 
@@ -570,30 +574,40 @@ The Audio Decoder HAL follows the standard Session State Management paradigm.
 
 When an Audio Decoder session enters a `FLUSHING` or `STOPPING` transitory state it shall free any AV buffers it is holding.
 
+| Buffer | Owner when `flush()` or `stop()` is called | Outcome |
+| --- | --- | --- |
+| Input buffer accepted by `decodeBufferWithMetadata()`, not yet decoded | HAL | Freed by the HAL. |
+| Output buffer with no `onFrameOutput()` yet issued | HAL | Freed by the HAL and never delivered. |
+| Output buffer whose `onFrameOutput()` has been issued, including a callback still in flight | Client, until accepted by the sink | Not freed by the HAL: the client frees it with `IAVBuffer.free()` or passes it to the sink. |
+| Output buffer accepted by `queueAudioFrame()` | Sink | Owned by the sink; the client has no further access and does not free it. |
+| Tunnelled output (`frameAVBufferHandle == -1`) | Vendor layer | Discarded inside the vendor layer. |
+
+Once `flush()` or `stop()` returns, the HAL issues no `onFrameOutput()` for data submitted before the call. Ownership passes when the HAL issues `onFrameOutput()`. The listener is `oneway`, so a callback issued before the return can still arrive after it; the client owns that buffer and frees it if it no longer needs it.
+
 The sequence diagram below shows the behavior of the callbacks.
 
 ```mermaid
 sequenceDiagram
     %% --- RDK Audio Decoder ---
-    box rgb(30,136,229) RDK Audio Decoder 
+    box rgb(30,136,229) RDK Audio Decoder
         participant Client as RDK Client
         participant IAudioDecoderEventListener as IAudioDecoderEventListener
         participant IAudioDecoderControllerListener as IAudioDecoderControllerListener
     end
-    
+
     %% --- Audio Decoder Server ---
     box rgb(249,168,37) Audio Decoder Server
         participant ADC as IAudioDecoder
         participant Controller as IAudioDecoderController
     end
-    
+
     %% --- Audio AV Buffer ---
     box rgb(67,160,71) Audio AV Buffer
         participant IAVBuffer as IAVBuffer
     end
 
     Client->>ADC: registerEventListener(IAudioDecoderEventListener)
-    
+
     Note over ADC: open() transitions from CLOSED → OPENING → READY
     Client->>ADC: open(IAudioDecoderControllerListener)
     ADC-->>IAudioDecoderEventListener: onStateChanged(CLOSED → OPENING)
@@ -609,11 +623,11 @@ sequenceDiagram
     Note over Client: Client can now send AV buffers
     Client->>Controller: decodeBufferWithMetadata(bufferHandle=1, {pts, trimStartNs=0, trimEndNs=0, ...})
     Client->>Controller: decodeBufferWithMetadata(bufferHandle=2, {pts, trimStartNs=0, trimEndNs=0, ...})
-    Controller-->>IAudioDecoderControllerListener: onFrameOutput(pts, frameBufferHandle=1000, metadata)
+    Controller-->>IAudioDecoderControllerListener: onFrameOutput(pts, frameAVBufferHandle=1000, metadata)
     Controller->>IAVBuffer: free(bufferHandle=1)
 
-    Note over ADC: flush() transitions from STARTED → FLUSHING → STARTED
-    Client->>Controller: flush()
+    Note over ADC: flush(reset=false) transitions from STARTED → FLUSHING → STARTED<br>flush(reset=true) ends FLUSHING → READY; start() before further input
+    Client->>Controller: flush(reset=false)
     ADC-->>IAudioDecoderEventListener: onStateChanged(STARTED → FLUSHING)
     Controller->>IAVBuffer: free(bufferHandle=2)
     ADC-->>IAudioDecoderEventListener: onStateChanged(FLUSHING → STARTED)
@@ -621,7 +635,7 @@ sequenceDiagram
 
     Note over Controller: signalEndOfStream() drains the decoder,<br>emits held frames, then fires onEndOfStream() once
     Client->>Controller: signalEndOfStream()
-    Controller-->>IAudioDecoderControllerListener: onFrameOutput(pts, frameBufferHandle=1002, metadata)
+    Controller-->>IAudioDecoderControllerListener: onFrameOutput(pts, frameAVBufferHandle=1002, metadata)
     Controller->>IAVBuffer: free(bufferHandle=3)
     Controller-->>IAudioDecoderControllerListener: onEndOfStream()
 

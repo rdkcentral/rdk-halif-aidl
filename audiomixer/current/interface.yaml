@@ -3,9 +3,6 @@ aidl_interface:
   srcs:
     - com/rdk/hal/audiomixer/*.aidl
     - com/rdk/hal/audiomixer/metrics/*.aidl
-  imports:
-    - audiodecoder@current
-    - audiosink@current
-    - common@current
+  imports: []
   stability: vintf
   layout: module-local

@@ -17,11 +17,11 @@
  * limitations under the License.
  */
 package com.rdk.hal.hdmicec;
-import com.rdk.hal.PropertyValue;
 import com.rdk.hal.hdmicec.Capabilities;
 import com.rdk.hal.hdmicec.IHdmiCecController;
 import com.rdk.hal.hdmicec.IHdmiCecEventListener;
 import com.rdk.hal.hdmicec.Property;
+import com.rdk.hal.hdmicec.PropertyValue;
 import com.rdk.hal.hdmicec.State;
 import com.rdk.hal.hdmicec.metrics.Metric;
 import com.rdk.hal.hdmicec.metrics.MetricSnapshot;
