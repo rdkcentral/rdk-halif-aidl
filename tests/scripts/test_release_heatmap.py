@@ -145,7 +145,7 @@ class Render(unittest.TestCase):
         self.assertIn("![PR not classified yet](https://img.shields.io/badge/%3F-PR%20not%20classified%20yet-d0d7de)",
                       page)
         self.assertIn("⬜ a PR is open but not classified yet", page)
-        self.assertIn("never the issue", page)
+        self.assertIn("never its change class", page)
         # The PR carries the class: number and letter in the class's colour, then its review state.
         self.assertIn("[![PR 9 Major open](https://img.shields.io/badge/%E2%86%B39%20M-open-bf8700?labelColor=d73a4a)](p9)",
                       page)
@@ -192,6 +192,15 @@ class Render(unittest.TestCase):
         self.assertIsNone(rh.ticket_class(t))
         self.assertEqual(rh.badge(t), "[![#5](https://img.shields.io/badge/%235-8c959f)](u5)")
         self.assertNotIn("?", rh.badge(t))
+
+    def test_an_issue_is_coloured_by_what_it_changes(self):
+        for labels, alt, colour in ((["Interface Change", "component:panel"], "#8 Interface Change", "c5def5"),
+                                    (["documentation"], "#8 documentation", "0075ca"),
+                                    (["Major Change"], "#8", "8c959f")):
+            t = rh.classify(issue(8, labels=labels, milestone="0.24.0"), set(), "2026-11-03", None)
+            self.assertEqual(rh.badge(t), "[![%s](https://img.shields.io/badge/%%238-%s)](u8)" % (alt, colour))
+        page = rh.render([t], [{"title": "0.24.0", "due": None}], "now")
+        self.assertIn("![Interface Change](https://img.shields.io/badge/%23n-Interface%20Change-c5def5)", page)
 
     def test_the_strongest_pr_class_wins(self):
         t = {"number": 6, "url": "u6", "effect": "BugFix",

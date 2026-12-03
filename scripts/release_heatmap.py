@@ -90,6 +90,9 @@ TRIAGE = "Triage required"   # the heading of the no-milestone column: untriaged
 NO_DATE = "No date"          # the heading of the column for milestones with no due date
 UNCLASSIFIED = "PR not classified yet"   # an open PR with no change class
 ISSUE_COLOUR = "8c959f"                    # an issue: its number only, never a class (#1053)
+# What an issue says it changes, in its label's own colour on GitHub. Neither is a change class:
+# the PR's code decides whether an interface change is Major, Minor or New Interface.
+ISSUE_KIND = {"Interface Change": "c5def5", "documentation": "0075ca"}
 # Change class -> badge letter and colour; the order is the legend's.
 BADGE = {"Major": ("M", "d73a4a"), "CR-Major": ("CR", "8b0000"), "New Interface": ("NI", "8250df"),
          "Minor": ("m", "0969da"), "BugFix": ("B", "1a7f37"), "Documentation": ("D", "6e7781"),
@@ -501,6 +504,7 @@ def classify(issue, maintainers, today, next_due, repo=REPO, dirs=None):
     return {
         "number": issue["number"], "title": issue["title"], "url": issue["url"],
         "milestone": ms["title"] if ms else NO_MILESTONE, "due": due, "components": comps,
+        "kind": next((k for k in ISSUE_KIND if k in labels), None),
         "effect": effect, "label_class": label_class, "field": fields.get("Interface Effect"),
         "priority": priority, "score": score, "why": why, "prs": pr_states(issue),
         "open_prs": prs_open, "ref_prs": ref_prs(issue, repo),
@@ -740,9 +744,13 @@ def ticket_class(t):
 
 
 def badge(t):
-    """The issue as a badge: its number alone, in plain grey. An issue never shows a change class:
-    the class is known only once a PR's code is compared, so only the PR badge below carries it (#1053)."""
-    return "[![#%d](%s)](%s)" % (t["number"], shield("#%d" % t["number"], None, ISSUE_COLOUR), t["url"])
+    """The issue as a badge: its number, coloured by what it says it changes (Interface Change or
+    documentation), else plain grey. An issue never shows a change class: the class is known only
+    once a PR's code is compared, so only the PR badge below carries it (#1053)."""
+    kind = t.get("kind")
+    alt = "#%d %s" % (t["number"], kind) if kind else "#%d" % t["number"]
+    return "[![%s](%s)](%s)" % (alt, shield("#%d" % t["number"], None, ISSUE_KIND.get(kind, ISSUE_COLOUR)),
+                                t["url"])
 
 
 def class_letter(effect):
@@ -811,8 +819,9 @@ def legend():
     states = " ".join("![PR %s](%s)" % (PR_STATE[k][0], shield("↳PR", *PR_STATE[k])) for k in OPEN)
     return (classes + "\n\nPR: " + states + " (open: review needed). "
             "Tickets side by side above one PR are all resolved by that PR." +
-            "\n\n![issue](%s) an issue shows its number only. The change class is known only once a PR's "
-            "code is compared, so the letter and its colour are on the PR (↳), never the issue." % shield("#n", None, ISSUE_COLOUR) +
+            "\n\nIssue: " + " ".join("![%s](%s)" % (k, shield("#n", k, c)) for k, c in ISSUE_KIND.items()) +
+            " ![neither](%s) not yet labelled either. An issue shows what it changes, never its change class: "
+            "that is known only once a PR's code is compared, so the letter is on the PR (↳)." % shield("#n", None, ISSUE_COLOUR) +
             "\n\n🟧 a Major or CR-Major PR is open · 🟩 only compatible PRs are open · "
             "⬜ a PR is open but not classified yet · no marker: no PR yet. "
             "On a component it covers the whole row, on a cell just that due date. "
