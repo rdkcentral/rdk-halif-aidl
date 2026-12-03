@@ -130,8 +130,8 @@ flowchart TD
   B2 -->|getCapabilities| C1
   B2 -->|getCurrentSourceCodecs| C2
   B4 -->|get or set Property| C3
-  B4 -->|registerListener| C4
-  B2 -->|registerListener| C5
+  B4 -->|registerEventListener| C4
+  B2 -->|registerEventListener| C5
   B2 -->|control| D1
   D1 -->|start / stop / flush| E1
   D1 -->|setProperty| E2
@@ -249,7 +249,7 @@ Setting a volume instantly is fine for steady state, but causes audible *clicks*
 boolean setInputVolumeRamp(in int inputIndex, in int targetVolume, in int overMs, in VolumeRamp curve);
 ```
 
-The HAL walks the volume from its current value to `targetVolume` over `overMs` milliseconds following the chosen curve (linear, logarithmic, etc.). Typical durations are 50–500 ms — long enough to avoid clicks, short enough to feel responsive.
+The HAL walks the volume from its current value to `targetVolume` over `overMs` milliseconds following the chosen curve (`LINEAR`, `IN_CUBIC` or `OUT_CUBIC` from `VolumeRamp`). Typical durations are 50–500 ms — long enough to avoid clicks, short enough to feel responsive.
 
 ### Use case 1 — Single-source playback
 
@@ -384,7 +384,7 @@ Multiple output ports may be active simultaneously, subject to platform constrai
 Common constraints across platforms:
 
 * **Only one passthrough source at a time** — a compressed bitstream (AC3, DTS, MAT, etc.) can leave one output port in `OutputFormat.PASSTHROUGH`. A second port simultaneously requesting passthrough on the same source is generally rejected. Other ports must use decoded PCM or transcode.
-* **Transcode is per-port** — each port independently chooses its `TRANSCODE_FORMAT`. SPDIF can transcode to AC3 while HDMI delivers MAT.
+* **Encoding is per-port** — each port independently chooses its `OUTPUT_FORMAT`. SPDIF can carry `AC3` while HDMI delivers `MAT`.
 * **Internal speakers are PCM only** — they receive the decoded mix; passthrough does not apply.
 * **ARC / eARC are mutually exclusive** — a port operates as one or the other based on the connected sink's capability negotiation, not both at once.
 
@@ -401,7 +401,7 @@ sequenceDiagram
     participant Listener as IAudioOutputPortListener
     Note over App,Listener: HDMI port open and active
 
-    App->>Port: registerListener(listener)
+    App->>Port: registerEventListener(listener)
     Note over Port: User unplugs HDMI cable
     Port-->>Listener: onPropertyChanged(CONNECTION_STATE, DISCONNECTED)
     Note over App: Decide policy:<br/>• re-route to internal speakers?<br/>• pause playback?<br/>• wait for re-plug?
