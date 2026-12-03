@@ -32,7 +32,11 @@ Change") is major, "Minor Change" minor, "documentation" bugfix, and no class
 label is release.sh's default, minor.
 
 Usage: pr_change_class.py --aidl <aidl> --base <base checkout> --base-ref <sha>
-                          --labels <comma-separated> [--summary <file>]
+                          --labels <comma-separated> [--summary <file>] [--result <file>]
+
+With --result, the label the pull request should carry is written there as
+JSON ({"add": label or null, "remove": [labels]}) for the labeller workflow to
+apply (#1105); a label it will add does not fail the check.
 
 Writes a Markdown table to --summary (e.g. $GITHUB_STEP_SUMMARY) and stdout.
 Exits 1 when the label is below the compiler's class without the override, and 2 when --aidl does not
@@ -87,15 +91,67 @@ def verdict(have, need, override):
     return False, "✅ The label covers what the compiler found."
 
 
-def touched_components(base_ref):
+def changed_paths(base_ref):
     out = subprocess.run(["git", "-C", REPO, "diff", "--name-only", base_ref + "...HEAD"],
                          capture_output=True, text=True, check=True).stdout
+    return [p for p in out.splitlines() if p]
+
+
+def touched_components(paths):
     comps = set()
-    for path in out.splitlines():
+    for path in paths:
         m = re.match(r"^(.+?)/current/", path)
         if m and os.path.isfile(os.path.join(REPO, m.group(1), "current", "interface.yaml")):
             comps.add(m.group(1))
     return sorted(comps)
+
+
+# Every label that already gives a pull request a change class on the board
+# (scripts/project_interface_effect.py's MAPPING): a PR carrying one is classified.
+CLASS_LABELS = {"CR", "Major Change", "Breaking Change", "New Interface", "Minor Change", "bug",
+                "documentation", "scope:infrastructure", "Query"}
+# Labels a raise replaces, as release.sh --sync-labels does: never New Interface or CR.
+REPLACED = ("Major Change", "Breaking Change", "Minor Change")
+
+
+def is_doc(path):
+    return path.startswith("docs/") or path.endswith((".md", ".png", ".svg", ".jpg", ".drawio"))
+
+
+def labelling(names, have, explicit, override, need, rows, paths):
+    """The label to add, and the labels it replaces, so the PR carries its class (#1105).
+
+    A label is raised to the compiler's class, never lowered: behaviour can change
+    behind an unchanged API, so a class a person set above the compiler stands, as
+    does one under Change Class Override. A component the compiler could not
+    classify leaves the label to the release audit, unless the PR is already major.
+    A PR touching no component's current/ is documentation when it changes only
+    documents, otherwise scope:infrastructure.
+    """
+    if override:
+        return None, []
+    if not rows:
+        if names & CLASS_LABELS:
+            return None, []
+        return ("documentation" if paths and all(is_doc(p) for p in paths)
+                else "scope:infrastructure"), []
+    if RANK[need] <= RANK["bugfix"] and names & CLASS_LABELS and not any(k == "new" for _c, k, _e in rows):
+        # No interface change: a class already given (bug, infrastructure, ...) stands.
+        return None, []
+    if need == "major":
+        want, rank = "Major Change", RANK["major"]
+    elif any(k == "unknown" for _c, k, _e in rows):
+        return None, []
+    elif any(k == "new" for _c, k, _e in rows):
+        want, rank = "New Interface", RANK["minor"]
+    else:
+        want = LABEL.get(need, "documentation")
+        rank = max(RANK[need], RANK["bugfix"])
+    if want in names or (explicit and rank < RANK[have]):
+        return None, []
+    if explicit and rank == RANK[have] and want != "New Interface":
+        return None, []
+    return want, [l for l in REPLACED if l in names and l != want]
 
 
 def main(argv):
@@ -105,6 +161,7 @@ def main(argv):
     ap.add_argument("--base-ref", required=True)
     ap.add_argument("--labels", default="")
     ap.add_argument("--summary")
+    ap.add_argument("--result", help="write the labels to add and remove as JSON, for the labeller")
     a = ap.parse_args(argv)
 
     try:
@@ -121,7 +178,8 @@ def main(argv):
     new_iface = "New Interface" in names
     override = OVERRIDE in names
     rows, need, unknown = [], "none", []
-    for comp in touched_components(a.base_ref):
+    paths = changed_paths(a.base_ref)
+    for comp in touched_components(paths):
         if not os.path.isdir(os.path.join(a.base, comp, "current")):
             rows.append((comp, "new", "a new component starts at its initial release"))
             continue
@@ -150,7 +208,16 @@ def main(argv):
     lines += ["| `%s` | %s | %s |" % (c, k, e.replace("|", "\\|")) for c, k, e in rows]
     lines.append("")
     failed, line = verdict(have, need, override)
-    lines.append(line if rows else "No component's `current/` changed.")
+    add, remove = labelling(names, have, explicit, override, need, rows, paths)
+    if a.result and add:
+        # The labeller (pr-change-class-label.yml) applies it once this run ends.
+        failed = False
+        line = "🏷️ Labelling this pull request **%s**, the compiler's class." % add
+        if remove:
+            line += " It replaces %s." % ", ".join("**%s**" % l for l in remove)
+    elif not rows:
+        line = "No component's `current/` changed."
+    lines.append(line)
     if override and rows and RANK[need] <= RANK[have]:
         lines.append("")
         lines.append("ℹ️ Labelled **%s**, but the label already covers the compiler: "
@@ -169,6 +236,9 @@ def main(argv):
                      % (", ".join("`%s`" % c for c in unknown), "it" if len(unknown) == 1 else "them"))
     text = "\n".join(lines) + "\n"
     sys.stdout.write(text)
+    if a.result:
+        with open(a.result, "w") as fh:
+            json.dump({"add": add, "remove": remove if add else []}, fh)
     if a.summary:
         with open(a.summary, "a") as fh:
             fh.write(text)

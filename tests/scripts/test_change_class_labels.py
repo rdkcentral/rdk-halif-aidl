@@ -126,3 +126,62 @@ class SyncVerb(unittest.TestCase):
 
     def test_new_interface_is_never_lowered(self):
         self.assertEqual(self.verb(1, 2, 1, ["New Interface"]), "keep")
+
+
+class Labelling(unittest.TestCase):
+    """The label the labeller applies so every PR carries its class (#1105)."""
+
+    @staticmethod
+    def run_(labels, need, rows, paths=("x/current/a.aidl",)):
+        have, explicit = pcc.label_class(labels)
+        names = pcc.label_names(labels)
+        return pcc.labelling(names, have, explicit, pcc.OVERRIDE in names, need, rows, list(paths))
+
+    ROW = [("audiosink", "none", "no interface change")]
+
+    def test_unlabelled_comment_only_change_is_documentation(self):
+        self.assertEqual(self.run_("component:audiosink", "none", self.ROW), ("documentation", []))
+
+    def test_unlabelled_major_is_labelled_major(self):
+        self.assertEqual(self.run_("", "major", [("a", "major", "wire")]), ("Major Change", []))
+
+    def test_raise_replaces_the_lower_class(self):
+        self.assertEqual(self.run_("Minor Change", "major", [("a", "major", "wire")]),
+                         ("Major Change", ["Minor Change"]))
+
+    def test_never_lowered(self):
+        self.assertEqual(self.run_("Major Change", "none", self.ROW), (None, []))
+
+    def test_label_already_right(self):
+        self.assertEqual(self.run_("documentation", "none", self.ROW), (None, []))
+        self.assertEqual(self.run_("Minor Change", "minor", [("a", "minor", "added")]), (None, []))
+
+    def test_override_stands(self):
+        self.assertEqual(self.run_("documentation," + pcc.OVERRIDE, "major", [("a", "major", "w")]), (None, []))
+
+    def test_new_component_is_new_interface(self):
+        self.assertEqual(self.run_("", "none", [("ringbuffer", "new", "new")]), ("New Interface", []))
+        self.assertEqual(self.run_("Minor Change", "none", [("ringbuffer", "new", "new")]),
+                         ("New Interface", ["Minor Change"]))
+
+    def test_new_component_with_a_break_is_major(self):
+        rows = [("ringbuffer", "new", "new"), ("a", "major", "w")]
+        self.assertEqual(self.run_("New Interface", "major", rows), ("Major Change", []))
+
+    def test_unknown_component_is_left_to_the_release(self):
+        self.assertEqual(self.run_("", "none", [("a", "unknown", "base does not build")]), (None, []))
+
+    def test_docs_only_pr(self):
+        self.assertEqual(self.run_("", "none", [], ["docs/x.md", "README.md"]), ("documentation", []))
+
+    def test_tooling_pr(self):
+        self.assertEqual(self.run_("", "none", [], ["scripts/a.py", "docs/x.md"]),
+                         ("scope:infrastructure", []))
+
+    def test_outside_current_keeps_any_class_label(self):
+        self.assertEqual(self.run_("bug", "none", [], ["scripts/a.py"]), (None, []))
+
+    def test_no_interface_change_keeps_a_class_already_given(self):
+        rows = [("audiosink", "none", "no interface change")]
+        self.assertEqual(self.run_("scope:infrastructure", "none", rows), (None, []))
+        self.assertEqual(self.run_("bug", "bugfix", rows), (None, []))
