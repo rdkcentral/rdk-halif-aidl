@@ -89,7 +89,7 @@ NO_MILESTONE = "No milestone"
 TRIAGE = "Triage required"   # the heading of the no-milestone column: untriaged work
 NO_DATE = "No date"          # the heading of the column for milestones with no due date
 UNCLASSIFIED = "PR not classified yet"   # an open PR with no change class
-NO_PR_COLOUR = "8c959f"                    # a ticket with no open PR: no class, a plain grey badge
+ISSUE_COLOUR = "8c959f"                    # an issue: its number only, never a class (#1053)
 # Change class -> badge letter and colour; the order is the legend's.
 BADGE = {"Major": ("M", "d73a4a"), "CR-Major": ("CR", "8b0000"), "New Interface": ("NI", "8250df"),
          "Minor": ("m", "0969da"), "BugFix": ("B", "1a7f37"), "Documentation": ("D", "6e7781"),
@@ -722,12 +722,13 @@ def md_row(cells):
     return "| " + " | ".join(cells) + " |"
 
 
-def shield(label, message, colour):
+def shield(label, message, colour, label_colour=None):
     # shields.io static badge: "-" and "_" are doubled, everything else URL-encoded.
     q = lambda s: urllib.parse.quote(s.replace("-", "--").replace("_", "__"), safe="")
     if message is None:   # one part only: the label, alone
         return "https://img.shields.io/badge/%s-%s" % (q(label), colour)
-    return "https://img.shields.io/badge/%s-%s-%s" % (q(label), q(message), colour)
+    url = "https://img.shields.io/badge/%s-%s-%s" % (q(label), q(message), colour)
+    return url + ("?labelColor=" + label_colour if label_colour else "")
 
 
 def ticket_class(t):
@@ -739,16 +740,9 @@ def ticket_class(t):
 
 
 def badge(t):
-    """The ticket as a badge: its number and its open PRs' change-class letter, coloured by class.
-    With no open PR it has no class: just its number, in plain grey."""
-    if not t.get("open_prs"):
-        return "[![#%d no PR yet](%s)](%s)" % (t["number"], shield("#%d" % t["number"], None, NO_PR_COLOUR),
-                                              t["url"])
-    effect = ticket_class(t)
-    # A project option added after BADGE shows its full name, in grey.
-    letter, colour = BADGE.get(effect or UNCLASSIFIED, (effect, "57606a"))
-    return "[![#%d %s](%s)](%s)" % (t["number"], effect or UNCLASSIFIED,
-                                   shield("#%d" % t["number"], letter, colour), t["url"])
+    """The issue as a badge: its number alone, in plain grey. An issue never shows a change class:
+    the class is known only once a PR's code is compared, so only the PR badge below carries it (#1053)."""
+    return "[![#%d](%s)](%s)" % (t["number"], shield("#%d" % t["number"], None, ISSUE_COLOUR), t["url"])
 
 
 def class_letter(effect):
@@ -757,11 +751,14 @@ def class_letter(effect):
 
 
 def pr_badge(p):
-    """The PR as a badge: its number, change-class letter and review state, coloured by review state."""
+    """The PR as a badge: its number and change-class letter in the class's colour, then its review
+    state in the state's colour. The PR is the only place a change class shows (#1053)."""
     word, colour = PR_STATE[p["state"]]
-    text = "%s %s" % (class_letter(p.get("effect")), word)
+    effect = p.get("effect") or UNCLASSIFIED
+    letter, class_colour = BADGE.get(effect, (effect, "57606a"))
     # The arrow is inside the badge, so it cannot wrap away from it; short, to fit a narrow column.
-    return "[![PR %d %s](%s)](%s)" % (p["number"], text, shield("↳%d" % p["number"], text, colour), p["url"])
+    return "[![PR %d %s %s](%s)](%s)" % (p["number"], effect, word,
+                                         shield("↳%d %s" % (p["number"], letter), word, colour, class_colour), p["url"])
 
 
 def ticket(t, shown=None):
@@ -814,8 +811,8 @@ def legend():
     states = " ".join("![PR %s](%s)" % (PR_STATE[k][0], shield("↳PR", *PR_STATE[k])) for k in OPEN)
     return (classes + "\n\nPR: " + states + " (open: review needed). "
             "Tickets side by side above one PR are all resolved by that PR." +
-            "\n\nA ticket badge's letter is the change class of its open PR (the strongest, if several); "
-            "![no PR yet](%s) a ticket with no letter has no PR yet: only a PR sets the class." % shield("#n", None, NO_PR_COLOUR) +
+            "\n\n![issue](%s) an issue shows its number only. The change class is known only once a PR's "
+            "code is compared, so the letter and its colour are on the PR (↳), never the issue." % shield("#n", None, ISSUE_COLOUR) +
             "\n\n🟧 a Major or CR-Major PR is open · 🟩 only compatible PRs are open · "
             "⬜ a PR is open but not classified yet · no marker: no PR yet. "
             "On a component it covers the whole row, on a cell just that due date. "
@@ -931,9 +928,8 @@ def render(tickets, milestones, generated, project_title="halif_aidl", sections=
     lines += [
         "**How to read it.** A row is a component, grouped by priority. A column is a due date; "
         "**No date** is a milestone without one, **Triage required** is no milestone. A cell lists "
-        "its tickets, most urgent first, each badge coloured by the change class of the ticket's "
-        "open PR (no letter: no PR yet), with the ticket's "
-        "open PRs below it, marked ↳.", "",
+        "its issues, most urgent first, each with its open PRs below it, marked ↳. Only a PR shows a "
+        "change class: its number and letter in the class's colour, then its review state.", "",
         legend(),
     ]
     if stray:

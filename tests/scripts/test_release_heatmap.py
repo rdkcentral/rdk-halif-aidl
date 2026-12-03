@@ -137,16 +137,20 @@ class Render(unittest.TestCase):
                                prs=[{"number": 7, "state": "OPEN", "labels": {"nodes": []}}]),
                          set(), "2026-11-03", None)
         page = rh.render([t1, t2, t3], [{"title": "0.24.0", "due": None}], "now")
-        self.assertIn("[![#1 Major](https://img.shields.io/badge/%231-M-d73a4a)](u1)", page)
-        self.assertIn("[![#2 no PR yet](https://img.shields.io/badge/%232-8c959f)](u2)", page)
-        self.assertIn("[![#3 PR not classified yet](https://img.shields.io/badge/%233-%3F-d0d7de)](u3)", page)
+        # An issue shows its number only, whatever its PR or its own labels say (#1053).
+        for n in (1, 2, 3):
+            self.assertIn("[![#%d](https://img.shields.io/badge/%%23%d-8c959f)](u%d)" % (n, n, n), page)
+        self.assertNotIn("https://img.shields.io/badge/%231-M", page)
         self.assertNotIn("no change class", page)
         self.assertIn("![PR not classified yet](https://img.shields.io/badge/%3F-PR%20not%20classified%20yet-d0d7de)",
                       page)
         self.assertIn("⬜ a PR is open but not classified yet", page)
-        self.assertIn("no letter has no PR yet", page)
-        # The PR carries the class letter and review state, coloured by review state.
-        self.assertIn("[![PR 9 M open](https://img.shields.io/badge/%E2%86%B39-M%20open-bf8700)](p9)", page)
+        self.assertIn("never the issue", page)
+        # The PR carries the class: number and letter in the class's colour, then its review state.
+        self.assertIn("[![PR 9 Major open](https://img.shields.io/badge/%E2%86%B39%20M-open-bf8700?labelColor=d73a4a)](p9)",
+                      page)
+        self.assertIn("[![PR 7 PR not classified yet open](https://img.shields.io/badge/%E2%86%B37%20%3F-open-bf8700"
+                      "?labelColor=d0d7de)](p7)", page)
         self.assertIn("| 🟧<br>", page)   # a Major PR makes the cell amber
         # The key is the colour chart, and the intro is how to read the page.
         self.assertIn("\n\n![Major](https://img.shields.io/badge/M-Major-d73a4a)", page)
@@ -180,13 +184,13 @@ class Render(unittest.TestCase):
     def test_an_unclassified_pr_leaves_its_ticket_unclassified(self):
         t = {"number": 4, "url": "u4", "effect": "Minor", "open_prs": [{"effect": None}]}
         self.assertIsNone(rh.ticket_class(t))
-        self.assertIn("#4 PR not classified yet", rh.badge(t))
+        self.assertEqual(rh.badge(t), "[![#4](https://img.shields.io/badge/%234-8c959f)](u4)")
 
     def test_an_issue_without_a_pr_has_no_class(self):
         # Only a PR sets the class (#1053): the issue's own label or board field never does.
         t = {"number": 5, "url": "u5", "effect": "Major", "open_prs": []}
         self.assertIsNone(rh.ticket_class(t))
-        self.assertEqual(rh.badge(t), "[![#5 no PR yet](https://img.shields.io/badge/%235-8c959f)](u5)")
+        self.assertEqual(rh.badge(t), "[![#5](https://img.shields.io/badge/%235-8c959f)](u5)")
         self.assertNotIn("?", rh.badge(t))
 
     def test_the_strongest_pr_class_wins(self):
@@ -363,7 +367,7 @@ class Render(unittest.TestCase):
         t = rh.classify(issue(1, labels=["Minor Change", "component:panel"], milestone="0.24.0",
                               prs=[{"number": 9, "state": "OPEN"}]), set(), "2026-11-03", None)
         page = rh.render([t], [{"title": "0.24.0", "due": None}], "now")
-        self.assertIn("(u1)<br>[![PR 9 ? open](https://img.shields.io/badge/%E2%86%B39-%3F%20open-bf8700)](p9)", page)
+        self.assertIn("(u1)<br>[![PR 9 PR not classified yet open](https://img.shields.io/badge/%E2%86%B39%20%3F-open-bf8700?labelColor=d0d7de)](p9)", page)
 
     def test_a_ticket_on_several_components_is_in_its_first_row(self):
         one = rh.classify(issue(1, labels=["component:panel"], milestone="0.24.0"), set(), "2026-11-03", None)
