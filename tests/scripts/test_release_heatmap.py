@@ -139,7 +139,8 @@ class Render(unittest.TestCase):
         page = rh.render([t1, t2, t3], [{"title": "0.24.0", "due": None}], "now")
         # An issue shows its number only, whatever its PR or its own labels say (#1053).
         for n in (1, 2, 3):
-            self.assertIn("[![#%d](https://img.shields.io/badge/%%23%d-8c959f)](u%d)" % (n, n, n), page)
+            self.assertIn("[![#%d Interface Change](https://img.shields.io/badge/%%23%d-c5def5)](u%d)" % (n, n, n),
+                          page)
         self.assertNotIn("https://img.shields.io/badge/%231-M", page)
         self.assertNotIn("no change class", page)
         self.assertIn("![PR not classified yet](https://img.shields.io/badge/%3F-PR%20not%20classified%20yet-d0d7de)",
@@ -184,19 +185,20 @@ class Render(unittest.TestCase):
     def test_an_unclassified_pr_leaves_its_ticket_unclassified(self):
         t = {"number": 4, "url": "u4", "effect": "Minor", "open_prs": [{"effect": None}]}
         self.assertIsNone(rh.ticket_class(t))
-        self.assertEqual(rh.badge(t), "[![#4](https://img.shields.io/badge/%234-8c959f)](u4)")
+        self.assertEqual(rh.badge(t), "[![#4 Interface Change](https://img.shields.io/badge/%234-c5def5)](u4)")
 
     def test_an_issue_without_a_pr_has_no_class(self):
         # Only a PR sets the class (#1053): the issue's own label or board field never does.
         t = {"number": 5, "url": "u5", "effect": "Major", "open_prs": []}
         self.assertIsNone(rh.ticket_class(t))
-        self.assertEqual(rh.badge(t), "[![#5](https://img.shields.io/badge/%235-8c959f)](u5)")
+        self.assertEqual(rh.badge(t), "[![#5 Interface Change](https://img.shields.io/badge/%235-c5def5)](u5)")
         self.assertNotIn("?", rh.badge(t))
 
     def test_an_issue_is_coloured_by_what_it_changes(self):
         for labels, alt, colour in ((["Interface Change", "component:panel"], "#8 Interface Change", "c5def5"),
                                     (["documentation"], "#8 documentation", "0075ca"),
-                                    (["Major Change"], "#8", "8c959f")):
+                                    (["Major Change"], "#8 Interface Change", "c5def5"),
+                                    ([], "#8 Interface Change", "c5def5")):
             t = rh.classify(issue(8, labels=labels, milestone="0.24.0"), set(), "2026-11-03", None)
             self.assertEqual(rh.badge(t), "[![%s](https://img.shields.io/badge/%%238-%s)](u8)" % (alt, colour))
         page = rh.render([t], [{"title": "0.24.0", "due": None}], "now")
