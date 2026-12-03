@@ -103,11 +103,19 @@ class Classify(unittest.TestCase):
         self.assertEqual(effect(["Query", "scope:infrastructure"]), "Infrastructure")
 
     def test_score(self):
-        t = rh.classify(issue(labels=["Major Change"], milestone="0.24.0", due="2026-10-30T00:00:00Z",
-                              priority="P0 - Critical", blocking=1, people=3, refs=6, author="ext"),
+        t = rh.classify(issue(labels=["Minor Change"], milestone="0.24.0", due="2026-10-30T00:00:00Z",
+                              priority="P0 - Critical", blocking=1, people=3, refs=6, author="ext",
+                              prs=[{"number": 9, "state": "OPEN",
+                                    "labels": {"nodes": [{"name": "Major Change"}]}}]),
                         {"Ulrond"}, "2026-11-03", None)
         # P0 5 + blocks 3 + raised by other 2 + breaking 2 + overdue 2 + people 1 + refs 1
         self.assertEqual(t["score"], 16)
+
+    def test_only_a_pr_scores_breaking(self):
+        # The issue's own Major label is not a class (#1053): with no PR it scores nothing.
+        t = rh.classify(issue(labels=["Major Change"]), set(), "2026-11-03", None)
+        self.assertNotIn("breaking", t["why"])
+        self.assertEqual(t["score"], 0)
 
     def test_next_due_scores_one(self):
         t = rh.classify(issue(milestone="0.25.0", due="2026-11-30T00:00:00Z"), set(), "2026-11-03", "2026-11-30")
@@ -121,15 +129,22 @@ class Render(unittest.TestCase):
         t1 = rh.classify(issue(1, labels=["Minor Change", "component:panel"], milestone="0.24.0",
                                prs=[{"number": 9, "state": "OPEN",
                                      "labels": {"nodes": [{"name": "Major Change"}]}}]), set(), "2026-11-03", None)
-        # No PR: the issue's own class shows; Interface Change alone is no class.
-        t2 = rh.classify(issue(2, labels=["documentation", "component:panel"], milestone="0.24.0"),
+        # No PR: no class and no letter, even when the issue is labelled Major (#1053).
+        t2 = rh.classify(issue(2, labels=["Major Change", "component:panel"], milestone="0.24.0"),
                          set(), "2026-11-03", None)
-        t3 = rh.classify(issue(3, labels=["Interface Change", "component:panel"], milestone="0.24.0"),
+        # An open PR with no class: "?", PR not classified yet.
+        t3 = rh.classify(issue(3, labels=["Minor Change", "component:panel"], milestone="0.24.0",
+                               prs=[{"number": 7, "state": "OPEN", "labels": {"nodes": []}}]),
                          set(), "2026-11-03", None)
         page = rh.render([t1, t2, t3], [{"title": "0.24.0", "due": None}], "now")
         self.assertIn("[![#1 Major](https://img.shields.io/badge/%231-M-d73a4a)](u1)", page)
-        self.assertIn("[![#2 Documentation](https://img.shields.io/badge/%232-D-6e7781)](u2)", page)
-        self.assertIn("[![#3 (no change class)](https://img.shields.io/badge/%233-%3F-d0d7de)](u3)", page)
+        self.assertIn("[![#2 no PR yet](https://img.shields.io/badge/%232-8c959f)](u2)", page)
+        self.assertIn("[![#3 PR not classified yet](https://img.shields.io/badge/%233-%3F-d0d7de)](u3)", page)
+        self.assertNotIn("no change class", page)
+        self.assertIn("![PR not classified yet](https://img.shields.io/badge/%3F-PR%20not%20classified%20yet-d0d7de)",
+                      page)
+        self.assertIn("⬜ a PR is open but not classified yet", page)
+        self.assertIn("no letter has no PR yet", page)
         # The PR carries the class letter and review state, coloured by review state.
         self.assertIn("[![PR 9 M open](https://img.shields.io/badge/%E2%86%B39-M%20open-bf8700)](p9)", page)
         self.assertIn("| 🟧<br>", page)   # a Major PR makes the cell amber
@@ -163,9 +178,22 @@ class Render(unittest.TestCase):
         self.assertEqual(rh.cell_colour([t(1, "Minor")]), "🟩")
 
     def test_an_unclassified_pr_leaves_its_ticket_unclassified(self):
-        t = {"effect": "Minor", "open_prs": [{"effect": None}]}
+        t = {"number": 4, "url": "u4", "effect": "Minor", "open_prs": [{"effect": None}]}
         self.assertIsNone(rh.ticket_class(t))
-        self.assertEqual(rh.ticket_class({"effect": "Minor", "open_prs": []}), "Minor")
+        self.assertIn("#4 PR not classified yet", rh.badge(t))
+
+    def test_an_issue_without_a_pr_has_no_class(self):
+        # Only a PR sets the class (#1053): the issue's own label or board field never does.
+        t = {"number": 5, "url": "u5", "effect": "Major", "open_prs": []}
+        self.assertIsNone(rh.ticket_class(t))
+        self.assertEqual(rh.badge(t), "[![#5 no PR yet](https://img.shields.io/badge/%235-8c959f)](u5)")
+        self.assertNotIn("?", rh.badge(t))
+
+    def test_the_strongest_pr_class_wins(self):
+        t = {"number": 6, "url": "u6", "effect": "BugFix",
+             "open_prs": [{"effect": "Minor"}, {"effect": None}, {"effect": "CR-Major"}, {"effect": "Major"}]}
+        self.assertEqual(rh.ticket_class(t), "CR-Major")   # the PRs' class, never the issue's BugFix
+        self.assertEqual(rh.ticket_class({"open_prs": [{"effect": "BugFix"}, {"effect": "Minor"}]}), "Minor")
 
     def test_a_retired_component_label_makes_no_row(self):
         t = rh.classify(issue(1, labels=["component:flash"]), set(), "2026-11-03", None)

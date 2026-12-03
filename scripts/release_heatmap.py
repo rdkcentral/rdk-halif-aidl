@@ -88,7 +88,8 @@ PRIORITY_POINTS = {"P0": 5, "P1": 3, "P2": 1, "P3": 0}
 NO_MILESTONE = "No milestone"
 TRIAGE = "Triage required"   # the heading of the no-milestone column: untriaged work
 NO_DATE = "No date"          # the heading of the column for milestones with no due date
-UNCLASSIFIED = "(no change class)"
+UNCLASSIFIED = "PR not classified yet"   # an open PR with no change class
+NO_PR_COLOUR = "8c959f"                    # a ticket with no open PR: no class, a plain grey badge
 # Change class -> badge letter and colour; the order is the legend's.
 BADGE = {"Major": ("M", "d73a4a"), "CR-Major": ("CR", "8b0000"), "New Interface": ("NI", "8250df"),
          "Minor": ("m", "0969da"), "BugFix": ("B", "1a7f37"), "Documentation": ("D", "6e7781"),
@@ -461,7 +462,10 @@ def classify(issue, maintainers, today, next_due, repo=REPO, dirs=None):
     fields = project_fields(issue)
     label_class = pie.class_of(labels)
     # Labels win, as in the project sync; the field fills in where none is set.
+    # The issue's own class, kept for reference only: an issue cannot know its effect until its
+    # PR's code exists, so only a PR sets the class shown or scored (#1053).
     effect = label_class or fields.get("Interface Effect")
+    prs_open = open_prs(issue, repo)
     priority = (fields.get("Priority") or "").split(" ")[0] or None
     ms = issue["milestone"]
     due = ms["dueOn"][:10] if ms and ms["dueOn"] else None
@@ -483,7 +487,7 @@ def classify(issue, maintainers, today, next_due, repo=REPO, dirs=None):
     login = (issue["author"] or {}).get("login", "")
     if maintainers and login not in maintainers:
         score += 2; why.append("raised by %s" % login)
-    if effect in BREAKING:
+    if ticket_class({"open_prs": prs_open}) in BREAKING:
         score += 2; why.append("breaking")
     if due and due < today:
         score += 2; why.append("overdue")
@@ -499,7 +503,7 @@ def classify(issue, maintainers, today, next_due, repo=REPO, dirs=None):
         "milestone": ms["title"] if ms else NO_MILESTONE, "due": due, "components": comps,
         "effect": effect, "label_class": label_class, "field": fields.get("Interface Effect"),
         "priority": priority, "score": score, "why": why, "prs": pr_states(issue),
-        "open_prs": open_prs(issue, repo), "ref_prs": ref_prs(issue, repo),
+        "open_prs": prs_open, "ref_prs": ref_prs(issue, repo),
         "age": age_days(issue.get("createdAt"), today), "updated": (issue.get("updatedAt") or "")[:10],
     }
 
@@ -721,22 +725,25 @@ def md_row(cells):
 def shield(label, message, colour):
     # shields.io static badge: "-" and "_" are doubled, everything else URL-encoded.
     q = lambda s: urllib.parse.quote(s.replace("-", "--").replace("_", "__"), safe="")
+    if message is None:   # one part only: the label, alone
+        return "https://img.shields.io/badge/%s-%s" % (q(label), colour)
     return "https://img.shields.io/badge/%s-%s-%s" % (q(label), q(message), colour)
 
 
 def ticket_class(t):
     """The ticket's change class: the strongest of its open PRs' (only a PR sets the class, #1053).
-    With open PRs none of which is classified, it is unclassified too; with no open PR, it is what
-    its labels or the board say."""
-    prs = t.get("open_prs") or []
-    classes = [p["effect"] for p in prs if p.get("effect") in pie.PRECEDENCE]
-    if classes:
-        return min(classes, key=pie.PRECEDENCE.index)
-    return None if prs else t.get("effect")
+    None when no open PR is classified, or when there is no open PR: an issue's own labels or
+    board field never set it, as an issue cannot know its effect until its PR's code exists."""
+    classes = [p["effect"] for p in t.get("open_prs") or [] if p.get("effect") in pie.PRECEDENCE]
+    return min(classes, key=pie.PRECEDENCE.index) if classes else None
 
 
 def badge(t):
-    """The ticket as a badge: its number and change-class letter, coloured by class."""
+    """The ticket as a badge: its number and its open PRs' change-class letter, coloured by class.
+    With no open PR it has no class: just its number, in plain grey."""
+    if not t.get("open_prs"):
+        return "[![#%d no PR yet](%s)](%s)" % (t["number"], shield("#%d" % t["number"], None, NO_PR_COLOUR),
+                                              t["url"])
     effect = ticket_class(t)
     # A project option added after BADGE shows its full name, in grey.
     letter, colour = BADGE.get(effect or UNCLASSIFIED, (effect, "57606a"))
@@ -807,8 +814,10 @@ def legend():
     states = " ".join("![PR %s](%s)" % (PR_STATE[k][0], shield("↳PR", *PR_STATE[k])) for k in OPEN)
     return (classes + "\n\nPR: " + states + " (open: review needed). "
             "Tickets side by side above one PR are all resolved by that PR." +
+            "\n\nA ticket badge's letter is the change class of its open PR (the strongest, if several); "
+            "![no PR yet](%s) a ticket with no letter has no PR yet: only a PR sets the class." % shield("#n", None, NO_PR_COLOUR) +
             "\n\n🟧 a Major or CR-Major PR is open · 🟩 only compatible PRs are open · "
-            "⬜ a PR is open with no change class yet · no marker: no PR yet. "
+            "⬜ a PR is open but not classified yet · no marker: no PR yet. "
             "On a component it covers the whole row, on a cell just that due date. "
             "Before a component, its status in metadata.yaml: 🟢 GREEN, stable · 🟡 AMBER · 🔴 RED.")
 
@@ -922,7 +931,8 @@ def render(tickets, milestones, generated, project_title="halif_aidl", sections=
     lines += [
         "**How to read it.** A row is a component, grouped by priority. A column is a due date; "
         "**No date** is a milestone without one, **Triage required** is no milestone. A cell lists "
-        "its tickets, most urgent first, each badge coloured by change class, with the ticket's "
+        "its tickets, most urgent first, each badge coloured by the change class of the ticket's "
+        "open PR (no letter: no PR yet), with the ticket's "
         "open PRs below it, marked ↳.", "",
         legend(),
     ]
