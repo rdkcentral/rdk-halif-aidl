@@ -3,7 +3,6 @@ aidl_interface:
   srcs:
     - com/rdk/hal/avclock/*.aidl
     - com/rdk/hal/avclock/metrics/*.aidl
-  imports:
-    - common@current
+  imports: []
   stability: vintf
   layout: module-local

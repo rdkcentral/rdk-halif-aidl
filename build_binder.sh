@@ -104,6 +104,7 @@ REPO_URL="https://github.com/rdkcentral/linux_binder_idl"
 # operation and is intentionally NOT exempt from the guard.
 source "${MY_DIR}/dev_env_guard.sh"
 halif_guard_dev_host_env || return 1 2>/dev/null || exit 1
+halif_host_compat_flags
 
 # Pinned toolchain revision. The default is the first non-comment line of
 # binder_sdk.version (committed to the repo so the module-local generated C++
@@ -280,24 +281,7 @@ build_sdk() {
 
     echo ""
     echo "Building binder SDK..."
-    # The [AIDL] codegen custom commands exec ./aidl but carry no build-graph
-    # dependency on the aidl target (linux_binder_idl#53), so under -j a
-    # generation step can exec ./aidl while its link is still writing the
-    # file -> ETXTBSY ("Text file busy") -> Error 127. Fast path: build
-    # parallel; it compiles every object regardless of whether the race
-    # trips. Fallback: on failure, re-run serially -- -j1 reuses all the
-    # objects the parallel pass already compiled and only serializes the
-    # cheap tail (aidl link -> codegen -> final link), so the codegen never
-    # races the link. Fast when the race does not trip, always correct when
-    # it does. The proper fix is the missing DEPENDS upstream (#53).
     if ! cmake --build "$BINDER_BUILD_DIR" -j$(nproc); then
-        echo ""
-        echo "⚠️  Parallel build failed; retrying serially in case it was the" \
-             "codegen/aidl ETXTBSY race (linux_binder_idl#53)..."
-        cmake --build "$BINDER_BUILD_DIR" -j1
-    fi
-
-    if [ $? -ne 0 ]; then
         echo ""
         echo "❌ ERROR: Build failed"
         return 1

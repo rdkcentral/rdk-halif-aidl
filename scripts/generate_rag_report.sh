@@ -132,11 +132,11 @@ rag_icon() {
 for f in $METADATA_FILES; do
     comp=$(yaml_val "$f" "component")
 
-    # Non-reviewable shared components: shared base types/enums with no
-    # independent interface contract to review (e.g. common). They still
-    # version and release normally; they are just omitted from this report.
+    # Components with no vendor interface contract to review: halcompat is a
+    # client-side helper header (no AIDL, no HFP). It still versions and
+    # releases normally; it is just omitted from this report.
     case "$comp" in
-        common) continue ;;
+        halcompat) continue ;;
     esac
 
     version=$(yaml_val "$f" "version")
@@ -201,17 +201,17 @@ for f in $METADATA_FILES; do
 
     # One row per presentation path (one for most components; two for sensor).
     # Each presented capability counts once in the totals.
-    for path in $row_paths; do
+    for row_path in $row_paths; do
         TOTAL=$((TOTAL + 1))
 
         # Build row (AMBER/RED use full detail, with lifecycle dates — no Reviews column)
-        row="| ${icon} | ${path} | ${version} | ${priority:-—} | ${status_detail:-—} | ${action:-—} | ${review_deadline:-—} | ${target_green:-—} | ${owners:-—} |"
+        row="| ${icon} | ${row_path} | ${version} | ${priority:-—} | ${status_detail:-—} | ${action:-—} | ${review_deadline:-—} | ${target_green:-—} | ${owners:-—} |"
 
         # Build GREEN row (per-team detail is in the Review Status section)
-        green_row="| ${icon} | ${path} | ${version} | ${description:-—} | ${review_progress} | ${owners:-—} |"
+        green_row="| ${icon} | ${row_path} | ${version} | ${description:-—} | ${review_progress} | ${owners:-—} |"
 
         # Build review detail row with per-team columns
-        detail_row="| ${icon} | ${path} | ${review_progress}"
+        detail_row="| ${icon} | ${row_path} | ${review_progress}"
         for team in $ALL_TEAMS; do
             team_status=$(yaml_reviewer_status "$f" "$team")
             detail_row="${detail_row} | $(review_icon "$team_status")"
@@ -225,7 +225,7 @@ for f in $METADATA_FILES; do
                 append_review_row GREEN_SOC_REVIEW_ROWS GREEN_OEM_REVIEW_ROWS "$detail_row"
                 # If component has a risk note, also list it in AMBER as a watch item
                 if [ -n "$risk" ]; then
-                    amber_row="| ${RAG_AMBER} | ${path} *(risk)* | ${version} | ${priority:-—} | ${status_detail:-—} | ${risk} | ${review_deadline:-—} | ${target_green:-—} | ${owners:-—} |"
+                    amber_row="| ${RAG_AMBER} | ${row_path} *(risk)* | ${version} | ${priority:-—} | ${status_detail:-—} | ${risk} | ${review_deadline:-—} | ${target_green:-—} | ${owners:-—} |"
                     append_row AMBER_SOC_ROWS AMBER_OEM_ROWS AMBER_SHARED_ROWS "$amber_row"
                 fi
                 ;;
@@ -243,7 +243,14 @@ for f in $METADATA_FILES; do
     done
 done
 
-# Generate report
+# Generate report. Written to a temporary file beside the report, which
+# replaces it only when every write succeeded; any failed write exits non-zero
+# so release.sh stops instead of staging a partial report (#1084).
+FINAL_OUTPUT="$OUTPUT"
+OUTPUT="$(mktemp "${FINAL_OUTPUT}.XXXXXX")" || { echo "generate_rag_report.sh: cannot create a temporary file beside ${FINAL_OUTPUT}" >&2; exit 1; }
+# pipefail, so a failed stage inside a pipeline (e.g. sort before cut) also trips the trap.
+set -o pipefail
+trap 'echo "generate_rag_report.sh: writing ${FINAL_OUTPUT} failed" >&2; rm -f "$OUTPUT"; exit 1' ERR
 cat > "$OUTPUT" << HEADER
 # HAL Interface RAG Status Report
 
@@ -310,7 +317,7 @@ cat >> "$OUTPUT" << 'SECTION2'
 |---|-----------|---------|----------|--------|-----------------|-----------------|--------------|--------|
 SECTION2
 
-printf '%b' "$AMBER_SOC_ROWS" | grep -v '^$' | sort -t'|' -k5 -n >> "$OUTPUT"
+printf '%b' "$AMBER_SOC_ROWS" | sed '/^$/d' | sort -t'|' -k5 -n >> "$OUTPUT"
 echo "" >> "$OUTPUT"
 
 cat >> "$OUTPUT" << 'AMBER_OEM'
@@ -321,7 +328,7 @@ cat >> "$OUTPUT" << 'AMBER_OEM'
 |---|-----------|---------|----------|--------|-----------------|-----------------|--------------|--------|
 AMBER_OEM
 
-printf '%b' "$AMBER_OEM_ROWS" | grep -v '^$' | sort -t'|' -k5 -n >> "$OUTPUT"
+printf '%b' "$AMBER_OEM_ROWS" | sed '/^$/d' | sort -t'|' -k5 -n >> "$OUTPUT"
 echo "" >> "$OUTPUT"
 
 if [ -n "$AMBER_SHARED_ROWS" ]; then
@@ -332,7 +339,7 @@ cat >> "$OUTPUT" << 'AMBER_SHARED'
 | | Component | Current Version | Priority | Detail | Action Required | Review Deadline | Target GREEN | Owners |
 |---|-----------|---------|----------|--------|-----------------|-----------------|--------------|--------|
 AMBER_SHARED
-printf '%b' "$AMBER_SHARED_ROWS" | grep -v '^$' | sort -t'|' -k5 -n >> "$OUTPUT"
+printf '%b' "$AMBER_SHARED_ROWS" | sed '/^$/d' | sort -t'|' -k5 -n >> "$OUTPUT"
 echo "" >> "$OUTPUT"
 fi
 
@@ -348,7 +355,7 @@ cat >> "$OUTPUT" << 'SECTION3'
 |---|-----------|---------|----------|--------|-----------------|-----------------|--------------|--------|
 SECTION3
 
-printf '%b' "$RED_SOC_ROWS" | grep -v '^$' | sort -t'|' -k5 -n >> "$OUTPUT"
+printf '%b' "$RED_SOC_ROWS" | sed '/^$/d' | sort -t'|' -k5 -n >> "$OUTPUT"
 echo "" >> "$OUTPUT"
 
 cat >> "$OUTPUT" << 'RED_OEM'
@@ -359,7 +366,7 @@ cat >> "$OUTPUT" << 'RED_OEM'
 |---|-----------|---------|----------|--------|-----------------|-----------------|--------------|--------|
 RED_OEM
 
-printf '%b' "$RED_OEM_ROWS" | grep -v '^$' | sort -t'|' -k5 -n >> "$OUTPUT"
+printf '%b' "$RED_OEM_ROWS" | sed '/^$/d' | sort -t'|' -k5 -n >> "$OUTPUT"
 echo "" >> "$OUTPUT"
 
 if [ -n "$RED_SHARED_ROWS" ]; then
@@ -400,7 +407,7 @@ cat >> "$OUTPUT" << 'SOC_AMBER_REVIEW'
 SOC_AMBER_REVIEW
 
 echo "$REVIEW_HEADER" >> "$OUTPUT"
-printf '%b' "$AMBER_SOC_REVIEW_ROWS" | grep -v '^$' | sort -t$'\t' -k1 -n | cut -f2- >> "$OUTPUT"
+printf '%b' "$AMBER_SOC_REVIEW_ROWS" | sed '/^$/d' | sort -t$'\t' -k1 -n | cut -f2- >> "$OUTPUT"
 
 cat >> "$OUTPUT" << 'SOC_RED_REVIEW'
 
@@ -409,7 +416,7 @@ cat >> "$OUTPUT" << 'SOC_RED_REVIEW'
 SOC_RED_REVIEW
 
 echo "$REVIEW_HEADER" >> "$OUTPUT"
-printf '%b' "$RED_SOC_REVIEW_ROWS" | grep -v '^$' | sort -t$'\t' -k1 -n | cut -f2- >> "$OUTPUT"
+printf '%b' "$RED_SOC_REVIEW_ROWS" | sed '/^$/d' | sort -t$'\t' -k1 -n | cut -f2- >> "$OUTPUT"
 
 cat >> "$OUTPUT" << 'OEM_GREEN_REVIEW'
 
@@ -427,7 +434,7 @@ cat >> "$OUTPUT" << 'OEM_AMBER_REVIEW'
 OEM_AMBER_REVIEW
 
 echo "$REVIEW_HEADER" >> "$OUTPUT"
-printf '%b' "$AMBER_OEM_REVIEW_ROWS" | grep -v '^$' | sort -t$'\t' -k1 -n | cut -f2- >> "$OUTPUT"
+printf '%b' "$AMBER_OEM_REVIEW_ROWS" | sed '/^$/d' | sort -t$'\t' -k1 -n | cut -f2- >> "$OUTPUT"
 
 cat >> "$OUTPUT" << 'OEM_RED_REVIEW'
 
@@ -436,7 +443,7 @@ cat >> "$OUTPUT" << 'OEM_RED_REVIEW'
 OEM_RED_REVIEW
 
 echo "$REVIEW_HEADER" >> "$OUTPUT"
-printf '%b' "$RED_OEM_REVIEW_ROWS" | grep -v '^$' | sort -t$'\t' -k1 -n | cut -f2- >> "$OUTPUT"
+printf '%b' "$RED_OEM_REVIEW_ROWS" | sed '/^$/d' | sort -t$'\t' -k1 -n | cut -f2- >> "$OUTPUT"
 
 cat >> "$OUTPUT" << 'FOOTER'
 
@@ -486,4 +493,8 @@ Post-baseline (frozen) versions use AIDL stable versioning: `1`, `2`, `3`... (10
 *Report generated by `scripts/generate_rag_report.sh`*
 FOOTER
 
-echo "Report generated: ${OUTPUT}"
+trap - ERR
+set +o pipefail
+chmod 644 "$OUTPUT" && mv -f "$OUTPUT" "$FINAL_OUTPUT" \
+    || { rm -f "$OUTPUT"; echo "generate_rag_report.sh: cannot replace ${FINAL_OUTPUT}" >&2; exit 1; }
+echo "Report generated: ${FINAL_OUTPUT}"

@@ -4,8 +4,6 @@ aidl_interface:
     - com/rdk/hal/videosink/*.aidl
     - com/rdk/hal/videosink/metrics/*.aidl
   imports:
-    - avclock@current
-    - common@current
     - videodecoder@current
   stability: vintf
   layout: module-local
