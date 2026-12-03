@@ -21,7 +21,6 @@ package com.rdk.hal.audiomixer;
 import com.rdk.hal.audiomixer.InputRouting;
 import com.rdk.hal.audiomixer.Property;
 import com.rdk.hal.audiomixer.PropertyValue;
-import com.rdk.hal.audiomixer.VolumeRamp;
 
 /**
  * @brief     Audio Mixer Controller HAL interface.
@@ -32,21 +31,27 @@ import com.rdk.hal.audiomixer.VolumeRamp;
  *
  *            <h3>Mix policy and clipping</h3>
  *            The mixer guarantees the output signal will not clip. When the sum of active
- *            input contributions (per-input volume × input signal level) would exceed full
+ *            input contributions (mix weight × input signal level) would exceed full
  *            scale, the HAL applies headroom management — typically a soft limiter on the
  *            master mix bus or master attenuation. The exact mechanism is a vendor
  *            implementation detail; what is guaranteed is that the output stays within
  *            full scale.
  *
- *            Per-input volumes set via setInputVolume() / setInputVolumeRamp() are the
- *            subjective gains the application requests. The HAL handles the math to keep
- *            the output safe. Applications do not need to compute their own normalisation
- *            budget.
+ *            The mix weights set in InputRouting are the gains the client requests. The
+ *            HAL handles the math to keep the output safe; clients do not compute their
+ *            own normalisation budget.
  *
- *            For predictable mixes during overlapping audio events (e.g. system sound
- *            over main programme), applications should explicitly duck the main input via
- *            setInputVolumeRamp() rather than relying on the limiter — see the audio_mixer
- *            documentation "Use case 2 — Ducking a system sound over main audio".
+ *            <h3>Ramping</h3>
+ *            The HAL ramps every gain change the client makes: a change of mix weight
+ *            through setInputRouting(), and a change of OutputPortProperty.VOLUME or
+ *            OutputPortProperty.MUTE on an output port. The ramp starts when the call
+ *            returns and reaches the new gain within RAMP_TIME_MS. Its curve is the
+ *            vendor's choice; it is monotonic and free of audible clicks.
+ *
+ *            <h3>Mixer inputs</h3>
+ *            Mixer inputs take PCM only. Which sources feed which inputs is decided by
+ *            one middleware audio presentation manager, which holds this controller and
+ *            makes every routing change as one atomic setInputRouting() call.
  * @author    Luc Kennedy-Lamb
  * @author    Peter Stieglitz
  * @author    Douglas Adler
@@ -55,30 +60,59 @@ import com.rdk.hal.audiomixer.VolumeRamp;
 @VintfStability
 interface IAudioMixerController {
     /**
-     * @brief     Sets the audio source routing for one or more inputs on this mixer instance.
-     * Allows multiple audio [source -> mixer input] mappings to be configured.
-     *            This enables operations such as switching between decoders, routing
-     *            HDMI input audio, or connecting application audio to mixer inputs.
+     * @brief Time within which the HAL completes a gain ramp, in milliseconds.
+     *
+     * Applies to a change of InputRouting.weight and to a change of
+     * OutputPortProperty.VOLUME or OutputPortProperty.MUTE. Measured from
+     * the return of the call that made the change to the output reaching
+     * the new gain.
+     *
+     * TODO: 250 ms is a placeholder for review; the value is not agreed.
+     */
+    const int RAMP_TIME_MS = 250;
+
+    /**
+     * @brief     Sets the audio source routing and mix weight of every input on this mixer instance.
+     *            Configures all [source -> mixer input] mappings in one call. This enables
+     *            operations such as switching between audio sinks, routing HDMI input audio,
+     *            or connecting application audio to mixer inputs.
      *
      *            The target mixer input is defined by the array position:
      *            - routing[0] configures mixer input 0
      *            - routing[1] configures mixer input 1
      *            - etc.
      *
-     *            Each InputRouting element specifies sourceType/sourceIndex for that input.
+     *            Each InputRouting element specifies sourceType, sourceIndex and weight for
+     *            that input. An element replaces whatever was routed to that input before.
+     *            To disconnect a source from a mixer input, set `sourceType` to
+     *            `AudioSourceType.NONE`.
      *
-     *            To disconnect a source from a mixer input, set `sourceType` to `AudioSourceType.NONE`.
+     *            <b>Atomic:</b> the call applies every element or none. When it returns
+     *            false or throws, the routing and weights in place before the call are
+     *            unchanged.
+     *
+     *            <b>Callable states:</b> any state in which the client holds this
+     *            controller, including READY and STARTED.
+     *
+     *            <b>Drain rule:</b> after this method has returned, an input that has been
+     *            unrouted delivers no more audio data into the mixer. Audio already in the
+     *            mixer continues through the audio pipeline to the output ports; the HAL
+     *            does not flush or mute it.
+     *
+     *            <b>Weights:</b> a change of weight on an input that keeps its source is
+     *            ramped, completing within RAMP_TIME_MS. A newly routed input starts at the
+     *            weight in its element.
      *
      *            Validation:
-     *            - If a source type and source index appear multiple times in the routing array, the call fails.
-     *            - If a mixer input is already mapped to a different source, returns false.
+     *            - If a source type and source index appear multiple times in the routing
+     *              array, the call returns false.
      *
      * @param[in] routing   Array of audio source to mixer input routing configurations.
      * @returns   Success status.
-     * @retval true     All routing mappings were successfully applied.
-     * @retval false    One or more routing configurations were invalid or conflicted.
-     * @exception binder::Status EX_ILLEGAL_ARGUMENT if routing array contains invalid values.
-     * @exception binder::Status EX_ILLEGAL_STATE if mixer is in a state that prevents routing changes.
+     * @retval true     All routing mappings were applied.
+     * @retval false    One or more routing configurations conflicted; nothing was applied.
+     * @exception binder::Status EX_ILLEGAL_ARGUMENT if the routing array contains invalid
+     *            values, including a weight outside [0.0, 1.0].
      * @see       IAudioMixer.getInputRouting()
      */
     boolean setInputRouting(in InputRouting[] routing);
@@ -157,103 +191,4 @@ interface IAudioMixerController {
      * @pre       The mixer must be in STARTED state.
      */
     void signalEndOfStream();
-
-    /**
-     * @brief     Sets the volume (attenuation) for a specific mixer input.
-     *            Per-input attenuation lets clients balance multiple sources
-     *            mixed into the same output (e.g., reduce main programme volume
-     *            while a system sound plays). Value range is 0..100 where 100
-     *            is unity gain (no attenuation) and 0 is silence.
-     *
-     *            Independent of the mixer-level FADER_LEVEL property which
-     *            controls main/associated audio balance, and the output port
-     *            VOLUME property which controls overall output volume.
-     *
-     *            <b>Mute behaviour:</b> setting volume to 0 removes that input's
-     *            contribution from the mix budget. Remaining active inputs
-     *            retain their requested levels (no auto-scale-up). Restoring
-     *            the volume re-introduces the input at the new level.
-     *
-     *            <b>Mix policy:</b> the mixer prevents output clipping — see
-     *            the interface header "Mix policy and clipping" notes. High
-     *            per-input volumes across multiple active inputs will not
-     *            cause output clipping; the HAL applies headroom management.
-     *
-     *            <b>Instant change:</b> this call applies the new volume
-     *            immediately. For changes during active playback, prefer
-     *            setInputVolumeRamp() to avoid audible clicks (zipper noise).
-     *
-     * @param[in] inputIndex  Mixer input index (0..Capabilities.inputs.length-1).
-     * @param[in] volume      Volume level 0..100.
-     *
-     * @returns   true on success, false if the input is unsupported on this
-     *            mixer (e.g. input is unrouted / has no source). Out-of-range
-     *            inputIndex or volume values throw EX_ILLEGAL_ARGUMENT.
-     *
-     * @exception binder::Status EX_ILLEGAL_ARGUMENT if inputIndex is outside
-     *            [0, Capabilities.inputs.length-1] or volume is outside [0, 100].
-     *
-     * @see       getInputVolume(), setInputVolumeRamp()
-     */
-    boolean setInputVolume(in int inputIndex, in int volume);
-
-    /**
-     * @brief     Gets the current volume for a specific mixer input.
-     *
-     * @param[in] inputIndex  Mixer input index (0..Capabilities.inputs.length-1).
-     * @returns   Current volume level 0..100. While a ramp is in progress
-     *            (setInputVolumeRamp), returns the instantaneous current
-     *            volume along the ramp, not the target.
-     *
-     * @exception binder::Status EX_ILLEGAL_ARGUMENT if inputIndex is invalid.
-     *
-     * @see       setInputVolume(), setInputVolumeRamp()
-     */
-    int getInputVolume(in int inputIndex);
-
-    /**
-     * @brief     Smoothly ramps the volume of a specific mixer input.
-     *            Walks the input's volume from its current value to
-     *            targetVolume over overMs milliseconds, following the chosen
-     *            VolumeRamp curve. Use this for any volume change that
-     *            happens while audio is flowing — instantaneous changes
-     *            cause audible clicks (zipper noise).
-     *
-     *            Typical durations are 50–500 ms — long enough to avoid
-     *            clicks, short enough to feel responsive. Common ducking
-     *            pattern: 200 ms attack to duck the main input, hold while
-     *            the system sound plays, 300 ms release to restore.
-     *
-     *            If a ramp is already in progress on this input, it is
-     *            stopped at its current instantaneous volume and replaced by
-     *            this new ramp starting from that point.
-     *
-     *            Ducking with this API works uniformly across all input
-     *            source types — sink-routed, tunnelled decoder, and direct
-     *            (HDMI / Composite) inputs alike. This is the only API that
-     *            does so; sink-side IAudioSinkController.setVolumeRamp()
-     *            applies only to sink-routed sources.
-     *
-     * @param[in] inputIndex    Mixer input index (0..Capabilities.inputs.length-1).
-     * @param[in] targetVolume  Target volume at end of ramp (0..100).
-     * @param[in] overMs        Duration of the ramp in milliseconds. Must be > 0.
-     *                          A value of 0 is rejected; use setInputVolume()
-     *                          for instantaneous changes.
-     * @param[in] curve         Ramp curve from VolumeRamp enum
-     *                          (LINEAR, IN_CUBIC, OUT_CUBIC).
-     *
-     * @returns   true on success, false if the input is unsupported on this
-     *            mixer (e.g. input is unrouted / has no source). Out-of-range
-     *            inputIndex, targetVolume, or overMs values throw
-     *            EX_ILLEGAL_ARGUMENT.
-     *
-     * @exception binder::Status EX_ILLEGAL_ARGUMENT if inputIndex is outside
-     *            [0, Capabilities.inputs.length-1], targetVolume is outside
-     *            [0, 100], or overMs is <= 0.
-     * @exception binder::Status EX_ILLEGAL_STATE if the mixer is not in
-     *            STARTED state.
-     *
-     * @see       setInputVolume(), getInputVolume(), VolumeRamp
-     */
-    boolean setInputVolumeRamp(in int inputIndex, in int targetVolume, in int overMs, in VolumeRamp curve);
 }

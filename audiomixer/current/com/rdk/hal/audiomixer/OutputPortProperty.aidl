@@ -30,6 +30,10 @@ package com.rdk.hal.audiomixer;
  *   - Writeable in states (output ports are written only in READY,
  *     through IAudioOutputPortController)
  *   - Value semantics (enum, range, etc.)
+ *   - Default, for a read-write property: the value getProperty() returns
+ *     before any client has written the property since the HAL service
+ *     started. A default is either fixed here for every product, or
+ *     declared per port in the HFP (`outputPorts[].defaults`).
  *
  * @author   Luc Kennedy-Lamb
  * @author   Peter Stieglitz
@@ -39,28 +43,41 @@ package com.rdk.hal.audiomixer;
 @Backing(type = "int")
 enum OutputPortProperty {
     /**
-     * Output port volume.
+     * Output port volume: the gain applied to the mix on this port.
      * Type: int
-     * Range: 0..100
+     * Range: 0..100. 0 is silent, 100 is unity gain.
      * Access: Read-write.
      * Writeable in states: READY
+     * Default: product-specific, declared in the HFP as
+     *          `outputPorts[].defaults.VOLUME`.
+     *
+     * A change is ramped by the HAL, completing within
+     * IAudioMixerController.RAMP_TIME_MS of setProperty() returning.
      */
     VOLUME = 0,
 
     /**
-     * Output port audio delay in milliseconds.
+     * Output port audio delay in milliseconds: extra delay added to the
+     * audio leaving this port, on top of the platform's own latency.
      * Type: int
      * Range: Implementation-dependent.
      * Access: Read-write.
      * Writeable in states: READY
+     * Default: 0 on every product.
      */
     DELAY_MS = 1,
 
     /**
-     * Output port mute state.
+     * Output port mute state. Mute is applied per output port; the mixer
+     * has no mute of its own.
      * Type: boolean
      * Access: Read-write.
      * Writeable in states: READY
+     * Default: false on every product.
+     *
+     * Muting and unmuting are ramped by the HAL, completing within
+     * IAudioMixerController.RAMP_TIME_MS of setProperty() returning.
+     * VOLUME keeps its value while the port is muted.
      */
     MUTE = 2,
 
@@ -69,6 +86,8 @@ enum OutputPortProperty {
      * Type: boolean
      * Access: Read-write.
      * Writeable in states: READY
+     * Default: product-specific, declared in the HFP as
+     *          `outputPorts[].defaults.ENABLED`.
      */
     ENABLED = 3,
 
@@ -81,6 +100,8 @@ enum OutputPortProperty {
      * Type: int (OutputFormat enum value)
      * Access: Read-write.
      * Writeable in states: READY
+     * Default: AUTO when the port's supportedOutputFormats lists AUTO,
+     *          otherwise the first entry of supportedOutputFormats.
      */
     OUTPUT_FORMAT = 4,
 
@@ -137,6 +158,9 @@ enum OutputPortProperty {
      *
      * The value must correspond to a platform-defined AQ profile configuration
      *
+     * Default: product-specific, the first entry of the port's
+     *          OutputPortCapabilities.dolbyMs12AudioProfiles, declared in the HFP.
+     *
      * @see com.rdk.hal.audiomixer.OutputPortCapabilities.dolbyMs12AudioProfiles
      */
     DOLBY_MS12_AUDIO_PROFILE = 10,
@@ -169,6 +193,7 @@ enum OutputPortProperty {
      * Vendor-specific extension.
      * Type: Implementation-defined.
      * Access: Read-write or read-only as documented.
+     * Default: vendor-defined.
      */
     VENDOR_EXTENSION = 1000,
 }
