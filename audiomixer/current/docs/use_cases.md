@@ -5,9 +5,9 @@ Each use case is a conformance scenario. Test plans refer to it by its `UC-AM-nn
 ## Conventions
 
 - **Platform.** Values come from the reference `hfp-audiomixer.yaml`: `MIXER_SYSTEM` (secure-capable, inputs `0 main`, `1 assoc`, `2 pcm1`, `3 pcm2`), `MIX1` (non-secure, inputs `0 main`, `1 aux`), ports `0 HDMI`, `1 SPDIF`, `2 PCM_CAPTURE`. A use case that needs other ports states its profile fragment.
-- **Routing.** `{AUDIO_SINK, 0, 1.0}` is `InputRouting{sourceType = AUDIO_SINK, sourceIndex = 0, weight = 1.0}`. The examples pass one entry per mixer input; each call is atomic. Every mixer input takes PCM. The AIDL does not say whether repeated `{NONE, 0, 0.0}` entries count as duplicate sources, or what a shorter array does to the inputs it omits.
+- **Routing.** `{AUDIO_SINK, 0, 1.0}` is `InputRouting{sourceType = AUDIO_SINK, sourceIndex = 0, weight = 1.0}`. The examples pass one entry per mixer input; each call is atomic. Every mixer input takes PCM. Repeated `{NONE, 0, 0.0}` entries never conflict, so one call can disconnect several inputs. The AIDL does not say what a shorter array does to the inputs it omits.
 - **Property values.** `{intValue = 80}` is a `PropertyValue` whose `value` union holds `intValue = 80`; likewise `booleanValue`, `stringValue`, `intArrayValue`.
-- **Resource ids.** `{value = 0}` is an `IAudioSink.Id`, `IAudioDecoder.Id` or `IAVClock.Id` parcelable with `value = 0`.
+- **Resource ids.** `{value = 0}` is a resource id parcelable with `value = 0`. Each call takes its own id type: routing and `IAudioSinkManager` use `IAudioSink.Id`; `IAudioSinkController.setAudioDecoder()` takes `com.rdk.hal.audiosink.AudioDecoderId`; `IAudioSinkController.attachClock()` takes `com.rdk.hal.audiosink.AVClockId`. These are separate parcelables from `IAudioDecoder.Id` and `IAVClock.Id`, and the client copies the value across.
 - **Actors.** The *audio presentation manager* is the middleware component that holds the mixer and port controllers and makes every mixer connection; players ask it to add or remove their audio. A *playback pipeline* holds the Audio Decoder, Audio Sink and AV Clock controllers for one stream.
 - **State events.** "open events" means `onStateChanged(CLOSED, OPENING)` then `onStateChanged(OPENING, READY)`; "start events" `(READY, STARTING)` then `(STARTING, STARTED)`; "stop events" `(STARTED, STOPPING)` then `(STOPPING, READY)`; "close events" `(READY, CLOSING)` then `(CLOSING, CLOSED)`.
 
@@ -62,7 +62,7 @@ sequenceDiagram
     PP->>SNK: signalEndOfStream()
     SNK-->>PP: onEndOfStream(nsPresentationTime)
     AM->>MC: setInputRouting([{NONE,0,0.0}, {NONE,0,0.0}, {NONE,0,0.0}, {NONE,0,0.0}])
-    AM->>MC: stop()
+    AM->>MC: signalEndOfStream()
     MIX-->>AM: onStateChanged(STARTED, STOPPING), (STOPPING, READY)
     AM->>MIX: close(controller)
     MIX-->>AM: onStateChanged(READY, CLOSING), (CLOSING, CLOSED)
@@ -77,9 +77,9 @@ sequenceDiagram
 | `setProperty(OUTPUT_FORMAT, …)` changes the value | `IAudioOutputPortListener` | `onPropertyChanged(OUTPUT_FORMAT, …)` |
 | `start()` | `IAudioMixerEventListener` | start events |
 | First audio on input 0 | `IAudioMixerEventListener` | `onInputCodecChanged(0, codec, STREAM)` |
-| `stop()`, `close()` | `IAudioMixerEventListener` | stop events, close events |
+| `signalEndOfStream()`, then `close()` once `READY` | `IAudioMixerEventListener` | stop events (the drain ends in `READY`), close events |
 
-The AIDL does not say whether `onInputCodecChanged()` reports `PCM` or the stream's source codec for a sink-fed input. It does not say whether `getProperty(OUTPUT_FORMAT)` returns the configured `AUTO` or the resolved format.
+The AIDL does not say whether `onInputCodecChanged()` reports `PCM` or the stream's source codec for a sink-fed input. `getProperty(OUTPUT_FORMAT)` returns the configured value (`AUTO` here); `IAudioOutputPort.getActiveOutputFormat()` returns the format it resolved to.
 
 **Failure modes.**
 
@@ -128,7 +128,8 @@ sequenceDiagram
     BP->>CLK: start()
     BP->>BP: decoders and sinks start()
     BP->>BP: decoders getCurrentOperationalMode() == TUNNELLED
-    BP->>BP: decodeBufferWithMetadata() per PES
+    BP->>BP: assemble complete encoded frames from PES payloads
+    BP->>BP: decodeBufferWithMetadata() per frame
     loop PCR arrivals
         BP->>CLK: notifyPCRSample(pcrTimeNs, sampleTimestampNs)
     end
@@ -292,7 +293,7 @@ sequenceDiagram
 | A setter whose `supports*` capability is `false` | `EX_UNSUPPORTED_OPERATION` |
 | `setAtmosLock(true)`, then port `close()` and `open()` | `getAtmosLock()` still returns `true` |
 
-`OutputPortCapabilities.supportedAQProcessors` names a default processor (the first entry) but no property or method selects another, so swapping processors (for example `DOLBY_MS12_2_6` to `DTS_ULTRA`) at runtime is not expressible, and `DTS_ULTRA` has no runtime command interface ([#448 Task: audiomixer - add DTS AQ Processor Settings](https://github.com/rdkcentral/rdk-halif-aidl/issues/448)). How processors are selected, and whether each keeps a typed interface like `IDolbyMs12_2_6_Dap` or all share one generic parameter model, is decided by [#840 Trade study: typed per-processor AQ interfaces vs a generic AQ parameter model](https://github.com/rdkcentral/rdk-halif-aidl/issues/840); this use case shows the typed MS12 interface the AIDL has today. The AIDL does not say whether a profile change resets DAP settings, or whether an `IDolbyMs12_2_6_Dap` stays usable after its port controller is closed.
+`OutputPortCapabilities.supportedAQProcessors` names a default processor (the first entry) but no property or method selects another, so swapping processors (for example `DOLBY_MS12_2_6` to `DTS_ULTRA`) at runtime is not expressible, and `DTS_ULTRA` has no runtime command interface ([#448 Task: audiomixer - add DTS AQ Processor Settings](https://github.com/rdkcentral/rdk-halif-aidl/issues/448)). How processors are selected, and whether each keeps a typed interface like `IDolbyMs12_2_6_Dap` or all share one generic parameter model, is decided by [#840 Trade study: typed per-processor AQ interfaces vs a generic AQ parameter model](https://github.com/rdkcentral/rdk-halif-aidl/issues/840); this use case shows the typed MS12 interface the AIDL has today. The AIDL does not say whether a profile change resets DAP settings. An `IDolbyMs12_2_6_Dap` is usable only for the lifetime of the port controller it came from: after the port is closed and reopened, the client acquires it again from the new controller.
 
 ## UC-AM-05 Multi-source mix
 

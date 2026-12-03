@@ -104,8 +104,10 @@ interface IAudioMixerController {
      *            weight in its element.
      *
      *            Validation:
-     *            - If a source type and source index appear multiple times in the routing
-     *              array, the call returns false.
+     *            - If a source type other than AudioSourceType.NONE appears more than once
+     *              with the same source index in the routing array, the call returns false.
+     *              Entries with AudioSourceType.NONE never conflict, so several inputs can
+     *              be disconnected in one call.
      *
      * @param[in] routing   Array of audio source to mixer input routing configurations.
      * @returns   Success status.
