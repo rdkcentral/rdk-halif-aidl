@@ -1,0 +1,96 @@
+name: "Change class — label the PR"
+
+# Applies the change class that pr-change-class.yml found, so every pull
+# request carries one and the board and release heatmap never show it
+# unclassified (#1105). That check runs with a read-only token, so it records
+# the class in an artifact and this workflow, run on its completion with a
+# token that can label, applies it.
+#
+# Nothing from the pull request is checked out or run here. The artifact is
+# treated as untrusted: the PR number must be a number, the head it was
+# computed for must still be the PR's head, and only the change-class labels
+# can be added or removed.
+#
+# A label set with this token starts no other workflow, so the check does not
+# re-run; it already passed, saying which label it would apply. The heatmap is
+# dispatched instead, as a PR label edit does not reach it.
+
+on:
+  workflow_run:
+    workflows: ["Change class — compiler vs label"]
+    types: [completed]
+
+permissions:
+  actions: write          # read the artifact; dispatch the heatmap
+  issues: write           # labels are set through the issues API
+  pull-requests: write
+
+jobs:
+  label:
+    name: "Apply the change-class label"
+    runs-on: ubuntu-latest
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
+    steps:
+      - name: "Download the class"
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: change-class
+          path: ${{ runner.temp }}/change-class
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: "Label the pull request"
+        id: label
+        if: steps.download.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_HEAD: ${{ github.event.workflow_run.head_sha }}
+          RESULT: ${{ runner.temp }}/change-class/result.json
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, sys
+
+          ADD = {"Major Change", "Minor Change", "New Interface", "documentation", "scope:infrastructure"}
+          REMOVE = {"Major Change", "Breaking Change", "Minor Change"}
+
+          r = json.load(open(os.environ["RESULT"]))
+          pr, head, add = r.get("pr"), r.get("head"), r.get("add")
+          remove = r.get("remove") or []
+          if not isinstance(pr, int) or not re.fullmatch(r"[0-9a-f]{40}", str(head)):
+              sys.exit("malformed artifact")
+          if head != os.environ["RUN_HEAD"]:
+              sys.exit("artifact head %s is not the run's head" % head)
+          if not add:
+              print("#%d already carries its class" % pr)
+              sys.exit(0)
+          if add not in ADD or not set(remove) <= REMOVE or add in remove:
+              sys.exit("refusing labels: add %r remove %r" % (add, remove))
+
+          def gh(*args):
+              return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
+
+          now = json.loads(gh("pr", "view", str(pr), "--json", "headRefOid,labels,state"))
+          if now["state"] != "OPEN" or now["headRefOid"] != head:
+              print("#%d moved on since the check; its next run labels it" % pr)
+              sys.exit(0)
+          have = {l["name"] for l in now["labels"]}
+          if add in have:
+              sys.exit(0)
+          args = ["pr", "edit", str(pr), "--add-label", add]
+          for l in remove:
+              if l in have:
+                  args += ["--remove-label", l]
+          gh(*args)
+          print("#%d labelled %s%s" % (pr, add, (", replacing " + ", ".join(remove)) if remove else ""))
+          open(os.environ["GITHUB_OUTPUT"], "a").write("labelled=1\n")
+          PY
+
+      - name: "Refresh the release heatmap"
+        if: steps.label.outputs.labelled == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run release-heatmap.yml --ref "${{ github.event.repository.default_branch }}"

@@ -10,21 +10,19 @@ name: "Change class — compiler vs label"
 # release's `stage --confirm` records the reason.
 #
 # Safe on `pull_request`: read-only token, no secrets. Re-runs on label edits.
+# It never lowers a label a person set: behaviour can change behind an
+# unchanged API.
 
 permissions:
   contents: read
 
+# Every pull request, not only those touching current/: a PR that changes only
+# documents or tooling still needs a class (#1105). The class it should carry is
+# written to an artifact; pr-change-class-label.yml applies it, since this job's
+# token is read-only.
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
-    paths:
-      - "**/current/**"
-      - "scripts/aidl_compat.py"
-      - "scripts/pr_change_class.py"
-      - "tests/scripts/**"
-      - ".github/workflows/pr-change-class.yml"
-      - "build_binder.sh"
-      - "binder_sdk.version"
 
 concurrency:
   group: change-class-${{ github.event.pull_request.number }}
@@ -73,9 +71,37 @@ jobs:
         env:
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
+          mkdir -p "${RUNNER_TEMP}/change-class"
           python3 scripts/pr_change_class.py \
             --aidl "${PWD}/build-tools/linux_binder_idl/out/host/bin/aidl" \
             --base "${RUNNER_TEMP}/base" \
             --base-ref "${{ steps.base.outputs.sha }}" \
             --labels "${LABELS}" \
-            --summary "${GITHUB_STEP_SUMMARY}"
+            --summary "${GITHUB_STEP_SUMMARY}" \
+            --result "${RUNNER_TEMP}/change-class/result.json"
+
+      # The labeller reads this. It holds only the PR number, the head it was
+      # computed for and the labels; the labeller checks all three.
+      - name: "Record the class for the labeller"
+        if: ${{ !cancelled() }}
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          f="${RUNNER_TEMP}/change-class/result.json"
+          [[ -s "${f}" ]] || exit 0
+          python3 - "${f}" <<'PY'
+          import json, os, sys
+          r = json.load(open(sys.argv[1]))
+          r.update(pr=int(os.environ["PR"]), head=os.environ["HEAD"])
+          json.dump(r, open(sys.argv[1], "w"))
+          PY
+
+      - name: "Upload the class"
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: change-class
+          path: ${{ runner.temp }}/change-class/result.json
+          if-no-files-found: ignore
+          retention-days: 3
