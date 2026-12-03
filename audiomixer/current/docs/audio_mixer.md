@@ -38,7 +38,7 @@ Mixer instances are accessed and controlled via `IAudioMixer`, with additional l
 | HAL.AUDIOMIXER.1 | The service shall expose all available mixers through `IAudioMixerManager`. | |
 | HAL.AUDIOMIXER.2 | Each `IAudioMixer` shall expose at least one `IAudioOutputPort`. | |
 | HAL.AUDIOMIXER.3 | The mixer shall support querying `Capabilities` via `getCapabilities()`. | |
-| HAL.AUDIOMIXER.4 | The controller shall support `start`, `stop`, `flush`, and `signalEOS`. | |
+| HAL.AUDIOMIXER.4 | The controller shall support `start`, `stop`, `flush`, and `signalEndOfStream`. | |
 | HAL.AUDIOMIXER.5 | Output port properties shall be readable via `IAudioOutputPort.getProperty()` and writable via `IAudioOutputPortController.setProperty()` (controller acquired via `IAudioOutputPort.open()`). | |
 | HAL.AUDIOMIXER.6 | Null values for `Capabilities.name` or `OutputPortCapabilities.portName` are allowed but discouraged. | For debugging support. |
 
@@ -56,11 +56,13 @@ Mixer instances are accessed and controlled via `IAudioMixer`, with additional l
 | IAudioMixerEventListener.aidl | Event callbacks (errors, state changes, codec updates) |
 | IAudioOutputPort.aidl         | Output port control interface                          |
 | IAudioOutputPortListener.aidl | Listener interface for port events                     |
+| ActiveOutputFormat.aidl       | The audio an output port is emitting now               |
+| ImmersiveFormat.aidl          | Immersive audio on an output (Dolby Atmos, DTS:X)      |
 | IAudioCapture.aidl            | Output-port audio capture control interface            |
 | IAudioCaptureListener.aidl    | Audio capture callbacks                                |
 | AudioCaptureData.aidl         | Audio capture metadata payload                         |
 | AudioCapturePcmInfo.aidl      | PCM capture format metadata                            |
-| Channel.aidl                  | PCM channel position enum for `AudioCapturePcmInfo.channelMap` |
+| Channel.aidl                  | Channel position enum for `AudioCapturePcmInfo.channelMap` and `ActiveOutputFormat.channelMap` |
 | AudioCaptureError.aidl        | Audio capture error codes                              |
 | Capabilities.aidl             | Supported input types, codecs, secure path flag and supported properties |
 | MixerInput.aidl               | Per-input supported codec and content type definitions |
@@ -423,7 +425,32 @@ sequenceDiagram
 
 * `CONNECTION_STATE` transitions through `PENDING` (during EDID / CEC / HDCP / pairing handshake) before `CONNECTED`.
 * `SUPPORTED_AUDIO_FORMATS` and `DOLBY_ATMOS_SUPPORT` may change on reconnect — the new sink could have a different capability set than the previous one. The HAL fires `onPropertyChanged` for any capability that actually changes.
-* The previously configured `OUTPUT_FORMAT` is re-applied. If the new sink does not support it (e.g. previous sink was MAT-capable, new one is not), `OUTPUT_FORMAT` falls back to `AUTO` and the HAL fires `onPropertyChanged(OUTPUT_FORMAT, ...)` with the resolved format.
+* The previously configured `OUTPUT_FORMAT` is re-applied. If the new sink does not support it (e.g. previous sink was MAT-capable, new one is not), `OUTPUT_FORMAT` falls back to `AUTO`, as in 0.3.0.0: the HAL fires `onPropertyChanged(OUTPUT_FORMAT, ...)` with the resolved format, and `onActiveOutputFormatChanged()` with the new active format.
+* Immersive content given to a port that can no longer carry it is not an error: the HAL emits the channel bed or a downmix and reports `ActiveOutputFormat.immersive = NONE`.
+
+### Active output format
+
+`OUTPUT_FORMAT` is what the client configured (the HAL changes it only in the reconnect fallback to `AUTO` above); `ActiveOutputFormat` is what the port is emitting now. Read it with `IAudioOutputPort.getActiveOutputFormat()`; every change arrives whole in one `IAudioOutputPortListener.onActiveOutputFormatChanged()`, so format, channel layout and Atmos are never seen out of step. It is null while the port emits nothing: the port is disabled, the mixer is not `STARTED`, or `CONNECTION_STATE` is not `CONNECTED` on a port with connection detection (a non-hotplug port that declares `CONNECTION_STATE` and stays `UNKNOWN` is always connected). A `BLUETOOTH` port reports the PCM format handed to the A2DP encoder; the A2DP codec is not an `OutputFormat`.
+
+| Field | Meaning |
+|---|---|
+| `format` | `OutputFormat` on the wire; never `AUTO` or `PASSTHROUGH` |
+| `isPassthrough` | Source bitstream sent unchanged |
+| `sampleRateHz` | Sample rate in Hz |
+| `channelMap` | `Channel` positions in frame order; length is the channel count. For a bitstream, the coded bed |
+| `immersive` | `ImmersiveFormat`: `NONE`, `DOLBY_ATMOS`, `DTS_X` |
+
+Each port reports independently. One Atmos source can leave three ports at once:
+
+| Port | `format` | `isPassthrough` | `channelMap` | `immersive` |
+|---|---|---|---|---|
+| EARC to an AVR | `MAT` | false | 7.1 bed | `DOLBY_ATMOS` |
+| SPDIF | `AC3` | false | 5.1 | `NONE` |
+| SPEAKERS (rendered on the TV) | `PCM_MULTICHANNEL` | false | 3.1.2 | `DOLBY_ATMOS` |
+
+A bitstream format with `DOLBY_ATMOS` means an external decoder renders the objects; a PCM format with `DOLBY_ATMOS` means the HAL rendered them.
+
+`DOLBY_ATMOS_SUPPORT` answers whether Atmos is possible with the device connected now; `OutputPortCapabilities.supportsDolbyAtmos` whether the port can ever carry it; `ActiveOutputFormat.immersive` whether it is being output.
 
 For ports without hot-plug detection (`SPDIF`, `SPEAKERS`, `COMPOSITE`), the HFP typically omits `CONNECTION_STATE` from `supportedProperties` — the port is treated as always connected and no events are fired. If a platform does declare `CONNECTION_STATE` for a non-hotplug port, it stays at `UNKNOWN`.
 
@@ -491,7 +518,7 @@ stateDiagram-v2
     CLOSING --> CLOSED
 ```
 
-Methods like `start()`, `stop()`, `flush(reset)`, and `signalEOS()` are valid only in specific states. Errors are returned if called out of sequence.
+Methods like `start()`, `stop()`, `flush(reset)`, and `signalEndOfStream()` are valid only in specific states. Calling one out of sequence throws `binder::Status EX_ILLEGAL_STATE`.
 
 ---
 
@@ -549,7 +576,7 @@ Declared in the HFP YAML:
 
 ## End-of-Stream and Error Handling
 
-* `signalEOS()` triggers end-of-stream processing for all inputs.
+* `signalEndOfStream()` triggers end-of-stream processing for all inputs.
 * `onError()` provides error propagation.
 * `flush(reset=true)` resets internal state, `flush(false)` discards buffered data only.
 * `signalDiscontinuity()` informs the HAL of PTS jumps or source switches.

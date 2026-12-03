@@ -46,20 +46,29 @@ cmake_minimum_required(VERSION 3.8)
 # For Yocto integration: export CC, CXX, CFLAGS, CXXFLAGS in recipe
 # Example: CC="${CC}" CXX="${CXX}" cmake ...
 
-# Append environment CFLAGS/CXXFLAGS to CMake flags if provided
+# Append environment CFLAGS/CXXFLAGS/LDFLAGS to CMake flags if provided.
+# FORCE writes the cache, so append only what is not already there: a
+# reconfigure of an existing build dir must not add the flags again.
+function(halif_append_env_flags var env_name doc)
+    string(FIND " ${${var}} " " $ENV{${env_name}} " _at)
+    if(_at EQUAL -1)
+        set(${var} "${${var}} $ENV{${env_name}}" CACHE STRING "${doc}" FORCE)
+    endif()
+endfunction()
+
 if(DEFINED ENV{CFLAGS})
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} $ENV{CFLAGS}" CACHE STRING "C compiler flags" FORCE)
+    halif_append_env_flags(CMAKE_C_FLAGS CFLAGS "C compiler flags")
     message(STATUS "Using CFLAGS from environment: $ENV{CFLAGS}")
 endif()
 
 if(DEFINED ENV{CXXFLAGS})
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} $ENV{CXXFLAGS}" CACHE STRING "C++ compiler flags" FORCE)
+    halif_append_env_flags(CMAKE_CXX_FLAGS CXXFLAGS "C++ compiler flags")
     message(STATUS "Using CXXFLAGS from environment: $ENV{CXXFLAGS}")
 endif()
 
 if(DEFINED ENV{LDFLAGS})
-    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} $ENV{LDFLAGS}" CACHE STRING "Linker flags" FORCE)
-    set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} $ENV{LDFLAGS}" CACHE STRING "Shared linker flags" FORCE)
+    halif_append_env_flags(CMAKE_EXE_LINKER_FLAGS LDFLAGS "Linker flags")
+    halif_append_env_flags(CMAKE_SHARED_LINKER_FLAGS LDFLAGS "Shared linker flags")
     message(STATUS "Using LDFLAGS from environment: $ENV{LDFLAGS}")
 endif()
 
@@ -254,6 +263,37 @@ endif()
 set(ENV{AIDL_VERSIONING_SKIP_DIR} "out,build")
 
 include("${HOST_AIDL_DIR}/CMakeLists.inc")
+
+# The toolchain registers <comp>-vcurrent-cpp for every component it loads,
+# including one that survives only as frozen snapshots (e.g. common). Such a
+# component has no current/ to generate from, so drop its current target. A
+# frozen snapshot must pin the versions it was built against; guessing one
+# here would link it against a dependency with a different ABI, so a frozen
+# snapshot that still imports <comp>@current stops the build.
+set(_aidl_targets_with_current)
+set(_no_current)
+foreach(_t IN LISTS aidl_targets)
+    if (_t MATCHES "^(.+)-vcurrent-cpp$")
+        set(_comp "${CMAKE_MATCH_1}")
+        if (NOT EXISTS "${CMAKE_SOURCE_DIR}/${_comp}/current/interface.yaml")
+            message(STATUS "No current/ for ${_comp}: skipping ${_t}")
+            list(APPEND _no_current ${_comp})
+            continue()
+        endif()
+    endif()
+    list(APPEND _aidl_targets_with_current ${_t})
+endforeach()
+set(aidl_targets ${_aidl_targets_with_current})
+
+foreach(_comp IN LISTS _no_current)
+    foreach(_t IN LISTS aidl_targets)
+        if ("${${_t}_deps}" MATCHES "(^| )${_comp}-vcurrent-cpp( |$)")
+            message(FATAL_ERROR "${_t} imports ${_comp}@current, but ${_comp} "
+                "has no current/. Pin the import in its interface.yaml to the "
+                "version it was built against.")
+        endif()
+    endforeach()
+endforeach()
 
 #######################################################################
 # Build interface libraries based on INTERFACE_TARGET and INTERFACE_VERSION

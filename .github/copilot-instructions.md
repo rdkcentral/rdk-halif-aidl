@@ -13,6 +13,8 @@ This codebase defines **RDK Hardware Abstraction Layer interfaces using Android 
 - Use development scripts (`build_binder.sh`, `build_interfaces.sh`) in production/Yocto builds
 - Use British English alternatives to UK English spelling in documentation
 
+**AI tool attribution:** do not allow it in a commit message or a PR, and do not add it to either. That means no "Generated with …" footer and no `Co-authored-by:` trailer naming an AI tool or an `anthropic.com` address. When reviewing a PR, flag any you find in its description or commits.
+
 **ALWAYS:**
 - Annotate all AIDL interfaces with `@VintfStability`
 - Use UK English spelling in comments and documentation
@@ -305,13 +307,9 @@ do_configure() {
 
 ## Cross-Module Dependencies
 
-### Common Types
+### Module-Local Types
 
-Import shared types from `common/current/com/rdk/hal/`:
-- `State.aidl`: Generic component states - **will be deprecated** in preference of each module defining its own State enum
-- `HALError.aidl`: Standard error codes - **will be deprecated** in favour of module-specific error handling
-- `PropertyValue.aidl`: Key-value property types
-- `AVSource.aidl`: Audio/video source definitions
+Every type a module uses is defined in that module's own package (`com.rdk.hal.<module>`), including `State`, `PropertyValue` and `AVSource`. No module imports a shared base package; where two modules need the same shape, each defines its own copy.
 
 ### Module Interdependencies
 
@@ -321,7 +319,6 @@ Complex modules reference each other via CMake:
 # Example from avbuffer/current/CMakeLists.txt
 set(AUDIO_DECODER_VERSION "current")
 set(VIDEO_DECODER_VERSION "current")
-set(COMMON_VERSION "current")
 ```
 
 ## Logging & Diagnostics
