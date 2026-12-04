@@ -94,9 +94,10 @@ class OnlyThePrCarriesTheClass(unittest.TestCase):
     def setUp(self):
         self.calls = []
         self.saved = {n: getattr(pie, n) for n in
-                      ("set_effect", "set_state", "apply_labels", "remove_owned_labels",
+                      ("set_effect", "clear_effect", "set_state", "apply_labels", "remove_owned_labels",
                        "moved_since_read", "mirror_milestone")}
         pie.set_effect = lambda proj, item, opt: self.calls.append(("field", opt))
+        pie.clear_effect = lambda proj, item: self.calls.append(("clear",))
         pie.set_state = lambda proj, item, val: self.calls.append(("state", val))
         pie.apply_labels = lambda *a: self.calls.append(("labels",)) or True
         pie.remove_owned_labels = lambda *a: self.calls.append(("labels",))
@@ -132,6 +133,19 @@ class OnlyThePrCarriesTheClass(unittest.TestCase):
     def test_issue_with_nothing_is_left_alone(self):
         self.assertIsNone(pie.sync_ticket(None, self.issue(["Interface Change"]), False, [], prefer=None))
         self.assertEqual(self.calls, [])
+
+    def test_issue_drops_a_class_its_pr_no_longer_has(self):
+        # The sync wrote Major from the PR; the PR's label is gone, so the issue is cleared.
+        report = []
+        self.assertEqual(pie.sync_ticket(None, self.issue([], field="Major", synced="Major"), False, report,
+                                         prefer=None), "changed")
+        self.assertEqual(self.calls, [("clear",), ("state", "")])
+        self.assertEqual(report, ["#7: field cleared (its PRs' class is gone)"])
+
+    def test_issue_keeps_a_class_set_on_the_board(self):
+        # Someone chose Major on the board (it differs from what the sync wrote): it stands.
+        self.assertIsNone(pie.sync_ticket(None, self.issue([], field="Major", synced=None), False, [], prefer=None))
+        self.assertNotIn(("clear",), self.calls)
 
     def test_pr_writes_no_label_to_its_issue_and_inherits_none(self):
         for labels in (["Major Change"], []):

@@ -662,9 +662,15 @@ def sync_ticket(project, ticket, dry_run, report, prefer=None):
 
 def issue_class(labels_class, field_class, synced, prefer):
     """(class, reason) for an issue's field: the strongest class of the PRs that close it, else
-    whatever its labels or the board last said. None leaves the field as it is."""
+    whatever its labels or the board last said. None leaves the field as it is; "" clears it.
+
+    A value this sync wrote (the field still equals the stored state) whose source is gone - no
+    classified PR and no class label - is cleared, so a PR losing its class does not leave its issue
+    on the old one. A value someone set on the board (it differs from the stored state) stands."""
     if prefer:
         return prefer, "from its PRs"
+    if labels_class is None and field_class and field_class == synced:
+        return "", "its PRs' class is gone"
     return resolve(labels_class, field_class, synced)
 
 
@@ -674,6 +680,16 @@ def sync_issue(project, ticket, item, labels_class, field_class, synced, dry_run
     winner, reason = issue_class(labels_class, field_class, synced, prefer)
     if winner is None or (winner == field_class and winner == synced):
         return None
+    if winner == "":
+        if not dry_run:
+            if moved_since_read(project, item, field_class, synced):
+                report.append(f"#{ticket['number']}: skipped, the item moved while the sweep ran")
+                return "skipped"
+            clear_effect(project, item["id"])
+            set_state(project, item["id"], "")
+            item["effect"], item["synced"] = None, None
+        report.append(f"#{ticket['number']}: field cleared ({reason})")
+        return "changed"
     if not dry_run:
         if moved_since_read(project, item, field_class, synced):
             report.append(f"#{ticket['number']}: skipped, the item moved while the sweep ran")
@@ -871,6 +887,8 @@ def cmd_sync_item(args):
           repository(owner:$owner,name:$name){
             issueOrPullRequest(number:$number){
               ... on Issue{ id number milestone{ id title } labels(first:50){nodes{name}}
+                closedByPullRequestsReferences(first:50,includeClosedPrs:true){
+                  nodes{ state labels(first:50){nodes{name}} } }
                 projectItems(first:20,includeArchived:false){nodes{ %(item)s }} }
               ... on PullRequest{ id number milestone{ id title } labels(first:50){nodes{name}}
                 %(links)s
@@ -892,6 +910,9 @@ def cmd_sync_item(args):
     # --labels-win: the caller's labels are the decision (release.sh after a cut),
     # so a board value that differs is repaired, never adopted.
     own = class_of([n["name"] for n in ticket["labels"]["nodes"]]) if args.labels_win else None
+    if "closingIssuesReferences" not in ticket:
+        # An issue synced directly takes its PRs' class, as it does when one of its PRs is synced.
+        own = strongest_class(ticket) or own
     # A skipped sync exits non-zero: with no scheduled sweep to retry it, the
     # caller (merge_pr.sh, release.sh) has to know the work is incomplete.
     if sync_ticket(project, ticket, args.dry_run, report, prefer=own) == "skipped":
