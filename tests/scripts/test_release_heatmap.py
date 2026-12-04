@@ -174,7 +174,7 @@ class Render(unittest.TestCase):
                                       "labels": {"nodes": [{"name": "Minor Change"}]}}]), set(), "2026-11-03", None)
         page = rh.render([one, two], [{"title": "0.24.0", "due": "2026-11-30T00:00:00Z"},
                                       {"title": "0.25.0", "due": "2026-12-31T00:00:00Z"}], "now", root=EMPTY)
-        self.assertIn("| 🔴 🟧 panel |", page)   # one Major PR anywhere in the row makes the component amber
+        self.assertIn("| 🔴 🟪 panel |", page)   # not on develop here, so new: purple, whatever its PRs
 
     def test_an_unclassified_pr_is_not_green(self):
         def t(n, *effects):
@@ -309,6 +309,23 @@ class Render(unittest.TestCase):
         self.assertEqual(rh.cell_colour([doc]), "🟩")            # Wi-Fi: one documentation issue
         self.assertEqual(rh.cell_colour([doc, iface]), "⬜")      # an interface issue could still break
         self.assertEqual(rh.cell_colour([]), "")                  # no open ticket: no square
+
+    def test_an_unreleased_component_is_all_new_interface(self):
+        root = tmpdir()
+        for d, v in (("vsi/wifi", "0.0.0.1"), ("panel", "0.2.0.1")):
+            os.makedirs(os.path.join(root, d))
+            with open(os.path.join(root, d, "metadata.yaml"), "w") as fh:
+                fh.write("component: %s\nversion: %s\nstatus: RED\n" % (d, v))
+        self.assertTrue(rh.new_interface("vsi/wifi", root))
+        self.assertTrue(rh.new_interface("crypto", root))          # not on develop yet
+        self.assertFalse(rh.new_interface("panel", root))
+        self.assertFalse(rh.new_interface("(infrastructure)", root))
+        doc = {"number": 63, "url": "u63", "score": 0, "open_prs": [], "kind": "documentation"}
+        self.assertEqual(rh.cell_colour([doc], new=True), "🟪")
+        self.assertEqual(rh.cell_colour([doc]), "🟩")
+        c = rh.cell([doc], new=True)
+        self.assertTrue(c.startswith("🟪<br>"))
+        self.assertIn("#63 Interface Change", c)                  # the documentation is the interface
 
     def test_age_text_for_the_backlog_page(self):
         self.assertEqual([rh.age_text(d) for d in (3, 20, 400, 365)], ["3d", "2w", "1y+", "1y"])
@@ -455,7 +472,7 @@ class Render(unittest.TestCase):
                           set(), "2026-11-03", None)
         page = rh.render([one, two], [{"title": "0.24.0", "due": None}], "now", root=EMPTY)
         self.assertEqual(page.count("](u2)"), 1)
-        self.assertIn("| 🔴 ⬜ audiosink |  | ⬜<br>[", page)
+        self.assertIn("| 🔴 🟪 audiosink |  | 🟪<br>[", page)
         self.assertNotIn("| videosink |", page)
         self.assertNotIn("several components) |", page)
         totals = [int(l.rsplit("|", 2)[1]) for l in page.splitlines()
@@ -512,7 +529,7 @@ class Priorities(unittest.TestCase):
                         set(), "2026-11-03", None)
         page = rh.render([t], [{"title": "0.24.0", "due": None}], "now", sections=SECTIONS,
                          components=["panel", "videosink"], root=EMPTY)
-        self.assertIn("| 🔴 ⬜ Video Sink |  | ⬜<br>[![#4", page)
+        self.assertIn("| 🔴 🟪 Video Sink |  | 🟪<br>[![#4", page)
         self.assertIn("| 🔴 Panel |  | · | 0 |", page)
 
     def test_row_heading_has_the_component_version(self):
@@ -801,7 +818,7 @@ class MetadataPriority(unittest.TestCase):
         self.assertIn("| General documentation |", page)
         t = rh.classify(issue(9, labels=["component:crypto"], milestone="0.24.0"), set(), "2026-11-03", None)
         page = rh.render([t], [{"title": "0.24.0", "due": None}], "now", sections=secs, components=["panel"], root=EMPTY)
-        self.assertIn("| 🔴 ⬜ Crypto |  | ⬜<br>[![#9", page.split("## P3")[1])
+        self.assertIn("| 🔴 🟪 Crypto |  | 🟪<br>[![#9", page.split("## P3")[1])
 
     def test_rows_with_no_directory_are_p1(self):
         # Repo-wide work, and halcompat which has no directory, are P1 (#1053).

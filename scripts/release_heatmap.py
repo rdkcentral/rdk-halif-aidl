@@ -831,7 +831,8 @@ def legend():
             "never its change class: that is known only once a PR's code is compared, so the letter is on "
             "the PR (↳)." % shield("T P1", "#n", ISSUE_KIND["Interface Change"], NEEDS_TRIAGE[2]) +
             "\n\nSquares are the coming changes, from the open issues and their PRs: 🟧 a Major or CR-Major PR is open · "
-            "🟪 a New Interface PR is open · 🟩 every change is known to be compatible · "
+            "🟪 a new interface is coming: a New Interface PR is open, or the component is not yet released "
+            "(version 0.0.x.x, or not on develop), so all its work, documentation included, is new · 🟩 every change is known to be compatible · "
             "⬜ an effect is not known yet (an interface issue with no PR, or a PR not classified), so it could "
             "still be a break · no square: no open ticket. "
             "On a component it covers the whole row, on a cell just that due date. "
@@ -839,11 +840,21 @@ def legend():
             "or not yet on develop.")
 
 
-def row_marker(tickets):
+def new_interface(row, root=ROOT):
+    """Whether the row is a component not yet released: no metadata.yaml on develop (Crypto), or a
+    version still at 0.0.x.x (FFV, RF4CE, every VSI component). All its work is a new interface,
+    documentation included: for VSI the documentation is the interface."""
+    if row.startswith("("):
+        return False
+    version = metadata(row, root).get("version")
+    return not version or version.startswith("0.0.")
+
+
+def row_marker(tickets, new=False):
     """The component's own marker, from every open PR in its row: 🟧 a major change is coming,
     🟪 a new interface is, 🟩 only compatible changes are, ⬜ a PR has no class yet, nothing when no
     PR is open."""
-    colour = cell_colour(tickets)
+    colour = cell_colour(tickets, new)
     return colour + " " if colour else ""
 
 
@@ -860,7 +871,7 @@ def coming_effects(tickets):
     return out
 
 
-def cell_colour(tickets):
+def cell_colour(tickets, new=False):
     """The coming change, as a square: 🟧 when any open PR is breaking; ⬜ when an effect is not known
     yet (an interface issue with no PR, or a PR with no class), as it could be a break; 🟪 when a PR
     adds a new interface; 🟩 when every change is known to be compatible; no square with no open
@@ -868,6 +879,8 @@ def cell_colour(tickets):
     effects = coming_effects(tickets)
     if not effects:
         return ""
+    if new:   # a component not yet released: nothing it changes can break anyone
+        return "🟪"
     if any(e in BREAKING for e in effects):
         return "🟧"
     if not all(e in pie.PRECEDENCE and e != UNCLASSIFIED for e in effects):
@@ -875,14 +888,17 @@ def cell_colour(tickets):
     return "🟪" if "New Interface" in effects else "🟩"
 
 
-def cell(tickets):
-    """Every ticket in the cell as a class badge, most urgent first."""
+def cell(tickets, new=False):
+    """Every ticket in the cell as a class badge, most urgent first. In a component not yet released
+    every issue is new-interface work, so a documentation issue there shows as an interface change."""
     if not tickets:
         return "·"
+    if new:
+        tickets = [dict(t, kind="Interface Change") for t in tickets]
     ranked = sorted(tickets, key=lambda t: (-t["score"], t["number"]))
     # An issue with a PR takes a line of its own, so its PR can only belong to it.
     body = flow([ticket(t) for t in ranked], [bool(t["open_prs"]) for t in ranked])
-    colour = cell_colour(tickets)
+    colour = cell_colour(tickets, new)
     return "%s<br>%s" % (colour, body) if colour else body
 
 
@@ -996,8 +1012,9 @@ def render(tickets, milestones, generated, project_title="halif_aidl", sections=
         for r in sec["rows"]:
             row = [t for t in tickets if row_of(t, rank) == r["row"]]
             in_sec += row
-            lines.append(md_row([status_marker(r["row"], root) + row_marker(row) + row_heading(r["row"], r["name"], root), devices_of(r["row"], root)] + [
-                cell([t for t in row if column_of(t, due) == c]) for c in cols] + [str(len(row))]))
+            new = new_interface(r["row"], root)
+            lines.append(md_row([status_marker(r["row"], root) + row_marker(row, new) + row_heading(r["row"], r["name"], root), devices_of(r["row"], root)] + [
+                cell([t for t in row if column_of(t, due) == c], new) for c in cols] + [str(len(row))]))
         lines.append(md_row(["**Tickets**", ""] + ["**%d**" % sum(1 for t in in_sec if column_of(t, due) == c)
                                                   for c in cols] + ["**%d**" % len(in_sec)]))
 
