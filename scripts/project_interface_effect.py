@@ -660,47 +660,66 @@ def sync_ticket(project, ticket, dry_run, report, prefer=None):
     return None
 
 
-def issue_class(labels_class, field_class, synced, prefer):
-    """(class, reason) for an issue's field: the strongest class of the PRs that close it, else
-    whatever its labels or the board last said. None leaves the field as it is; "" clears it.
+# The stored state of an issue value taken from its PRs carries this mark, so a later sync can
+# tell it from one someone chose on the board, which must stand however many syncs run.
+FROM_PRS = " (from its PRs)"
 
-    A value this sync wrote (the field still equals the stored state) whose source is gone - no
-    classified PR and no class label - is cleared, so a PR losing its class does not leave its issue
-    on the old one. A value someone set on the board (it differs from the stored state) stands."""
+
+def issue_pr_class(issue_id):
+    """The strongest class of the open and merged PRs that close the issue, read now: the sweep's
+    own PR list holds only PRs in scope, so an issue's PR in a finished release is not in it."""
+    node = gql(
+        """
+        query($id:ID!){ node(id:$id){ ... on Issue{
+          closedByPullRequestsReferences(first:50,includeClosedPrs:true){
+            nodes{ state labels(first:50){nodes{name}} } } } } }
+        """,
+        {"id": issue_id},
+    )["node"]
+    return strongest_class(node or {})
+
+
+def issue_class(ticket, labels_class, field_class, synced, prefer):
+    """(class, reason, state) for an issue's field: the strongest class of the PRs that close it,
+    else whatever its labels or the board last said. A class of None leaves the field as it is;
+    "" clears it. `state` is what to store, marked when the value came from the PRs.
+
+    A value taken from the PRs whose PRs no longer have a class (checked against the issue's own
+    PRs, not only those in the sweep) is cleared. A value someone chose on the board is never
+    marked, so it stands."""
     if prefer:
-        return prefer, "from its PRs"
-    if labels_class is None and field_class and field_class == synced:
-        return "", "its PRs' class is gone"
-    return resolve(labels_class, field_class, synced)
+        return prefer, "from its PRs", prefer + FROM_PRS
+    from_prs = bool(synced) and synced.endswith(FROM_PRS)
+    plain = synced[: -len(FROM_PRS)] if from_prs else synced
+    if from_prs and labels_class is None and field_class == plain:
+        now = issue_pr_class(ticket["id"])
+        if now:
+            return now, "from its PRs", now + FROM_PRS
+        return "", "its PRs' class is gone", ""
+    winner, reason = resolve(labels_class, field_class, plain)
+    return winner, reason, winner
 
 
 def sync_issue(project, ticket, item, labels_class, field_class, synced, dry_run, report, prefer):
     """Set an issue's field; never its labels (#1053). The change class is the PR's: an issue
     says only Interface Change or documentation, and its field shows its PRs' class."""
-    winner, reason = issue_class(labels_class, field_class, synced, prefer)
-    if winner is None or (winner == field_class and winner == synced):
+    winner, reason, state = issue_class(ticket, labels_class, field_class, synced, prefer)
+    if winner is None or (winner == (field_class or "") and state == (synced or "")):
         return None
-    if winner == "":
-        if not dry_run:
-            if moved_since_read(project, item, field_class, synced):
-                report.append(f"#{ticket['number']}: skipped, the item moved while the sweep ran")
-                return "skipped"
-            clear_effect(project, item["id"])
-            set_state(project, item["id"], "")
-            item["effect"], item["synced"] = None, None
-        report.append(f"#{ticket['number']}: field cleared ({reason})")
-        return "changed"
     if not dry_run:
         if moved_since_read(project, item, field_class, synced):
             report.append(f"#{ticket['number']}: skipped, the item moved while the sweep ran")
             return "skipped"
-        if winner != field_class:
+        if winner == "":
+            clear_effect(project, item["id"])
+        elif winner != field_class:
             set_effect(project, item["id"], winner)
-        set_state(project, item["id"], winner)
-        item["effect"], item["synced"] = {"name": winner}, {"text": winner}
-    if winner == field_class:
+        set_state(project, item["id"], state)
+        item["effect"] = {"name": winner} if winner else None
+        item["synced"] = {"text": state} if state else None
+    if winner == (field_class or ""):
         return None
-    report.append(f"#{ticket['number']}: field->{winner} ({reason})")
+    report.append(f"#{ticket['number']}: " + (f"field->{winner}" if winner else "field cleared") + f" ({reason})")
     return "changed"
 
 

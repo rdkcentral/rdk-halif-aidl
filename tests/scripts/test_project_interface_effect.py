@@ -94,10 +94,12 @@ class OnlyThePrCarriesTheClass(unittest.TestCase):
     def setUp(self):
         self.calls = []
         self.saved = {n: getattr(pie, n) for n in
-                      ("set_effect", "clear_effect", "set_state", "apply_labels", "remove_owned_labels",
+                      ("set_effect", "clear_effect", "set_state", "apply_labels", "issue_pr_class", "remove_owned_labels",
                        "moved_since_read", "mirror_milestone")}
         pie.set_effect = lambda proj, item, opt: self.calls.append(("field", opt))
         pie.clear_effect = lambda proj, item: self.calls.append(("clear",))
+        self.live = None   # the class the issue's own PRs have, read live
+        pie.issue_pr_class = lambda issue_id: self.live
         pie.set_state = lambda proj, item, val: self.calls.append(("state", val))
         pie.apply_labels = lambda *a: self.calls.append(("labels",)) or True
         pie.remove_owned_labels = lambda *a: self.calls.append(("labels",))
@@ -118,7 +120,7 @@ class OnlyThePrCarriesTheClass(unittest.TestCase):
         report = []
         self.assertEqual(pie.sync_ticket(None, self.issue(["Interface Change"]), False, report, prefer="Major"),
                          "changed")
-        self.assertEqual(self.calls, [("field", "Major"), ("state", "Major")])
+        self.assertEqual(self.calls, [("field", "Major"), ("state", "Major (from its PRs)")])
         self.assertEqual(report, ["#7: field->Major (from its PRs)"])
 
     def test_issue_board_edit_writes_no_label(self):
@@ -135,17 +137,27 @@ class OnlyThePrCarriesTheClass(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
     def test_issue_drops_a_class_its_pr_no_longer_has(self):
-        # The sync wrote Major from the PR; the PR's label is gone, so the issue is cleared.
+        # The sync wrote Major from the PRs; they no longer have a class, so the issue is cleared.
         report = []
-        self.assertEqual(pie.sync_ticket(None, self.issue([], field="Major", synced="Major"), False, report,
-                                         prefer=None), "changed")
+        self.assertEqual(pie.sync_ticket(None, self.issue([], field="Major", synced="Major (from its PRs)"), False,
+                                         report, prefer=None), "changed")
         self.assertEqual(self.calls, [("clear",), ("state", "")])
         self.assertEqual(report, ["#7: field cleared (its PRs' class is gone)"])
 
-    def test_issue_keeps_a_class_set_on_the_board(self):
-        # Someone chose Major on the board (it differs from what the sync wrote): it stands.
-        self.assertIsNone(pie.sync_ticket(None, self.issue([], field="Major", synced=None), False, [], prefer=None))
+    def test_sweep_does_not_clear_a_class_from_a_pr_out_of_scope(self):
+        # The sweep holds only PRs in scope; the issue's merged PR in a finished release still counts.
+        self.live = "Major"
+        self.assertIsNone(pie.sync_ticket(None, self.issue([], field="Major", synced="Major (from its PRs)"),
+                                          False, [], prefer=None))
         self.assertNotIn(("clear",), self.calls)
+
+    def test_issue_keeps_a_class_set_on_the_board_across_syncs(self):
+        # Someone chose Major on the board: it is stored unmarked, so later syncs leave it.
+        item = self.issue([], field="Major", synced=None)
+        for _ in range(3):
+            pie.sync_ticket(None, item, False, [], prefer=None)
+        self.assertNotIn(("clear",), self.calls)
+        self.assertEqual(item["projectItems"]["nodes"][0]["synced"], {"text": "Major"})
 
     def test_pr_writes_no_label_to_its_issue_and_inherits_none(self):
         for labels in (["Major Change"], []):
