@@ -25,7 +25,10 @@ Worked on before everything else.
 
 | Component | Label | Priority | Scope |
 | --- | --- | --- | --- |
+| Device Info | `component:deviceinfo` | P0 | Limited-impact issues. |
+| HDMI Output | `component:hdmioutput` | P0 | Every open ticket, as soon as possible: needed for platform qualification. |
 | HDMI-CEC | `component:hdmicec` | P0 | The first module SoC vendors bring up: every open ticket on it is cleared first. |
+| Plane Control | `component:planecontrol` | P0 | Graphics and video plane composition for HDMI output. |
 
 ## P1 – Critical priority
 
@@ -39,13 +42,9 @@ Worked on after P0.
 | AV Buffer | `component:avbuffer` | P1 | — |
 | AV Clock (Audio Sync, Video Sync) | `component:avclock` | P1 | Audio and video synchronisation. |
 | Boot | `component:boot` | P1 | Few issues, none significant. |
-| Common | `component:common` | P1 | Structural changes, including dissolving Common, because they can affect every HAL. |
-| Device Info | `component:deviceinfo` | P1 | Limited-impact issues. |
 | DRM | `component:drm` | P1 | Needs further technical discussion. |
 | Firmware Update | `component:firmwareupdate` | P1 | — |
-| HDMI Output | `component:hdmioutput` | P1 | Every open ticket, as soon as possible: needed for platform qualification. |
 | Indicator | `component:indicator` | P1 | — |
-| Plane Control | `component:planecontrol` | P1 | Graphics and video plane composition for HDMI output. |
 | Ring Buffer | `component:ringbuffer` | P1 | — |
 | Sensor (Motion, Thermal) | `component:motion_sensor` `component:thermal_sensor` | P1 | — |
 | Video Decoder | `component:videodecoder` | P1* | Important to the core delivery. |

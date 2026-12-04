@@ -31,7 +31,7 @@ version: 0.2.1.0
 status: GREEN
 description: "HDMI output port configuration and display control"
 type: SOC
-priority: P1
+priority: P0
 devices: [stb]
 
 # lifecycle - 14+5 review cycle dates                                    [pr_cycle.sh]

@@ -509,9 +509,11 @@ class Priorities(unittest.TestCase):
         self.assertEqual([s["priority"] for s in secs], ["P0", "P1", "P2", "P3"])
         rank = rh.rank_of(secs)
         self.assertEqual(rank["hdmicec"], 0)   # the first module SoC vendors bring up
-        self.assertEqual((rank["drm"], rank["avclock"], rank["hdmioutput"]), (1, 1, 1))
+        self.assertEqual((rank["drm"], rank["avclock"]), (1, 1))
+        self.assertEqual((rank["hdmioutput"], rank["planecontrol"], rank["deviceinfo"]), (0, 0, 0))
+        self.assertNotIn("common", rank)   # retired: not on the heatmap
         self.assertEqual((rank["bootreason"], rank["vsi/abstractfilesystem"], rank["sensor"]), (1, 3, 1))
-        self.assertEqual((rank["panel"], rank["(documentation)"], rank["(infrastructure)"], rank["deviceinfo"]), (3, 1, 1, 1))
+        self.assertEqual((rank["panel"], rank["(documentation)"], rank["(infrastructure)"]), (3, 1, 1))
         self.assertTrue(all(s["about"] for s in secs))
         # The HAL architecture documentation row has no label, so it is no heatmap row.
         self.assertNotIn("HAL architecture documentation", [r["name"] for s in secs for r in s["rows"]])

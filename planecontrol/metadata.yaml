@@ -31,7 +31,7 @@ version: 0.3.0.0
 status: GREEN
 description: "Graphics and video plane composition control"
 type: SOC
-priority: P1
+priority: P0
 devices: [stb, tv]
 
 # lifecycle - 14+5 review cycle dates                                    [pr_cycle.sh]
