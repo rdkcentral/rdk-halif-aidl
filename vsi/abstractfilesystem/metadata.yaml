@@ -24,7 +24,7 @@
 # type        - Responsibility: SOC or OEM                                [manual]
 component: abstractfilesystem
 version: 0.0.0.1
-status: AMBER
+status: RED
 description: "Abstract file system interface and storage abstraction"
 type: OEM
 

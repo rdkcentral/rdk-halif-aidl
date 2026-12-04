@@ -24,7 +24,7 @@
 # type        - Responsibility: SOC or OEM                                [manual]
 component: wifi
 version: 0.0.0.1
-status: AMBER
+status: RED
 description: "Wi-Fi driver integration and network management"
 type: OEM
 
