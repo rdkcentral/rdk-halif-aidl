@@ -33,7 +33,6 @@ package com.rdk.hal.audiomixer;
  *           stay outside the audiomixer HAL.
  *
  * @author    Gerald Weatherup
- * @copyright Copyright 2026 RDK Management
  */
 @VintfStability
 @Backing(type = "int")
