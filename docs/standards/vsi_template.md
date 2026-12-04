@@ -2,7 +2,7 @@
 
 > **Using this template**: copy into `vsi/<component>/current/docs/<component>.md`, delete every blockquote like this one, and delete any section that genuinely does not apply — do not leave it with "N/A". Requirement IDs, the upstream baseline table, the dependency table and at least one diagram are mandatory in every VSI specification.
 >
-> A Vendor System Interface is not a HALIF interface. If the component you are specifying is an AIDL service, use [Interface Template](interface_template.md) instead. A VSI component specifies an existing Linux subsystem, daemon or library that the vendor supplies, and the contract a vendor must meet when supplying it.
+> A Vendor System Interface is not a HALIF interface. If the component you are specifying is an AIDL service, use [Interface Template](../standards/interface_template.md) instead. A VSI component specifies an existing Linux subsystem, daemon or library that the vendor supplies, and the contract a vendor must meet when supplying it.
 
 ## Document History
 
@@ -28,7 +28,7 @@
 ## Related Pages
 
 !!! tip "Related Pages"
-    - [Third-Party Build Integration](build_integration.md)
+    - [Third-Party Build Integration](../standards/build_integration.md)
     - [Module Boot Sequence](../vsi/boot_sequence/current/module_boot_sequence.md)
 
 ## Purpose
@@ -205,7 +205,7 @@ sequenceDiagram
 
 ## Build and Packaging
 
-> Defer the mechanics to [Third-Party Build Integration](build_integration.md); state here only what is specific to this component.
+> Defer the mechanics to [Third-Party Build Integration](../standards/build_integration.md); state here only what is specific to this component.
 
 - Layer and mount point the component is delivered into, and its module directory.
 - Recipes or build files the vendor supplies, and the build options this specification requires.
