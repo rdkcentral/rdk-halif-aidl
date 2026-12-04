@@ -18,23 +18,40 @@
 # * SPDX-License-Identifier: Apache-2.0
 # */
 
-# The tests CI runs, and only these. A test placed in this folder is not run
-# by CI until it is listed here; build tests belong in tests/test.sh, which is
-# run by hand on pull requests that change the build (#1118).
+# The tests CI runs, and only these, in two groups:
+#   change-class  the classifier and label rules; needs the aidl compiler
+#                 (.github/workflows/pr-change-class.yml)
+#   tools         release.sh, the heatmap, docs hooks and label setup; needs
+#                 nothing built (.github/workflows/scripts-tests.yml)
+# A test placed in this folder is not run by CI until it is listed here.
+# Build tests belong in tests/test.sh, run by hand on pull requests that
+# change the build (#1118).
 
 set -euo pipefail
 cd "$(dirname "$0")"
 
-tests=(
-    test_aidl_compat
-    test_change_class_labels
-    test_changelog_entries
-    test_docs_hooks
-    test_project_interface_effect
-    test_release_heatmap
-    test_release_notes_table
-    test_release_runbook_checks
-    test_setup_labels
-)
+case "${1:-}" in
+    change-class)
+        tests=(
+            test_aidl_compat
+            test_change_class_labels
+            test_project_interface_effect
+        )
+        ;;
+    tools)
+        tests=(
+            test_changelog_entries
+            test_docs_hooks
+            test_release_heatmap
+            test_release_notes_table
+            test_release_runbook_checks
+            test_setup_labels
+        )
+        ;;
+    *)
+        echo "usage: $0 change-class|tools" >&2
+        exit 2
+        ;;
+esac
 
 python3 -m unittest -v "${tests[@]}"

@@ -55,10 +55,11 @@ jobs:
             ./build_binder.sh
           fi
 
-      # Only the tests listed in ci_tests.sh run here; build tests belong in
+      # Only the change-class tests listed in ci_tests.sh run here; the
+      # tooling tests have their own workflow, and build tests belong in
       # tests/test.sh, run by hand (#1118).
       - name: "Test the classifier"
-        run: tests/scripts/ci_tests.sh
+        run: tests/scripts/ci_tests.sh change-class
 
       # The checkout is the pull request merged onto the base branch as it is
       # now; its first parent is that base. pull_request.base.sha is not: it

@@ -1,0 +1,33 @@
+name: "Scripts — unit tests"
+
+# Unit tests for the repository's tooling: release.sh (changelog, release
+# notes table, runbook checks), the release heatmap, the docs build hooks and
+# setup_labels.sh. They need nothing built, so they run on their own, only
+# when that tooling or its tests change. The change-class tests run in
+# pr-change-class.yml; build tests belong in tests/test.sh (#1118).
+#
+# Safe on `pull_request`: read-only token, no secrets.
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    paths:
+      - "release.sh"
+      - "scripts/**"
+      - "docs/scripts/**"
+      - "tests/scripts/**"
+      - ".github/workflows/scripts-tests.yml"
+
+jobs:
+  test:
+    name: "Tooling unit tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: "Run the tooling tests"
+        run: tests/scripts/ci_tests.sh tools
