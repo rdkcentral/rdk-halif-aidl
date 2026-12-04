@@ -232,6 +232,9 @@ nav:
       - Interface Version Alignment: whitepapers/interface_version_alignment.md
       - Client Usage of Stable AIDL: whitepapers/client_usage_of_stable_aidl.md
       - Right Format for the Right Job: whitepapers/right_format_right_job.md
+      - The Brick Model: whitepapers/brick_model.md
+      - 'The Brick Model: Open Source': whitepapers/brick_model_open_source.md
+      - 'The Brick Model: Test Strategy': whitepapers/brick_model_test_strategy.md
     - Filing an Issue: external_content/ut-core-wiki/1.2.-Standards:-Issue-Description-Guideline.md
     - FAQ:
       - Python Development: external_content/ut-core-wiki/FAQ:-Comparing-Python-Development-Platforms.md
