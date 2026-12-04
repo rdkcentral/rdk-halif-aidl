@@ -93,9 +93,13 @@ UNCLASSIFIED = "PR not classified yet"   # an open PR with no change class
 # otherwise an interface. Neither is a change class: the PR's code decides whether an interface
 # change is Major, Minor or New Interface.
 ISSUE_KIND = {"Interface Change": "c5def5", "documentation": "0075ca"}
-# An issue labelled Triage waits on a decision before work starts: its badge carries a T, in the
+# An issue labelled Triage waits on a decision before work starts: a T leads its badge, in the
 # label's GitHub colour, so it stands out wherever it sits.
 NEEDS_TRIAGE = ("Triage", "T", "4d23df")
+# The issue's Priority on the board, in the board option's colour (RED, ORANGE, BLUE, GRAY), so the
+# badge reads as the board does; P? when it has none.
+PRIORITY_COLOUR = {"P0": "cf222e", "P1": "bc4c00", "P2": "0969da", "P3": "6e7781"}
+NO_PRIORITY = ("P?", "d0d7de")
 # Change class -> badge letter and colour; the order is the legend's.
 BADGE = {"Major": ("M", "d73a4a"), "CR-Major": ("CR", "8b0000"), "New Interface": ("NI", "8250df"),
          "Minor": ("m", "0969da"), "BugFix": ("B", "1a7f37"), "Documentation": ("D", "6e7781"),
@@ -748,16 +752,19 @@ def ticket_class(t):
 
 
 def badge(t):
-    """The issue as a badge: its number, coloured by what it changes: documentation, or else an
-    interface. An issue never shows a change class: the class is known only once a PR's code is
+    """The issue as a badge: its priority, in the board's colour for it, then its number, coloured by
+    what it changes: documentation, or else an interface. A T leads it, in purple, when it needs
+    triage. An issue never shows a change class: the class is known only once a PR's code is
     compared, so only the PR badge below carries it (#1053)."""
     kind = t.get("kind") or "Interface Change"
     number = "#%d" % t["number"]
-    if t.get("triage"):   # needs triage: a T beside the number, which keeps its kind's colour
-        _label, letter, colour = NEEDS_TRIAGE
-        return "[![%s %s, needs triage](%s)](%s)" % (number, kind, shield(number, letter, colour, ISSUE_KIND[kind]),
-                                                     t["url"])
-    return "[![%s %s](%s)](%s)" % (number, kind, shield(number, None, ISSUE_KIND[kind]), t["url"])
+    priority = t.get("priority")
+    lead, lead_colour = (priority, PRIORITY_COLOUR[priority]) if priority in PRIORITY_COLOUR else NO_PRIORITY
+    alt = "%s %s, %s" % (number, kind, priority if lead != NO_PRIORITY[0] else "not prioritised")
+    if t.get("triage"):
+        lead, lead_colour = "%s %s" % (NEEDS_TRIAGE[1], lead), NEEDS_TRIAGE[2]
+        alt += ", needs triage"
+    return "[![%s](%s)](%s)" % (alt, shield(lead, number, ISSUE_KIND[kind], lead_colour), t["url"])
 
 
 def class_letter(effect):
@@ -794,11 +801,14 @@ def legend():
     states = " ".join("![PR %s](%s)" % (PR_STATE[k][0], shield("↳PR", *PR_STATE[k])) for k in OPEN)
     return (classes + "\n\nPR: " + states + " (open: review needed). "
             "A PR sits under the issue it resolves; one resolving several issues is shown under each." +
-            "\n\nIssue: " + " ".join("![%s](%s)" % (k, shield("#n", k, c)) for k, c in ISSUE_KIND.items()) +
+            "\n\nIssue: its priority on the board, then its number. Priority: " +
+            " ".join("![%s](%s)" % (p, shield(p, None, c)) for p, c in PRIORITY_COLOUR.items()) +
+            " ![not prioritised](%s) none set. Number: " % shield(NO_PRIORITY[0], None, NO_PRIORITY[1]) +
+            " ".join("![%s](%s)" % (k, shield("#n", k, c)) for k, c in ISSUE_KIND.items()) +
             " (an issue not labelled documentation changes an interface). "
             "![needs triage](%s) labelled Triage: a decision is needed before work starts. An issue shows what it changes, "
             "never its change class: that is known only once a PR's code is compared, so the letter is on "
-            "the PR (↳)." % shield("#n", NEEDS_TRIAGE[1], NEEDS_TRIAGE[2], ISSUE_KIND["Interface Change"]) +
+            "the PR (↳)." % shield("T P1", "#n", ISSUE_KIND["Interface Change"], NEEDS_TRIAGE[2]) +
             "\n\n🟧 a Major or CR-Major PR is open · 🟩 only compatible PRs are open · "
             "⬜ a PR is open but not classified yet · no marker: no PR yet. "
             "On a component it covers the whole row, on a cell just that due date. "
