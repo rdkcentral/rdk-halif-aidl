@@ -92,7 +92,7 @@ UNCLASSIFIED = "PR not classified yet"   # an open PR with no change class
 # What an issue changes, in its label's own colour on GitHub: documentation when labelled so,
 # otherwise an interface. Neither is a change class: the PR's code decides whether an interface
 # change is Major, Minor or New Interface.
-ISSUE_KIND = {"Interface Change": "c5def5", "documentation": "0075ca"}
+ISSUE_KIND = {"Interface Change": "fbca04", "documentation": "c2e0c6"}
 # An issue labelled Triage waits on a decision before work starts: a T leads its badge, in the
 # label's GitHub colour, so it stands out wherever it sits.
 NEEDS_TRIAGE = ("Triage", "T", "4d23df")

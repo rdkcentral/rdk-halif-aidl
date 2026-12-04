@@ -140,7 +140,7 @@ class Render(unittest.TestCase):
         page = rh.render([t1, t2, t3], [{"title": "0.24.0", "due": None}], "now")
         # An issue shows its number only, whatever its PR or its own labels say (#1053).
         for n in (1, 2, 3):
-            self.assertIn("[![#%d Interface Change, not prioritised](https://img.shields.io/badge/P%%3F-%%23%d-c5def5"
+            self.assertIn("[![#%d Interface Change, not prioritised](https://img.shields.io/badge/P%%3F-%%23%d-fbca04"
                           "?labelColor=d0d7de)](u%d)" % (n, n, n), page)
         self.assertNotIn("https://img.shields.io/badge/%231-M", page)
         self.assertNotIn("no change class", page)
@@ -186,40 +186,40 @@ class Render(unittest.TestCase):
     def test_an_unclassified_pr_leaves_its_ticket_unclassified(self):
         t = {"number": 4, "url": "u4", "effect": "Minor", "open_prs": [{"effect": None}]}
         self.assertIsNone(rh.ticket_class(t))
-        self.assertEqual(rh.badge(t), "[![#4 Interface Change, not prioritised](https://img.shields.io/badge/P%3F-%234-c5def5?labelColor=d0d7de)](u4)")
+        self.assertEqual(rh.badge(t), "[![#4 Interface Change, not prioritised](https://img.shields.io/badge/P%3F-%234-fbca04?labelColor=d0d7de)](u4)")
 
     def test_an_issue_without_a_pr_has_no_class(self):
         # Only a PR sets the class (#1053): the issue's own label or board field never does.
         t = {"number": 5, "url": "u5", "effect": "Major", "open_prs": []}
         self.assertIsNone(rh.ticket_class(t))
-        self.assertEqual(rh.badge(t), "[![#5 Interface Change, not prioritised](https://img.shields.io/badge/P%3F-%235-c5def5?labelColor=d0d7de)](u5)")
+        self.assertEqual(rh.badge(t), "[![#5 Interface Change, not prioritised](https://img.shields.io/badge/P%3F-%235-fbca04?labelColor=d0d7de)](u5)")
         self.assertNotIn("not classified", rh.badge(t))
 
     def test_an_issue_is_coloured_by_what_it_changes(self):
-        for labels, alt, colour in ((["Interface Change", "component:panel"], "#8 Interface Change", "c5def5"),
-                                    (["documentation"], "#8 documentation", "0075ca"),
-                                    (["Major Change"], "#8 Interface Change", "c5def5"),
-                                    ([], "#8 Interface Change", "c5def5")):
+        for labels, alt, colour in ((["Interface Change", "component:panel"], "#8 Interface Change", "fbca04"),
+                                    (["documentation"], "#8 documentation", "c2e0c6"),
+                                    (["Major Change"], "#8 Interface Change", "fbca04"),
+                                    ([], "#8 Interface Change", "fbca04")):
             t = rh.classify(issue(8, labels=labels, milestone="0.24.0"), set(), "2026-11-03", None)
             self.assertEqual(rh.badge(t), "[![%s, not prioritised](https://img.shields.io/badge/P%%3F-%%238-%s?labelColor=d0d7de)](u8)" % (alt, colour))
         page = rh.render([t], [{"title": "0.24.0", "due": None}], "now")
-        self.assertIn("![Interface Change](https://img.shields.io/badge/%23n-Interface%20Change-c5def5)", page)
+        self.assertIn("![Interface Change](https://img.shields.io/badge/%23n-Interface%20Change-fbca04)", page)
 
     def test_an_issue_leads_with_its_priority_in_the_boards_colour(self):
         for p, colour in (("P0", "cf222e"), ("P1", "bc4c00"), ("P2", "0969da"), ("P3", "6e7781")):
             t = {"number": 1101, "url": "u1101", "priority": p, "kind": "documentation", "open_prs": []}
-            self.assertEqual(rh.badge(t), "[![#1101 documentation, %s](https://img.shields.io/badge/%s-%%231101-0075ca"
+            self.assertEqual(rh.badge(t), "[![#1101 documentation, %s](https://img.shields.io/badge/%s-%%231101-c2e0c6"
                                           "?labelColor=%s)](u1101)" % (p, p, colour))
 
     def test_an_issue_needing_triage_carries_a_t(self):
         t = rh.classify(issue(165, labels=["Triage", "component:deepsleep"], milestone="0.25.0"),
                         set(), "2026-11-03", None)
         self.assertEqual(rh.badge(t), "[![#165 Interface Change, not prioritised, needs triage]"
-                                      "(https://img.shields.io/badge/T%20P%3F-%23165-c5def5?labelColor=4d23df)](u165)")
+                                      "(https://img.shields.io/badge/T%20P%3F-%23165-fbca04?labelColor=4d23df)](u165)")
         t["priority"] = "P1"
-        self.assertIn("badge/T%20P1-%23165-c5def5?labelColor=4d23df", rh.badge(t))
+        self.assertIn("badge/T%20P1-%23165-fbca04?labelColor=4d23df", rh.badge(t))
         page = rh.render([t], [{"title": "0.25.0", "due": None}], "now")
-        self.assertIn("![needs triage](https://img.shields.io/badge/T%20P1-%23n-c5def5?labelColor=4d23df)", page)
+        self.assertIn("![needs triage](https://img.shields.io/badge/T%20P1-%23n-fbca04?labelColor=4d23df)", page)
 
     def test_the_strongest_pr_class_wins(self):
         t = {"number": 6, "url": "u6", "effect": "BugFix",
