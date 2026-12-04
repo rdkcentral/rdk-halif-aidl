@@ -259,6 +259,24 @@ class Render(unittest.TestCase):
             self.assertIn("](p1102)", lines[i + 1])         # its PR right below it
         self.assertIn([800, 801], [issues(l) for l in lines])   # issues with no PR still share a line
 
+    def test_a_parent_with_a_pr_stands_for_its_sub_issues(self):
+        def tk(n, *prs, parent=None):
+            pr = lambda u: {"number": int(u[1:]), "state": "OPEN", "labels": {"nodes": []}, "url": u}
+            i = issue(n, labels=["component:panel"], milestone="0.25.0", prs=[pr(u) for u in prs])
+            i["parent"] = {"number": parent} if parent else None
+            return rh.classify(i, set(), "2026-11-03", None)
+        parent = tk(607, "p900")
+        same, none, own = tk(863, "p900", parent=607), tk(864, parent=607), tk(865, "p901", parent=607)
+        kept = [t["number"] for t in rh.under_parent([parent, same, none, own])]
+        self.assertEqual(kept, [607, 865])          # only a sub-issue with its own PR stays
+        # A parent with no PR yet folds nothing; nor does a parent not on the page.
+        idle = tk(607)
+        self.assertEqual(len(rh.under_parent([idle, tk(864, parent=607)])), 2)
+        self.assertEqual(len(rh.under_parent([tk(864, parent=999)])), 1)
+        page = rh.render([parent, same, none, own], [{"title": "0.25.0", "due": None}], "now")
+        self.assertNotIn("](u863)", page); self.assertNotIn("](u864)", page)
+        self.assertIn("](u865)", page)
+
     def test_age_text_for_the_backlog_page(self):
         self.assertEqual([rh.age_text(d) for d in (3, 20, 400, 365)], ["3d", "2w", "1y+", "1y"])
         self.assertEqual(rh.age_days("2026-10-03T10:00:00Z", "2026-11-03"), 31)

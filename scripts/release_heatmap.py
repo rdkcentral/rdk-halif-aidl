@@ -168,6 +168,7 @@ ISSUE_FIELDS = """
         participants{ totalCount }
         timelineItems(itemTypes:[CROSS_REFERENCED_EVENT],first:100){ %s }
         issueDependenciesSummary{ blocking }
+        parent{ number }
 """ % (PR_FIELDS, REF_FIELDS)
 
 # The project's fields, read from the project's own item list: a workflow's
@@ -513,6 +514,7 @@ def classify(issue, maintainers, today, next_due, repo=REPO, dirs=None):
         "milestone": ms["title"] if ms else NO_MILESTONE, "due": due, "components": comps,
         "kind": "documentation" if "documentation" in labels else "Interface Change",
         "triage": NEEDS_TRIAGE[0] in labels,
+        "parent": (issue.get("parent") or {}).get("number"),
         "effect": effect, "label_class": label_class, "field": fields.get("Interface Effect"),
         "priority": priority, "score": score, "why": why, "prs": pr_states(issue),
         "open_prs": prs_open, "ref_prs": ref_prs(issue, repo),
@@ -800,7 +802,9 @@ def legend():
     classes = " ".join("![%s](%s)" % (cls, shield(letter, cls, colour)) for cls, (letter, colour) in BADGE.items())
     states = " ".join("![PR %s](%s)" % (PR_STATE[k][0], shield("↳PR", *PR_STATE[k])) for k in OPEN)
     return (classes + "\n\nPR: " + states + " (open: review needed). "
-            "A PR sits under the issue it resolves; one resolving several issues is shown under each." +
+            "A PR sits under the issue it resolves; one resolving several issues is shown under each. "
+            "A parent issue with an open PR stands for its sub-issues: they are not listed unless they "
+            "have a PR of their own." +
             "\n\nIssue: its priority on the board, then its number. Priority: " +
             " ".join("![%s](%s)" % (p, shield(p, None, c)) for p, c in PRIORITY_COLOUR.items()) +
             " ![not prioritised](%s) none set. Number: " % shield(NO_PRIORITY[0], None, NO_PRIORITY[1]) +
@@ -909,9 +913,23 @@ def generated_note(generated, project_title, what):
             "hand._" % (generated, REPO, what, project_title, OWNER, PROJECT_NUMBER))
 
 
+def under_parent(tickets):
+    """The tickets without the sub-issues their parent's PR resolves: a sub-issue is left out when
+    its parent is open and has an open PR, and the sub-issue has no open PR of its own (every one it
+    has is also the parent's). The parent and its PR stand for it, so one PR is not repeated under
+    each child. A sub-issue with a PR of its own still shows."""
+    by_number = {t["number"]: t for t in tickets}
+    def folded(t):
+        parent = by_number.get(t.get("parent"))
+        if not parent or not parent["open_prs"]:
+            return False
+        return {p["url"] for p in t["open_prs"]} <= {p["url"] for p in parent["open_prs"]}
+    return [t for t in tickets if not folded(t)]
+
+
 def render(tickets, milestones, generated, project_title="halif_aidl", sections=(), components=(), root=ROOT,
            history=None, backlog_page=None):
-    tickets, stray = on_open_milestones(tickets, milestones)
+    tickets, stray = on_open_milestones(under_parent(tickets), milestones)
     today = generated[:10] if re.match(r"\d{4}-\d\d-\d\d", generated) else None
     due = due_dates(tickets, milestones)
     cols, short = date_columns(tickets, due, today)
