@@ -421,7 +421,6 @@ These run on their own when something changes in the repository. Required checks
 | CLA (`cla.yml`) | PRs, and comments on them | the contributor has signed the CLA | no |
 | Fossid diff scan (`fossid_integration_stateless_diffscan_target_repo.yml`) | every PR | licence scan of the diff, annotated on the PR | no |
 | Change class (`pr-change-class.yml`) | PRs touching `**/current/**`, `scripts/aidl_compat.py`, `scripts/pr_change_class.py`, `build_binder.sh`, `binder_sdk.version` or the workflow; re-runs on label edits | builds the `aidl` compiler, classifies the PR's AIDL changes against the base, and fails if the change-class label is below that class | no |
-| Metadata freshness (`metadata-freshness.yml`) | PRs touching `*/metadata.yaml`, `RAG_STATUS_REPORT.md`, `scripts/generate_rag_report.sh` or `scripts/release.sh`; pushes to `release/**` | `./release.sh --check-metadata`: the RAG report matches the metadata, and each `version:` matches its highest frozen snapshot | no |
 | Release heatmap (`release-heatmap.yml`) | issue, milestone and release events | regenerates the wiki's Release-Heatmap and backlog pages; a project board edit sends no event, so run it by hand to pick one up | not a check |
 | Copilot review | every PR | review comments | no |
 
@@ -434,7 +433,7 @@ Run the tests for what the pull request changes, by hand, before asking for revi
 | The pull request changes | Run |
 | ------------------------ | --- |
 | AIDL in `<component>/current/` | `./build_interfaces.sh <component>`, and label the PR with its change class (CI's change-class check compares the label with the compiler) |
-| `<component>/metadata.yaml` | `./release.sh --check-metadata` |
+| `<component>/metadata.yaml` | `./release.sh --refresh-metadata`, and commit the regenerated `RAG_STATUS_REPORT.md` (a release cut also regenerates it) |
 | The build: `CMakeLists.txt`, `CMakeModules/`, `contrib/`, `build_modules.sh`, `build_interfaces.sh`, `build_binder.sh`, `binder_sdk.version` | `./tests/test.sh` (Test 11 needs `sc` for the ARM cross-compile) |
 | The change-class tooling: `scripts/aidl_compat.py`, `scripts/pr_change_class.py`, `scripts/project_interface_effect.py`, `.github/workflows/pr-change-class.yml` | `tests/scripts/run_tests.sh change-class` (needs `./build_binder.sh`) |
 | Other tooling: `release.sh`, `scripts/release.sh`, `scripts/release_heatmap.py`, `scripts/setup_labels.sh`, `docs/scripts/docs_hooks.py` | `tests/scripts/run_tests.sh tools` |
