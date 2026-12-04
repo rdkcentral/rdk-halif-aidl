@@ -149,14 +149,14 @@ class Render(unittest.TestCase):
         self.assertIn("⬜ a PR is open but not classified yet", page)
         self.assertIn("never its change class", page)
         # The PR carries the class: number and letter in the class's colour, then its review state.
-        self.assertIn("[![PR 9 Major open](https://img.shields.io/badge/%E2%86%B3%20M-open-bf8700?labelColor=d73a4a)](p9)",
+        self.assertIn("[![PR 9 Major review required](https://img.shields.io/badge/%E2%86%B3%20M-review%20required-bf8700?labelColor=d73a4a)](p9)",
                       page)
-        self.assertIn("[![PR 7 PR not classified yet open](https://img.shields.io/badge/%E2%86%B3%20%3F-open-bf8700"
+        self.assertIn("[![PR 7 PR not classified yet review required](https://img.shields.io/badge/%E2%86%B3%20%3F-review%20required-bf8700"
                       "?labelColor=d0d7de)](p7)", page)
         self.assertIn("| 🟧<br>", page)   # a Major PR makes the cell amber
         # The key is the colour chart, and the intro is how to read the page.
         self.assertIn("\n\n![Major](https://img.shields.io/badge/M-Major-d73a4a)", page)
-        self.assertIn("(open: review needed)", page)
+        self.assertIn("(GitHub's review states)", page)
         self.assertIn("**How to read it.**", page)
         self.assertNotIn("open issues, each shown once", page)
 
@@ -276,6 +276,19 @@ class Render(unittest.TestCase):
         page = rh.render([parent, same, none, own], [{"title": "0.25.0", "due": None}], "now")
         self.assertNotIn("](u863)", page); self.assertNotIn("](u864)", page)
         self.assertIn("](u865)", page)
+
+    def test_pr_state_is_githubs_review_state(self):
+        def st(decision=None, draft=False, requested=1, reviews=0, state="OPEN"):
+            return rh.pr_state({"state": state, "isDraft": draft, "reviewDecision": decision,
+                                "reviewRequests": {"totalCount": requested}, "latestReviews": {"totalCount": reviews}})
+        self.assertEqual(st(draft=True), "draft")
+        self.assertEqual(st("REVIEW_REQUIRED"), "open")
+        self.assertEqual(st("REVIEW_REQUIRED", requested=0), "noreviewer")         # nobody asked
+        self.assertEqual(st("REVIEW_REQUIRED", requested=0, reviews=1), "open")    # a comment review was given
+        self.assertEqual(st("CHANGES_REQUESTED", requested=0), "changes")
+        self.assertEqual(st("APPROVED", requested=0), "approved")
+        self.assertEqual([rh.PR_STATE[k][0] for k in ("open", "changes", "noreviewer")],
+                         ["review required", "changes requested", "no reviewer"])
 
     def test_age_text_for_the_backlog_page(self):
         self.assertEqual([rh.age_text(d) for d in (3, 20, 400, 365)], ["3d", "2w", "1y+", "1y"])
@@ -414,7 +427,7 @@ class Render(unittest.TestCase):
         t = rh.classify(issue(1, labels=["Minor Change", "component:panel"], milestone="0.24.0",
                               prs=[{"number": 9, "state": "OPEN"}]), set(), "2026-11-03", None)
         page = rh.render([t], [{"title": "0.24.0", "due": None}], "now")
-        self.assertIn("(u1)<br>[![PR 9 PR not classified yet open](https://img.shields.io/badge/%E2%86%B3%20%3F-open-bf8700?labelColor=d0d7de)](p9)", page)
+        self.assertIn("(u1)<br>[![PR 9 PR not classified yet review required](https://img.shields.io/badge/%E2%86%B3%20%3F-review%20required-bf8700?labelColor=d0d7de)](p9)", page)
 
     def test_a_ticket_on_several_components_is_in_its_first_row(self):
         one = rh.classify(issue(1, labels=["component:panel"], milestone="0.24.0"), set(), "2026-11-03", None)

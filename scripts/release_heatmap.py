@@ -145,7 +145,8 @@ def graphql(query, **variables):
     return gh_json(args)["data"]
 
 
-PR_NODE = ("number url state isDraft reviewDecision baseRefName createdAt labels(first:30){ nodes{ name } } "
+PR_NODE = ("number url state isDraft reviewDecision reviewRequests{ totalCount } latestReviews{ totalCount } "
+           "baseRefName createdAt labels(first:30){ nodes{ name } } "
            "repository{ isPrivate nameWithOwner }")
 
 PR_FIELDS = """
@@ -523,20 +524,32 @@ def classify(issue, maintainers, today, next_due, repo=REPO, dirs=None):
 
 
 # PR state -> badge text and colour; the order is the legend's.
-PR_STATE = {"draft": ("draft", "6e7781"), "open": ("open", "bf8700"), "changes": ("changes", "bc4c00"),
+# The PR's state in GitHub's own words, as its pull request list and filters show it
+# (is:draft, review:required, review:changes_requested, review:approved), so the page
+# matches what anyone filtering on GitHub sees. "no reviewer" is a review that is
+# required but that nobody has been asked for, or given.
+PR_STATE = {"draft": ("draft", "6e7781"), "noreviewer": ("no reviewer", "a40e26"),
+            "open": ("review required", "bf8700"), "changes": ("changes requested", "bc4c00"),
             "approved": ("approved", "1a7f37"), "merged": ("merged", "8250df")}
-OPEN = ("draft", "open", "changes", "approved")
+OPEN = ("draft", "noreviewer", "open", "changes", "approved")
 
 
 def pr_state(p):
-    """The badge state of one PR node: merged, closed, draft, approved, changes or open."""
+    """The badge state of one PR node: merged, closed, draft, approved, changes, open (review
+    required) or noreviewer (review required, but none requested or given)."""
     if p["state"] == "MERGED":
         return "merged"
     if p["state"] == "CLOSED":
         return "closed"
     if p.get("isDraft"):
         return "draft"
-    return {"APPROVED": "approved", "CHANGES_REQUESTED": "changes"}.get(p.get("reviewDecision"), "open")
+    decided = {"APPROVED": "approved", "CHANGES_REQUESTED": "changes"}.get(p.get("reviewDecision"))
+    if decided:
+        return decided
+    count = lambda key: (p.get(key) or {}).get("totalCount")
+    if count("reviewRequests") == 0 and count("latestReviews") == 0:
+        return "noreviewer"
+    return "open"
 
 
 def pr_entries(nodes):
@@ -801,7 +814,7 @@ def legend():
     """The page's key: the change-class colours, the PR review states and the cell markers."""
     classes = " ".join("![%s](%s)" % (cls, shield(letter, cls, colour)) for cls, (letter, colour) in BADGE.items())
     states = " ".join("![PR %s](%s)" % (PR_STATE[k][0], shield("↳PR", *PR_STATE[k])) for k in OPEN)
-    return (classes + "\n\nPR: " + states + " (open: review needed). "
+    return (classes + "\n\nPR: " + states + " (GitHub's review states). "
             "A PR sits under the issue it resolves; one resolving several issues is shown under each. "
             "A parent issue with an open PR stands for its sub-issues: they are not listed unless they "
             "have a PR of their own." +
