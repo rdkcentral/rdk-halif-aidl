@@ -146,7 +146,7 @@ class Render(unittest.TestCase):
         self.assertNotIn("no change class", page)
         self.assertIn("![PR not classified yet](https://img.shields.io/badge/%3F-PR%20not%20classified%20yet-d0d7de)",
                       page)
-        self.assertIn("⬜ a PR is open but not classified yet", page)
+        self.assertIn("⬜ an effect is not known yet", page)
         self.assertIn("never its change class", page)
         # The PR carries the class: number and letter in the class's colour, then its review state.
         self.assertIn("[![PR 9 Major review required](https://img.shields.io/badge/%E2%86%B3%20M-review%20required-bf8700?labelColor=d73a4a)](p9)",
@@ -165,7 +165,7 @@ class Render(unittest.TestCase):
             return {"number": n, "open_prs": [{"effect": e} for e in effects], "milestone": ms}
         self.assertEqual(rh.row_marker([t(1, "Minor"), t(2, "Major", ms="0.25.0")]), "🟧 ")
         self.assertEqual(rh.row_marker([t(1, "Minor"), t(2, "BugFix")]), "🟩 ")
-        self.assertEqual(rh.row_marker([t(1), t(2)]), "")
+        self.assertEqual(rh.row_marker([t(1), t(2)]), "⬜ ")   # interface issues, no PR yet: unknown
         one = rh.classify(issue(1, labels=["component:panel"], milestone="0.24.0",
                                 prs=[{"number": 9, "state": "OPEN",
                                       "labels": {"nodes": [{"name": "Major Change"}]}}]), set(), "2026-11-03", None)
@@ -301,7 +301,14 @@ class Render(unittest.TestCase):
         self.assertEqual(rh.cell_colour([t("New Interface", "Major")]), "🟧")  # a break still wins
         self.assertEqual(rh.cell_colour([t("New Interface", None)]), "⬜")     # an unknown could be a break
         self.assertEqual(rh.cell_colour([t("Minor")]), "🟩")
-        self.assertEqual(rh.cell_colour([t()]), "")                            # no PR: no square
+        self.assertEqual(rh.cell_colour([t()]), "⬜")   # an interface issue with no PR: unknown
+
+    def test_an_issue_with_no_pr_is_a_coming_change(self):
+        doc = {"open_prs": [], "kind": "documentation"}
+        iface = {"open_prs": [], "kind": "Interface Change"}
+        self.assertEqual(rh.cell_colour([doc]), "🟩")            # Wi-Fi: one documentation issue
+        self.assertEqual(rh.cell_colour([doc, iface]), "⬜")      # an interface issue could still break
+        self.assertEqual(rh.cell_colour([]), "")                  # no open ticket: no square
 
     def test_age_text_for_the_backlog_page(self):
         self.assertEqual([rh.age_text(d) for d in (3, 20, 400, 365)], ["3d", "2w", "1y+", "1y"])
@@ -312,7 +319,7 @@ class Render(unittest.TestCase):
             return {"open_prs": [{"effect": e} for e in effects]}
         self.assertEqual(rh.cell_colour([t("Minor"), t("BugFix", "New Interface")]), "🟪")
         self.assertEqual(rh.cell_colour([t("Minor"), t("CR-Major")]), "🟧")
-        self.assertEqual(rh.cell_colour([t(), t()]), "")
+        self.assertEqual(rh.cell_colour([t(), t()]), "⬜")
 
     def test_unknown_class_letter_shows_its_name(self):
         self.assertEqual((rh.class_letter("Spike"), rh.class_letter(None), rh.class_letter("Major")), ("Spike", "?", "M"))
@@ -448,7 +455,7 @@ class Render(unittest.TestCase):
                           set(), "2026-11-03", None)
         page = rh.render([one, two], [{"title": "0.24.0", "due": None}], "now", root=EMPTY)
         self.assertEqual(page.count("](u2)"), 1)
-        self.assertIn("| 🔴 audiosink |  | [", page)
+        self.assertIn("| 🔴 ⬜ audiosink |  | ⬜<br>[", page)
         self.assertNotIn("| videosink |", page)
         self.assertNotIn("several components) |", page)
         totals = [int(l.rsplit("|", 2)[1]) for l in page.splitlines()
@@ -505,7 +512,7 @@ class Priorities(unittest.TestCase):
                         set(), "2026-11-03", None)
         page = rh.render([t], [{"title": "0.24.0", "due": None}], "now", sections=SECTIONS,
                          components=["panel", "videosink"], root=EMPTY)
-        self.assertIn("| 🔴 Video Sink |  | [![#4", page)
+        self.assertIn("| 🔴 ⬜ Video Sink |  | ⬜<br>[![#4", page)
         self.assertIn("| 🔴 Panel |  | · | 0 |", page)
 
     def test_row_heading_has_the_component_version(self):
@@ -794,7 +801,7 @@ class MetadataPriority(unittest.TestCase):
         self.assertIn("| General documentation |", page)
         t = rh.classify(issue(9, labels=["component:crypto"], milestone="0.24.0"), set(), "2026-11-03", None)
         page = rh.render([t], [{"title": "0.24.0", "due": None}], "now", sections=secs, components=["panel"], root=EMPTY)
-        self.assertIn("| 🔴 Crypto |  | [![#9", page.split("## P3")[1])
+        self.assertIn("| 🔴 ⬜ Crypto |  | ⬜<br>[![#9", page.split("## P3")[1])
 
     def test_rows_with_no_directory_are_p1(self):
         # Repo-wide work, and halcompat which has no directory, are P1 (#1053).

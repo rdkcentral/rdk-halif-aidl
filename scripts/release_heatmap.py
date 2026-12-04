@@ -830,9 +830,10 @@ def legend():
             "![needs triage](%s) labelled Triage: a decision is needed before work starts. An issue shows what it changes, "
             "never its change class: that is known only once a PR's code is compared, so the letter is on "
             "the PR (↳)." % shield("T P1", "#n", ISSUE_KIND["Interface Change"], NEEDS_TRIAGE[2]) +
-            "\n\nSquares are the coming changes, from the open PRs: 🟧 a Major or CR-Major PR is open · "
-            "🟪 a New Interface PR is open · 🟩 only compatible PRs are open · "
-            "⬜ a PR is open but not classified yet · no marker: no PR yet. "
+            "\n\nSquares are the coming changes, from the open issues and their PRs: 🟧 a Major or CR-Major PR is open · "
+            "🟪 a New Interface PR is open · 🟩 every change is known to be compatible · "
+            "⬜ an effect is not known yet (an interface issue with no PR, or a PR not classified), so it could "
+            "still be a break · no square: no open ticket. "
             "On a component it covers the whole row, on a cell just that due date. "
             "Circles are the component's status in metadata.yaml, always shown first: 🟢 GREEN, stable · 🟡 AMBER · 🔴 RED, "
             "or not yet on develop.")
@@ -846,11 +847,25 @@ def row_marker(tickets):
     return colour + " " if colour else ""
 
 
+def coming_effects(tickets):
+    """The effect of every coming change in the tickets: each open PR's class, and for an issue with
+    no PR yet, Documentation when it is labelled so, otherwise None (an interface change whose class
+    is unknown until its PR's code exists)."""
+    out = []
+    for t in tickets:
+        if t["open_prs"]:
+            out += [p.get("effect") for p in t["open_prs"]]
+        else:
+            out.append("Documentation" if t.get("kind") == "documentation" else None)
+    return out
+
+
 def cell_colour(tickets):
-    """The coming change, as a square: 🟧 when any open PR is breaking; ⬜ when a PR has no class yet,
-    as it could be; 🟪 when a PR adds a new interface; 🟩 when every PR is a known compatible change;
-    no square with no PR. Squares are only ever PRs: the metadata.yaml status is a circle."""
-    effects = [p.get("effect") for t in tickets for p in t["open_prs"]]
+    """The coming change, as a square: 🟧 when any open PR is breaking; ⬜ when an effect is not known
+    yet (an interface issue with no PR, or a PR with no class), as it could be a break; 🟪 when a PR
+    adds a new interface; 🟩 when every change is known to be compatible; no square with no open
+    ticket. Squares are only ever coming changes: the metadata.yaml status is a circle."""
+    effects = coming_effects(tickets)
     if not effects:
         return ""
     if any(e in BREAKING for e in effects):
