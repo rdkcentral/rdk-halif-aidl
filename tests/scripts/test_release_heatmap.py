@@ -26,6 +26,7 @@ Run: python3 -m unittest discover -s tests/scripts
 import importlib.util
 import io
 import os
+import re
 import tempfile
 import unittest
 
@@ -224,30 +225,31 @@ class Render(unittest.TestCase):
         t = rh.classify(issue(2, labels=["component:flash", "component:panel"]), set(), "2026-11-03", None)
         self.assertEqual(t["components"], ["panel"])
 
-    def test_a_pr_closing_several_tickets_shows_once_per_cell(self):
+    def test_a_pr_closing_several_tickets_shows_under_each(self):
         pr = {"number": 387, "state": "OPEN", "labels": {"nodes": [{"name": "New Interface"}]}}
         ts = [rh.classify(issue(n, labels=["component:crypto"], milestone="0.25.0", prs=[dict(pr, url="p387")]),
                           set(), "2026-11-03", None) for n in (385, 636, 637)]
         c = rh.cell(ts)
-        self.assertEqual(c.count("](p387)"), 1)
+        self.assertEqual(c.count("](p387)"), 3)
         self.assertEqual(sum(c.count("](u%d)" % n) for n in (385, 636, 637)), 3)
 
-    def test_tickets_one_pr_resolves_sit_side_by_side_above_it(self):
+    def test_an_issue_with_a_pr_has_a_line_of_its_own(self):
+        # Two issues side by side above one PR left it unclear which issue the PR was for.
         def tk(n, *prs):
             pr = lambda u: {"number": int(u[1:]), "state": "OPEN", "labels": {"nodes": []}, "url": u}
             return rh.classify(issue(n, labels=["component:panel"], milestone="0.25.0", prs=[pr(u) for u in prs]),
                                set(), "2026-11-03", None)
-        a, b, c, d = tk(1061, "p1054"), tk(1053, "p1054"), tk(900, "p901"), tk(800)
-        groups = rh.resolved_together([a, c, b, d])
-        self.assertEqual([[t["number"] for t in g] for g in groups], [[1061, 1053], [900], [800]])
-        shared = rh.group(groups[0])
-        top, below = shared.split("<br>")
-        self.assertIn("](u1061)", top); self.assertIn("](u1053)", top)  # both tickets on one line
-        self.assertIn("](p1054)", below); self.assertEqual(shared.count("](p1054)"), 1)
-        self.assertEqual(rh.group(groups[1]), rh.ticket(c))              # a lone ticket draws as before
-        # A ticket with two PRs joins the groups of both.
-        e = tk(700, "p1054", "p901")
-        self.assertEqual([[t["number"] for t in g] for g in rh.resolved_together([a, c, e])], [[1061, 900, 700]])
+        lines = rh.cell([tk(1101, "p1102"), tk(982, "p1102"), tk(800), tk(801)]).split("<br>")
+        issues = lambda line: sorted(int(n) for n in re.findall(r"\]\(u(\d+)\)", line))
+        for line in lines:
+            if "](p1102)" in line:
+                self.assertEqual(issues(line), [])          # a PR line holds only its PR
+        with_pr = [i for i, line in enumerate(lines) if issues(line) in ([1101], [982])]
+        self.assertEqual(len(with_pr), 2)
+        for i in with_pr:
+            self.assertEqual(len(issues(lines[i])), 1)      # alone on its line
+            self.assertIn("](p1102)", lines[i + 1])         # its PR right below it
+        self.assertIn([800, 801], [issues(l) for l in lines])   # issues with no PR still share a line
 
     def test_age_text_for_the_backlog_page(self):
         self.assertEqual([rh.age_text(d) for d in (3, 20, 400, 365)], ["3d", "2w", "1y+", "1y"])

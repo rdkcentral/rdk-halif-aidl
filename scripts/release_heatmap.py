@@ -777,43 +777,10 @@ def pr_badge(p):
                                          shield("↳ %s" % letter, word, colour, class_colour), p["url"])
 
 
-def ticket(t, shown=None):
-    """The ticket's class badge, then each of its open PRs on the line below, marked ↳.
-    A PR already shown in the cell, under another ticket it closes, is not repeated."""
-    shown = set() if shown is None else shown
-    prs = [p for p in t["open_prs"] if p["url"] not in shown]
-    shown.update(p["url"] for p in prs)
-    return under(badge(t), [pr_badge(p) for p in prs])
-
-
-def resolved_together(ranked):
-    """The cell's tickets in groups: tickets that share an open PR, directly or through another
-    ticket, form one group, which one PR resolves. Groups keep the order of their most urgent
-    ticket, and each group keeps its tickets' order."""
-    groups = []
-    for t in ranked:
-        urls = {p["url"] for p in t["open_prs"]}
-        joined = [g for g in groups if urls & g["urls"]]
-        merged = {"tickets": [x for g in joined for x in g["tickets"]] + [t],
-                  "urls": urls.union(*[g["urls"] for g in joined])}
-        at = groups.index(joined[0]) if joined else len(groups)
-        groups = [g for g in groups if g not in joined]
-        groups.insert(min(at, len(groups)), merged)
-    order = {t["number"]: i for i, t in enumerate(ranked)}
-    return [sorted(g["tickets"], key=lambda t: order[t["number"]]) for g in groups]
-
-
-def group(tickets):
-    """A group's ticket badges side by side, then each open PR once, on the lines below: the PR
-    resolves every ticket above it."""
-    if len(tickets) == 1:
-        return ticket(tickets[0])
-    prs, seen = [], set()
-    for t in tickets:
-        for p in t["open_prs"]:
-            if p["url"] not in seen:
-                seen.add(p["url"]); prs.append(pr_badge(p))
-    return under(" ".join(badge(t) for t in tickets), prs)
+def ticket(t):
+    """The issue's badge, then each of its open PRs on the line below, marked ↳. A PR that resolves
+    several issues is shown under each of them, so a PR is never left between two issues."""
+    return under(badge(t), [pr_badge(p) for p in t["open_prs"]])
 
 
 def under(ticket_badge, pr_badges):
@@ -826,7 +793,7 @@ def legend():
     classes = " ".join("![%s](%s)" % (cls, shield(letter, cls, colour)) for cls, (letter, colour) in BADGE.items())
     states = " ".join("![PR %s](%s)" % (PR_STATE[k][0], shield("↳PR", *PR_STATE[k])) for k in OPEN)
     return (classes + "\n\nPR: " + states + " (open: review needed). "
-            "Tickets side by side above one PR are all resolved by that PR." +
+            "A PR sits under the issue it resolves; one resolving several issues is shown under each." +
             "\n\nIssue: " + " ".join("![%s](%s)" % (k, shield("#n", k, c)) for k, c in ISSUE_KIND.items()) +
             " (an issue not labelled documentation changes an interface). "
             "![needs triage](%s) labelled Triage: a decision is needed before work starts. An issue shows what it changes, "
@@ -861,8 +828,8 @@ def cell(tickets):
     if not tickets:
         return "·"
     ranked = sorted(tickets, key=lambda t: (-t["score"], t["number"]))
-    items = [group(g) for g in resolved_together(ranked)]
-    body = flow(items, ["<br>" in i for i in items])
+    # An issue with a PR takes a line of its own, so its PR can only belong to it.
+    body = flow([ticket(t) for t in ranked], [bool(t["open_prs"]) for t in ranked])
     colour = cell_colour(tickets)
     return "%s<br>%s" % (colour, body) if colour else body
 
