@@ -18,14 +18,15 @@
 # * SPDX-License-Identifier: Apache-2.0
 # */
 
-# The tests CI runs, and only these, in two groups:
-#   change-class  the classifier and label rules; needs the aidl compiler
-#                 (.github/workflows/pr-change-class.yml)
-#   tools         release.sh, the heatmap, docs hooks and label setup; needs
-#                 nothing built (.github/workflows/scripts-tests.yml)
-# A test placed in this folder is not run by CI until it is listed here.
-# Build tests belong in tests/test.sh, run by hand on pull requests that
-# change the build (#1118).
+# Unit tests for the repository's tooling, run by hand by whoever changes
+# that tooling, like tests/test.sh for the build. CI does not run them: it
+# runs the tools themselves on their own triggers (#1118).
+#   change-class  aidl_compat.py, pr_change_class.py and the project sync;
+#                 needs the aidl compiler (./build_binder.sh)
+#   tools         release.sh, the release heatmap, the docs hooks and
+#                 setup_labels.sh; needs nothing built
+# The table of what to run for each change is in
+# .github/copilot-instructions.md, "Which tests to run".
 
 set -euo pipefail
 cd "$(dirname "$0")"

@@ -21,7 +21,6 @@ on:
       - "**/current/**"
       - "scripts/aidl_compat.py"
       - "scripts/pr_change_class.py"
-      - "tests/scripts/**"
       - ".github/workflows/pr-change-class.yml"
       - "build_binder.sh"
       - "binder_sdk.version"
@@ -54,12 +53,6 @@ jobs:
           if [[ ! -x build-tools/linux_binder_idl/out/host/bin/aidl ]]; then
             ./build_binder.sh
           fi
-
-      # Only the change-class tests listed in ci_tests.sh run here; the
-      # tooling tests have their own workflow, and build tests belong in
-      # tests/test.sh, run by hand (#1118).
-      - name: "Test the classifier"
-        run: tests/scripts/ci_tests.sh change-class
 
       # The checkout is the pull request merged onto the base branch as it is
       # now; its first parent is that base. pull_request.base.sha is not: it
