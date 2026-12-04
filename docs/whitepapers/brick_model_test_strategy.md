@@ -14,43 +14,11 @@
 | **Suites clip on and come off.** They are installed on the image that ships, and removed before it ships. | That the thing tested is the thing shipped |
 | **A failure becomes a brick test.** A failure found above the brick gate is reproduced in the brick's own tests before it is fixed. | That a fault found once is checked for ever |
 
-```mermaid
-flowchart TD
-    subgraph make["1. Make"]
-        src["Tagged source: the brick and its tests"]
-        build["Built once: a brick package and a test package"]
-        bgate{"Brick gate"}
-    end
-    subgraph store["2. Store: the opkg package repository"]
-        rel["Release feed: brick packages"]
-        tst["Test feed: test packages"]
-    end
-    subgraph wall["3. Build and test a wall"]
-        pick["Pick list: brick versions and suite versions"]
-        img["Wall built from the release feed"]
-        clip["Suites installed from the test feed"]
-        wgate{"Wall gate"}
-        shelf["Shelf: the wall, its version and its result sheet"]
-    end
-    subgraph product["4. Product"]
-        asm["Image assembled from walls on the shelf"]
-        pgate{"Product gate"}
-        roll["Lab, trial homes, everyone"]
-    end
-    src --> build --> bgate
-    bgate -- "pass" --> rel
-    bgate -- "pass" --> tst
-    rel --> pick
-    tst --> pick
-    pick --> img --> clip --> wgate
-    wgate -- "pass" --> shelf --> asm --> pgate
-    pgate -- "pass" --> roll
-    bgate -- "fail" --> src
-    wgate -- "fail" --> src
-    pgate -- "fail" --> src
-```
+![A test suite is a brick: made, gated, stored and picked](images/brick-model/p30-test-suite-life.png)
 
 ## 1. Test suites are bricks
+
+![Four tests, one stack](images/brick-model/p14-suites.png)
 
 A test suite is made, versioned, stored and picked in the same way as the code it tests.
 
@@ -99,14 +67,7 @@ A suite that is a brick of its own passes its gate in two runs before it is stam
 
 ## 3. Storing a test suite
 
-```mermaid
-flowchart LR
-    pkg["Test package from the brick gate"]
-    up["Uploaded to the test feed of its wall and architecture"]
-    idx["Feed index rebuilt"]
-    use["Any gate installs it by exact file name"]
-    pkg --> up --> idx --> use
-```
+![One store, two feeds: only a test rig reads the test feed](images/brick-model/p31-test-feeds.png)
 
 The store is the opkg package repository. It holds two feeds for each wall and architecture.
 
@@ -146,23 +107,7 @@ A new suite version runs against the last released wall before it runs against a
 
 ## 5. Clipping a suite on to the stack
 
-```mermaid
-sequenceDiagram
-    participant LRM as Layer Release Manager
-    participant Rig as Test rig
-    participant Dev as Device under test
-    participant Repo as opkg package repository
-    LRM->>Rig: Pick list: wall version and suite versions
-    Rig->>Dev: Flash the wall image, as it will ship
-    Rig->>Dev: Install each named test package by exact file name
-    Dev->>Repo: Fetch the test packages from the test feed
-    Repo-->>Dev: Test packages
-    Dev-->>Rig: opkg confirms each suite matches the bricks installed
-    Rig->>Dev: Run each suite
-    Dev-->>Rig: Results
-    Rig->>Dev: Remove the test packages
-    Rig-->>LRM: Result sheet, stored against the wall version
-```
+![A suite clips on, proves one thing, and comes off](images/brick-model/p32-test-clip-on.png)
 
 | Rule | Reason |
 | --- | --- |
@@ -220,21 +165,7 @@ The suites at the product gate are the packages that ran at the wall gates. The 
 
 ## 7. When a gate fails
 
-```mermaid
-flowchart TD
-    found["Failure found at the wall gate or the product gate"]
-    owner["Sent to the team that owns the brick"]
-    write["Team writes a brick test for the failure"]
-    repro{"Does the brick test fail in the same way?"}
-    fix["Team fixes the brick"]
-    gate["Brick gate: every brick test passes, the new one included"]
-    store["New brick version and new test package stored"]
-    wall["Pick list names the new version; the wall is tested again"]
-
-    found --> owner --> write --> repro
-    repro -- "No" --> write
-    repro -- "Yes" --> fix --> gate --> store --> wall
-```
+![A failure becomes a brick test](images/brick-model/p33-test-failure.png)
 
 A failure found above the brick gate is reproduced in the brick's own tests before it is fixed.
 
