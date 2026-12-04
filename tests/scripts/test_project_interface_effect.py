@@ -65,17 +65,38 @@ class Links(unittest.TestCase):
         t = pr([], ("I1", HERE_REPO.upper()))
         self.assertEqual([n["id"] for n in pie.same_repo_links(t)], ["I1"])
 
+    def test_strongest_pr_class_per_issue(self):
+        minor = next(o for o in pie.PRECEDENCE if "Minor Change" in pie.LABELS_OF[o])
+        major = next(o for o in pie.PRECEDENCE if "Major Change" in pie.LABELS_OF[o])
+        got = pie.pr_classes([pr(["Minor Change"], ("I1", HERE_REPO)),
+                              pr(["Major Change"], ("I1", HERE_REPO), ("I9", "other/repo")),
+                              pr([], ("I2", HERE_REPO))])
+        self.assertEqual(got, {"I1": major})
+        self.assertNotEqual(minor, major)
+
+
+    def test_one_pr_sync_keeps_the_issues_strongest_class(self):
+        # Syncing a Minor PR must not lower an issue that a Major PR also closes.
+        major = next(o for o in pie.PRECEDENCE if "Major Change" in pie.LABELS_OF[o])
+        minor = next(o for o in pie.PRECEDENCE if "Minor Change" in pie.LABELS_OF[o])
+        node = lambda state, *labels: {"state": state, "labels": {"nodes": [{"name": l} for l in labels]}}
+        issue = {"closedByPullRequestsReferences": {"nodes": [node("OPEN", "Major Change"), node("MERGED", "Minor Change")]}}
+        self.assertEqual(pie.strongest_class(issue, minor), major)
+        closed = {"closedByPullRequestsReferences": {"nodes": [node("CLOSED", "Major Change")]}}
+        self.assertEqual(pie.strongest_class(closed, minor), minor)   # a closed, unmerged PR does not count
+        self.assertIsNone(pie.strongest_class({}, None))
+
+
 
 class OnlyThePrCarriesTheClass(unittest.TestCase):
-    """#1053: only a PR carries a change class; an issue's field shows a kind of work or nothing."""
+    """#1053: an issue says Interface Change or documentation; the PR sets the class."""
 
     def setUp(self):
         self.calls = []
         self.saved = {n: getattr(pie, n) for n in
-                      ("set_effect", "clear_effect", "set_state", "apply_labels", "remove_owned_labels",
+                      ("set_effect", "set_state", "apply_labels", "remove_owned_labels",
                        "moved_since_read", "mirror_milestone")}
         pie.set_effect = lambda proj, item, opt: self.calls.append(("field", opt))
-        pie.clear_effect = lambda proj, item: self.calls.append(("clear",))
         pie.set_state = lambda proj, item, val: self.calls.append(("state", val))
         pie.apply_labels = lambda *a: self.calls.append(("labels",)) or True
         pie.remove_owned_labels = lambda *a: self.calls.append(("labels",))
@@ -92,34 +113,24 @@ class OnlyThePrCarriesTheClass(unittest.TestCase):
                                             "effect": {"name": field} if field else None,
                                             "synced": {"text": synced} if synced else None}]}}
 
-    def test_change_level_copied_onto_an_issue_is_cleared(self):
-        # An older sync wrote its PR's Major onto the issue (#1008): it is cleared, no label follows.
+    def test_issue_field_takes_its_prs_class_and_no_label(self):
         report = []
-        self.assertEqual(pie.sync_ticket(None, self.issue(["Interface Change"], field="Major", synced="Major"),
-                                         False, report), "changed")
-        self.assertEqual(self.calls, [("clear",), ("state", None)])
-        self.assertEqual(report, ["#7: field->cleared (only a PR carries a change class)"])
+        self.assertEqual(pie.sync_ticket(None, self.issue(["Interface Change"]), False, report, prefer="Major"),
+                         "changed")
+        self.assertEqual(self.calls, [("field", "Major"), ("state", "Major")])
+        self.assertEqual(report, ["#7: field->Major (from its PRs)"])
 
-    def test_change_level_picked_on_the_board_is_cleared(self):
-        for level in ("CR-Major", "Major", "New Interface", "Minor", "BugFix"):
-            self.calls.clear()
-            pie.sync_ticket(None, self.issue([], field=level), False, [])
-            self.assertEqual(self.calls, [("clear",), ("state", None)], level)
+    def test_issue_board_edit_writes_no_label(self):
+        # Someone picked Minor on the board; with no PR it stands, and no label follows it.
+        self.assertIsNone(pie.sync_ticket(None, self.issue([], field="Minor", synced=None), False, [], prefer=None))
+        self.assertNotIn(("labels",), self.calls)
 
-    def test_bug_issue_shows_no_bugfix(self):
-        # A Bug issue's label says what it is; whether its fix is a bugfix release is the PR's.
-        pie.sync_ticket(None, self.issue(["bug"]), False, [])
-        self.assertEqual(self.calls, [])
-
-    def test_kinds_of_work_stand(self):
-        for label, kind in (("documentation", "Documentation"), ("scope:infrastructure", "Infrastructure"),
-                            ("Query", "Query")):
-            self.calls.clear()
-            pie.sync_ticket(None, self.issue([label]), False, [])
-            self.assertEqual(self.calls, [("field", kind), ("state", kind)], label)
+    def test_documentation_issue_reads_as_documentation(self):
+        pie.sync_ticket(None, self.issue(["documentation"]), False, [], prefer=None)
+        self.assertEqual(self.calls, [("field", "Documentation"), ("state", "Documentation")])
 
     def test_issue_with_nothing_is_left_alone(self):
-        self.assertIsNone(pie.sync_ticket(None, self.issue(["Interface Change"]), False, []))
+        self.assertIsNone(pie.sync_ticket(None, self.issue(["Interface Change"]), False, [], prefer=None))
         self.assertEqual(self.calls, [])
 
     def test_pr_writes_no_label_to_its_issue_and_inherits_none(self):

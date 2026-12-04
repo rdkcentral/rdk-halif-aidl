@@ -35,14 +35,12 @@ can be edited, so the sync has to work out which one moved rather than assuming.
     - Only the field moved       -> the label is applied to the ticket.
     - Both moved                 -> the labels win; the divergence is reported.
     - PR vs its linked issue     -> only the PR carries a change class (#1053).
-                                    The class is known only once the PR's code
-                                    is compared, so an issue never shows one:
-                                    its field holds Documentation,
-                                    Infrastructure, Query or nothing, a change
-                                    level on it is cleared, and no class label
-                                    is ever written to it. A PR with no class
-                                    inherits nothing: the change-class check
-                                    labels it.
+                                    An issue is labelled `Interface Change` or
+                                    `documentation`; its field shows the
+                                    strongest class of the PRs that close it,
+                                    and no class label is ever written to it.
+                                    A PR with no class inherits nothing: the
+                                    change-class check asks for one.
     - CR                         -> a governance marker, not a change class. It
                                     is written *with* `Major Change`, never
                                     instead of it: docs/governance/versioning-sop.md
@@ -456,6 +454,29 @@ def same_repo_links(ticket):
     return [n for n in nodes if (n.get("repository") or {}).get("nameWithOwner", here).lower() == here]
 
 
+def pr_classes(prs):
+    """{issue node id: strongest class among the PRs that close it}."""
+    out = {}
+    for pr in prs:
+        cls = class_of([n["name"] for n in pr["labels"]["nodes"]])
+        if not cls:
+            continue
+        for issue in same_repo_links(pr):
+            have = out.get(issue["id"])
+            out[issue["id"]] = cls if have is None else min(have, cls, key=PRECEDENCE.index)
+    return out
+
+
+def strongest_class(issue, own=None):
+    """The strongest class among an issue's open and merged closing PRs, and `own` (the class of
+    the PR being synced). A closed, unmerged PR does not count. None when none is classified."""
+    nodes = (issue.get("closedByPullRequestsReferences") or {}).get("nodes") or []
+    classes = [class_of([l["name"] for l in (n.get("labels") or {}).get("nodes") or []])
+               for n in nodes if n and n.get("state") != "CLOSED"]
+    classes = [c for c in classes + [own] if c]
+    return min(classes, key=PRECEDENCE.index) if classes else None
+
+
 def resolve(labels_class, field_class, synced):
     """Which class wins, and why, given the three surfaces and the stored state.
 
@@ -548,7 +569,7 @@ def sync_ticket(project, ticket, dry_run, report, prefer=None):
 
     # Only a PR fetches its closing references: anything else here is an issue.
     if "closingIssuesReferences" not in ticket:
-        return sync_issue(project, ticket, item, labels_class, field_class, synced, dry_run, report)
+        return sync_issue(project, ticket, item, labels_class, field_class, synced, dry_run, report, prefer)
 
     winner, reason = pr_wins(*resolve(labels_class, field_class, synced), prefer)
 
@@ -639,42 +660,31 @@ def sync_ticket(project, ticket, dry_run, report, prefer=None):
     return None
 
 
-# What an issue's field may say: the kind of work it is. A change level (CR-Major,
-# Major, New Interface, Minor, BugFix) is only known from a PR's generated code, so
-# only a PR carries one (#1053).
-ISSUE_KINDS = ("Documentation", "Infrastructure", "Query")
+def issue_class(labels_class, field_class, synced, prefer):
+    """(class, reason) for an issue's field: the strongest class of the PRs that close it, else
+    whatever its labels or the board last said. None leaves the field as it is."""
+    if prefer:
+        return prefer, "from its PRs"
+    return resolve(labels_class, field_class, synced)
 
 
-def issue_class(labels_class, field_class, synced):
-    """(class, reason) for an issue's field: its labels or the board's kind of work, if any.
-    None clears the field, as a change level on an issue is cleared wherever it came from."""
-    winner, reason = resolve(labels_class, field_class, synced)
-    if winner in ISSUE_KINDS:
-        return winner, reason
-    return None, "only a PR carries a change class"
-
-
-def sync_issue(project, ticket, item, labels_class, field_class, synced, dry_run, report):
-    """Set or clear an issue's field; never its labels (#1053). The change class is the PR's:
-    an issue's field shows only Documentation, Infrastructure or Query, or nothing."""
-    winner, reason = issue_class(labels_class, field_class, synced)
-    if winner == field_class and winner == synced:
+def sync_issue(project, ticket, item, labels_class, field_class, synced, dry_run, report, prefer):
+    """Set an issue's field; never its labels (#1053). The change class is the PR's: an issue
+    says only Interface Change or documentation, and its field shows its PRs' class."""
+    winner, reason = issue_class(labels_class, field_class, synced, prefer)
+    if winner is None or (winner == field_class and winner == synced):
         return None
     if not dry_run:
         if moved_since_read(project, item, field_class, synced):
             report.append(f"#{ticket['number']}: skipped, the item moved while the sweep ran")
             return "skipped"
-        if winner is None:
-            if field_class:
-                clear_effect(project, item["id"])
-        elif winner != field_class:
+        if winner != field_class:
             set_effect(project, item["id"], winner)
         set_state(project, item["id"], winner)
-        item["effect"] = {"name": winner} if winner else None
-        item["synced"] = {"text": winner} if winner else None
+        item["effect"], item["synced"] = {"name": winner}, {"text": winner}
     if winner == field_class:
         return None
-    report.append(f"#{ticket['number']}: field->{winner or 'cleared'} ({reason})")
+    report.append(f"#{ticket['number']}: field->{winner} ({reason})")
     return "changed"
 
 
@@ -817,6 +827,7 @@ def cmd_reconcile(args):
         for pr in fetch("pullRequests", "OPEN,CLOSED,MERGED", links=True)
         if in_scope(pr, args.all)
     ]
+    settled = []
     for pr in prs:
         # The PR's own surfaces settle first. Propagating an inherited label
         # before that would make a board edit on the PR look like a label edit,
@@ -828,14 +839,16 @@ def cmd_reconcile(args):
         if class_of([n["name"] for n in pr["labels"]["nodes"]]) != before:
             if sync_ticket(project, pr, args.dry_run, report) == "skipped":
                 continue
+        settled.append(pr)   # only a PR read fresh may overrule its issues' board values
 
     issues = [
         issue
         for issue in fetch("issues", "OPEN,CLOSED", links=False)
         if in_scope(issue, args.all)
     ]
+    prefer = pr_classes(settled)
     for ticket in issues:
-        sync_ticket(project, ticket, args.dry_run, report)
+        sync_ticket(project, ticket, args.dry_run, report, prefer=prefer.get(ticket["id"]))
 
     for line in report:
         print(f"  {line}")
@@ -892,22 +905,29 @@ def cmd_sync_item(args):
         if sync_ticket(project, ticket, args.dry_run, report, prefer=own) == "skipped":
             skipped.append(args.number)
 
-    # Every linked issue gets its own item synced, so a change level an older
-    # sync copied onto it from this PR is cleared: only the PR carries one (#1053).
+    # Every linked issue gets its own item synced, not only one whose labels
+    # just changed: an issue already carrying the PR's class can still have no
+    # project item or an unset field, and there is no sweep to repair it.
     # Fetched by node id, not number: a number is only unique within one repository.
     linked = [n["id"] for n in same_repo_links(ticket)]
+    prefer = class_of([n["name"] for n in ticket["labels"]["nodes"]]) if "closingIssuesReferences" in ticket else None
     for node_id in dict.fromkeys(touched + linked):
         follow = gql(
             """
             query($id:ID!){
               node(id:$id){ ... on Issue{ id number labels(first:50){nodes{name}}
+                closedByPullRequestsReferences(first:50,includeClosedPrs:true){
+                  nodes{ state labels(first:50){nodes{name}} } }
                 projectItems(first:20,includeArchived:false){nodes{ %s }} } }
             }
             """
             % _item_fields(),
             {"id": node_id},
         )["node"]
-        if follow and sync_ticket(project, follow, args.dry_run, report) == "skipped":
+        # The issue's field is the strongest of all its PRs, not only this one: syncing a Minor
+        # PR must not lower an issue another, Major PR also closes.
+        if follow and sync_ticket(project, follow, args.dry_run, report,
+                                  prefer=strongest_class(follow, prefer)) == "skipped":
             skipped.append(follow["number"])
 
     for line in report or [f"#{args.number}: already in sync"]:
