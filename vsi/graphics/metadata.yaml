@@ -24,7 +24,7 @@
 # type        - Responsibility: SOC or OEM                                [manual]
 component: graphics
 version: 0.0.0.1
-status: AMBER
+status: RED
 description: "Graphics subsystem and display pipeline interface"
 type: SOC
 

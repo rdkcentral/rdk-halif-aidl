@@ -24,7 +24,7 @@
 # type        - Responsibility: SOC or OEM                                [manual]
 component: bluetooth
 version: 0.0.0.1
-status: AMBER
+status: RED
 description: "Bluetooth stack integration and profile support"
 type: OEM
 

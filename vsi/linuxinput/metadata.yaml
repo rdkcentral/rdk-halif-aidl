@@ -24,7 +24,7 @@
 # type        - Responsibility: SOC or OEM                                [manual]
 component: linuxinput
 version: 0.0.0.1
-status: AMBER
+status: RED
 description: "Linux input subsystem and event handling"
 type: OEM
 

@@ -24,7 +24,7 @@
 # type        - Responsibility: SOC or OEM                                [manual]
 component: r4ce
 version: 0.0.0.1
-status: AMBER
+status: RED
 description: "RF4CE remote control protocol and pairing"
 type: OEM
 
