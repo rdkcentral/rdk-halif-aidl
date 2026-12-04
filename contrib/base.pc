@@ -1,0 +1,10 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+libdir=${prefix}/@BINDER_LIBRARY_DIR@
+includedir=${prefix}/@UTILS_INCLUDE_DIR@
+
+Name: Android base
+Description: Android base library
+Version: @BINDER_SDK_VERSION@
+Requires: log
+Libs: -L${libdir} -lbase
+Cflags: -I${includedir}

@@ -50,6 +50,7 @@ if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
 fi
 
 HALIF_LIB_DIR="${REPO_ROOT}/out/target/lib/rdk-halif-aidl"
+HALIF_INC_DIR="${REPO_ROOT}/out/target/include"
 PASS=0
 FAIL=0
 
@@ -61,6 +62,16 @@ EXPECTED_CURRENT=$(ls -d ./*/current/interface.yaml 2>/dev/null | wc -l)
 
 count_libs() {  # count_libs <glob>
     find "${HALIF_LIB_DIR}" -name "$1" -type f 2>/dev/null | wc -l
+}
+
+check_header_only_output() {
+    local version="$1"
+    if [ -f "${HALIF_INC_DIR}/halcompat/${version}/halcompat.h" ] \
+        && ! compgen -G "${HALIF_LIB_DIR}/libhalcompat-v${version}-cpp.*" >/dev/null; then
+        pass "halcompat ${version}: header installed without a library"
+    else
+        fail "halcompat ${version}: missing header or unexpected library"
+    fi
 }
 
 echo "========================================="
@@ -86,19 +97,17 @@ if ./build_modules.sh all --clean > /tmp/smoke_all.log 2>&1; then
         fail "all: expected ${EXPECTED_CURRENT} libraries, found ${n}"
     fi
 
-    # Source-only invariant (#566): generated *.h/*.cpp for current/ are
-    # toolchain-emitted on every build into the source tree, but they
-    # are .gitignored and MUST NOT be tracked in git. Any file showing
-    # up in `git ls-files` under */current/{include,src} is a regression
-    # — either the .gitignore was bypassed (`git add -f`) or a new
-    # generator output landed outside of .gitignore's reach.
-    tracked=$(git -C "${REPO_ROOT}" ls-files '*/current/include/*' '*/current/src/*' 2>/dev/null | wc -l)
-    if [ "${tracked}" -eq 0 ]; then
-        pass "source-only: no files tracked under */current/{include,src} (generated bindings live only in working tree + frozen <version>/)"
+    check_header_only_output current
+
+    # Only AIDL components generate their current/include and current/src trees.
+    tracked=$(while IFS= read -r iface; do
+        git ls-files "${iface%/interface.yaml}/include/*" "${iface%/interface.yaml}/src/*"
+    done < <(git ls-files '*/current/interface.yaml'))
+    if [ -z "${tracked}" ]; then
+        pass "source-only: no current AIDL bindings tracked"
     else
-        fail "source-only: ${tracked} files tracked under */current/{include,src} — generated bindings must not be committed in current/ (see #566)"
-        git -C "${REPO_ROOT}" ls-files '*/current/include/*' '*/current/src/*' | head -10 | sed 's/^/        /'
-        echo "        → 'git rm --cached -r */current/include */current/src' and recommit." >&2
+        fail "source-only: current AIDL bindings must not be tracked (see #566)"
+        printf '%s\n' "${tracked}" | head -10 | sed 's/^/        /'
     fi
 else
     fail "all: build_modules.sh exited non-zero (see /tmp/smoke_all.log)"
@@ -130,6 +139,10 @@ if [ "${EXPECTED_RELEASED}" -lt "${EXPECTED_CURRENT}" ]; then
     fail "manifest (released): parsed ${EXPECTED_RELEASED} entries from versions_released.yaml, expected >= ${EXPECTED_CURRENT} — likely a manifest-format regression"
 fi
 if ./build_modules.sh manifest > /tmp/smoke_manifest_released.log 2>&1; then
+    halcompat_version=$(awk '$1 == "halcompat:" {print $2; exit}' versions_released.yaml)
+    if [ -n "${halcompat_version}" ]; then
+        check_header_only_output "${halcompat_version}"
+    fi
     # Count ONLY versioned snapshot libs (`-v<X.Y.Z.W>-cpp.so`) — phase 2
     # exists specifically to validate the released cohort produces those.
     # Phase 1's `-vcurrent-cpp.so` libs are excluded from the count so a
@@ -166,6 +179,7 @@ fi
 echo ""
 echo "[3/5] ./build_modules.sh manifest --file versions_current.yaml  (dev)"
 if ./build_modules.sh manifest --file versions_current.yaml > /tmp/smoke_manifest_current.log 2>&1; then
+    check_header_only_output current
     n=$(count_libs 'lib*-vcurrent-cpp.so')
     if [ "${n}" -eq "${EXPECTED_CURRENT}" ]; then
         pass "manifest (current): ${n} lib*-vcurrent-cpp.so built"
@@ -214,7 +228,7 @@ fi
 #######################################################################
 # 5. Standalone snapshot build with its dependency closure wiped (#638)
 #
-# Steps 1-4 leave out/build/include + out/target fully populated, so a
+# Steps 1-4 leave out/target fully populated, so a
 # per-version snapshot build never proves it can stand up its own
 # dependencies. Here we pick a released snapshot that HAS dependencies,
 # wipe those dependencies' staged headers + libraries, then build ONLY
@@ -247,11 +261,11 @@ else
     # dirs so the build genuinely starts from an unstaged state.
     rm -rf "build/${dcomp}-${dver}" "build/${dcomp}/${dver}"
     rm -f  "${HALIF_LIB_DIR}/lib${dcomp}-v${dver}-cpp.so"
-    rm -rf "${REPO_ROOT}/out/build/include/${dcomp}/${dver}"
+    rm -rf "${HALIF_INC_DIR}/${dcomp}/${dver}"
     for pair in "${DEPS[@]}"; do
         set -- ${pair}; dep="$1"; depver="$2"
         rm -f  "${HALIF_LIB_DIR}/lib${dep}-v${depver}-cpp.so"
-        rm -rf "${REPO_ROOT}/out/build/include/${dep}/${depver}"
+        rm -rf "${HALIF_INC_DIR}/${dep}/${depver}"
         rm -rf "build/${dep}-${depver}" "build/${dep}/${depver}"
     done
 
@@ -262,10 +276,10 @@ else
             set -- ${pair}; c="$1"; v="$2"
             [ -f "${HALIF_LIB_DIR}/lib${c}-v${v}-cpp.so" ] || { fail "dep-closure: lib${c}-v${v}-cpp.so not rebuilt"; missing=1; }
         done
-        # Each dependency's headers must have been re-staged (the #638 symptom).
+        # Each dependency's headers must have been installed again (the #638 symptom).
         for pair in "${DEPS[@]}"; do
             set -- ${pair}; dep="$1"; depver="$2"
-            [ -d "${REPO_ROOT}/out/build/include/${dep}/${depver}/include" ] || { fail "dep-closure: ${dep}/${depver} headers not staged"; missing=1; }
+            [ -d "${HALIF_INC_DIR}/${dep}/${depver}/com" ] || { fail "dep-closure: ${dep}/${depver} headers not installed"; missing=1; }
         done
         [ "${missing}" -eq 0 ] && pass "dep-closure: ${dcomp}/${dver} auto-resolved and rebuilt ${#DEPS[@]} dependency(ies) from a wiped state"
     else
