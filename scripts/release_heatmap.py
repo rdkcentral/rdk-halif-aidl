@@ -532,9 +532,14 @@ def classify(issue, maintainers, today, next_due, repo=REPO, dirs=None):
 # (is:draft, review:required, review:changes_requested, review:approved), so the page
 # matches what anyone filtering on GitHub sees. "no reviewer" is a review that is
 # required but that nobody has been asked for, or given.
+# Short, so a PR badge is no wider than an issue badge: GitHub shrinks an image wider than its
+# column. Each word stands for GitHub's state, as the legend says.
 PR_STATE = {"draft": ("draft", "6e7781"), "noreviewer": ("no reviewer", "a40e26"),
-            "open": ("review required", "bf8700"), "changes": ("changes requested", "bc4c00"),
+            "open": ("review", "bf8700"), "changes": ("changes", "bc4c00"),
             "approved": ("approved", "1a7f37"), "merged": ("merged", "8250df")}
+# GitHub's own name for each state, for the legend, so the page matches its filters.
+PR_STATE_GITHUB = {"draft": "draft", "noreviewer": "review required, nobody asked",
+                   "open": "review required", "changes": "changes requested", "approved": "approved"}
 OPEN = ("draft", "noreviewer", "open", "changes", "approved")
 
 
@@ -748,6 +753,14 @@ def render_backlog(tickets, generated, days=BACKLOG_DAYS, discussions=None):
 
 
 
+# A date column's heading is padded with non-breaking spaces, so the column is never narrower than
+# a badge: GitHub scales an image down to its column, which made the wider PR badges small.
+# The dates take non-breaking hyphens too: a browser otherwise breaks 2026-12-14 at each hyphen,
+# leaving the column as narrow as "2026-".
+COLUMN_PAD = "&nbsp;" * 2
+NB_HYPHEN = "\u2011"
+
+
 def md_row(cells):
     """One markdown table row: as many cells as the header, whatever their content."""
     return "| " + " | ".join(cells) + " |"
@@ -817,8 +830,9 @@ def under(ticket_badge, pr_badges):
 def legend():
     """The page's key: the change-class colours, the PR review states and the cell markers."""
     classes = " ".join("![%s](%s)" % (cls, shield(letter, cls, colour)) for cls, (letter, colour) in BADGE.items())
-    states = " ".join("![PR %s](%s)" % (PR_STATE[k][0], shield("↳PR", *PR_STATE[k])) for k in OPEN)
-    return (classes + "\n\nPR: " + states + " (GitHub's review states). "
+    states = " · ".join("![PR %s](%s) %s" % (PR_STATE[k][0], shield("↳", *PR_STATE[k]), PR_STATE_GITHUB[k])
+                        for k in OPEN)
+    return (classes + "\n\nPR, with GitHub's name for its review state: " + states + ". "
             "A PR sits under the issue it resolves; one resolving several issues is shown under each. "
             "A parent issue with an open PR stands for its sub-issues: they are not listed unless they "
             "have a PR of their own." +
@@ -1006,7 +1020,7 @@ def render(tickets, milestones, generated, project_title="halif_aidl", sections=
             + ". Move each to an open milestone, or close it."]
     for sec in groups:
         lines += ["", "## " + sec["title"], ""] + ([sec["about"], ""] if sec["about"] else []) + [
-            md_row(["Component", "Devices"] + [short[c] for c in cols] + ["Total"]),
+            md_row(["Component", "Devices"] + [short[c].replace("-", NB_HYPHEN) + COLUMN_PAD for c in cols] + ["Total"]),
             md_row(["---"] * (len(cols) + 3))]
         in_sec = []
         for r in sec["rows"]:

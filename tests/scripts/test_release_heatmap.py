@@ -149,14 +149,14 @@ class Render(unittest.TestCase):
         self.assertIn("⬜ an effect is not known yet", page)
         self.assertIn("never its change class", page)
         # The PR carries the class: number and letter in the class's colour, then its review state.
-        self.assertIn("[![PR 9 Major review required](https://img.shields.io/badge/%E2%86%B3%20M-review%20required-bf8700?labelColor=d73a4a)](p9)",
+        self.assertIn("[![PR 9 Major review](https://img.shields.io/badge/%E2%86%B3%20M-review-bf8700?labelColor=d73a4a)](p9)",
                       page)
-        self.assertIn("[![PR 7 PR not classified yet review required](https://img.shields.io/badge/%E2%86%B3%20%3F-review%20required-bf8700"
+        self.assertIn("[![PR 7 PR not classified yet review](https://img.shields.io/badge/%E2%86%B3%20%3F-review-bf8700"
                       "?labelColor=d0d7de)](p7)", page)
         self.assertIn("| 🟧<br>", page)   # a Major PR makes the cell amber
         # The key is the colour chart, and the intro is how to read the page.
         self.assertIn("\n\n![Major](https://img.shields.io/badge/M-Major-d73a4a)", page)
-        self.assertIn("(GitHub's review states)", page)
+        self.assertIn("GitHub's name for its review state", page)
         self.assertIn("**How to read it.**", page)
         self.assertNotIn("open issues, each shown once", page)
 
@@ -288,7 +288,8 @@ class Render(unittest.TestCase):
         self.assertEqual(st("CHANGES_REQUESTED", requested=0), "changes")
         self.assertEqual(st("APPROVED", requested=0), "approved")
         self.assertEqual([rh.PR_STATE[k][0] for k in ("open", "changes", "noreviewer")],
-                         ["review required", "changes requested", "no reviewer"])
+                         ["review", "changes", "no reviewer"])
+        self.assertEqual([rh.PR_STATE_GITHUB[k] for k in ("open", "changes")], ["review required", "changes requested"])
 
     def test_a_component_not_yet_on_develop_is_red(self):
         self.assertEqual(rh.status_marker("crypto", root=EMPTY), "🔴 ")
@@ -361,7 +362,7 @@ class Render(unittest.TestCase):
                         set(), "2026-11-03", None)
         u = rh.classify(issue(2, labels=["component:panel"], milestone="0.24.0"), set(), "2026-11-03", None)
         page = rh.render([t, u], [{"title": "0.24.0", "due": None}], "now")
-        self.assertIn("| Component | Devices | No date | Triage required | Total |", page)
+        self.assertIn("| Component | Devices | No date&nbsp;&nbsp; | Triage required&nbsp;&nbsp; | Total |", page)
         self.assertNotIn("0.23.0", page.split("| Component")[1])
         self.assertIn("⚠️ Open on a closed milestone, so shown under Triage required: [#1](u1) (0.23.0 - Next Release).",
                       page)
@@ -464,7 +465,7 @@ class Render(unittest.TestCase):
         t = rh.classify(issue(1, labels=["Minor Change", "component:panel"], milestone="0.24.0",
                               prs=[{"number": 9, "state": "OPEN"}]), set(), "2026-11-03", None)
         page = rh.render([t], [{"title": "0.24.0", "due": None}], "now")
-        self.assertIn("(u1)<br>[![PR 9 PR not classified yet review required](https://img.shields.io/badge/%E2%86%B3%20%3F-review%20required-bf8700?labelColor=d0d7de)](p9)", page)
+        self.assertIn("(u1)<br>[![PR 9 PR not classified yet review](https://img.shields.io/badge/%E2%86%B3%20%3F-review-bf8700?labelColor=d0d7de)](p9)", page)
 
     def test_a_ticket_on_several_components_is_in_its_first_row(self):
         one = rh.classify(issue(1, labels=["component:panel"], milestone="0.24.0"), set(), "2026-11-03", None)
@@ -554,8 +555,8 @@ class Priorities(unittest.TestCase):
               {"title": "0.24.1 - Infrastructure", "due": "2026-12-13T08:00:00Z"},
               {"title": "0.25.0", "due": "2027-01-31T08:00:00Z"}, {"title": "0.26.0", "due": None}]
         page = rh.render(ts, ms, "2026-11-26 09:00 UTC", sections=SECTIONS, root=EMPTY)
-        self.assertIn("| Component | Devices | ⚠️ 2026-11-22<br>overdue | 2026-12-13 | 2027-01-31 | No date "
-                      "| Triage required | Total |", page)
+        self.assertIn("| Component | Devices | ⚠️ 2026‑11‑22<br>overdue&nbsp;&nbsp; | 2026‑12‑13&nbsp;&nbsp; | 2027‑01‑31&nbsp;&nbsp; | No date&nbsp;&nbsp; "
+                      "| Triage required&nbsp;&nbsp; | Total |", page)
         self.assertIn("| **Tickets** |  | **1** | **2** | **1** | **1** | **1** | **6** |", page)
         self.assertNotIn("0.24.0", page.split("| Component")[1])
 
