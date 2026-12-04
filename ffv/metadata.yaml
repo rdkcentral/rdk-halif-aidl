@@ -24,7 +24,7 @@
 # type        - Responsibility: SOC or OEM                                [manual]
 component: ffv
 version: 0.0.0.1
-status: AMBER
+status: RED
 description: "Far-field voice capture and mic array processing"
 type: OEM
 
