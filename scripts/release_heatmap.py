@@ -356,9 +356,13 @@ STATUS_MARKER = {"GREEN": "🟢 ", "AMBER": "🟡 ", "RED": "🔴 "}
 
 
 def status_marker(row, root=ROOT):
-    """🟢, 🟡 or 🔴 before a component whose metadata.yaml status is GREEN, AMBER or RED; nothing
-    when it has no status."""
-    return STATUS_MARKER.get(metadata(row, root).get("status"), "")
+    """🟢, 🟡 or 🔴 before a component whose metadata.yaml status is GREEN, AMBER or RED. A component
+    with no metadata.yaml on the branch yet (Crypto, while its interface is still in review) is RED:
+    nothing about it is agreed. A repo-wide row, such as (infrastructure), has no status."""
+    if row.startswith("("):
+        return ""
+    meta = metadata(row, root)
+    return STATUS_MARKER.get(meta.get("status") if meta else "RED", "")
 
 
 def version_of(row, root=ROOT):
@@ -826,28 +830,34 @@ def legend():
             "![needs triage](%s) labelled Triage: a decision is needed before work starts. An issue shows what it changes, "
             "never its change class: that is known only once a PR's code is compared, so the letter is on "
             "the PR (↳)." % shield("T P1", "#n", ISSUE_KIND["Interface Change"], NEEDS_TRIAGE[2]) +
-            "\n\n🟧 a Major or CR-Major PR is open · 🟩 only compatible PRs are open · "
+            "\n\nSquares are the coming changes, from the open PRs: 🟧 a Major or CR-Major PR is open · "
+            "🟪 a New Interface PR is open · 🟩 only compatible PRs are open · "
             "⬜ a PR is open but not classified yet · no marker: no PR yet. "
             "On a component it covers the whole row, on a cell just that due date. "
-            "Before a component, its status in metadata.yaml: 🟢 GREEN, stable · 🟡 AMBER · 🔴 RED.")
+            "Circles are the component's status in metadata.yaml, always shown first: 🟢 GREEN, stable · 🟡 AMBER · 🔴 RED, "
+            "or not yet on develop.")
 
 
 def row_marker(tickets):
     """The component's own marker, from every open PR in its row: 🟧 a major change is coming,
-    🟩 only compatible changes are, ⬜ a PR has no class yet, nothing when no PR is open."""
+    🟪 a new interface is, 🟩 only compatible changes are, ⬜ a PR has no class yet, nothing when no
+    PR is open."""
     colour = cell_colour(tickets)
     return colour + " " if colour else ""
 
 
 def cell_colour(tickets):
-    """🟧 when any open PR in the cell is breaking, 🟩 when every PR has a known compatible class,
-    ⬜ when a PR has no class yet (and none is breaking), "" with no PR."""
+    """The coming change, as a square: 🟧 when any open PR is breaking; ⬜ when a PR has no class yet,
+    as it could be; 🟪 when a PR adds a new interface; 🟩 when every PR is a known compatible change;
+    no square with no PR. Squares are only ever PRs: the metadata.yaml status is a circle."""
     effects = [p.get("effect") for t in tickets for p in t["open_prs"]]
     if not effects:
         return ""
     if any(e in BREAKING for e in effects):
         return "🟧"
-    return "🟩" if all(e in pie.PRECEDENCE and e != UNCLASSIFIED for e in effects) else "⬜"
+    if not all(e in pie.PRECEDENCE and e != UNCLASSIFIED for e in effects):
+        return "⬜"
+    return "🟪" if "New Interface" in effects else "🟩"
 
 
 def cell(tickets):

@@ -174,7 +174,7 @@ class Render(unittest.TestCase):
                                       "labels": {"nodes": [{"name": "Minor Change"}]}}]), set(), "2026-11-03", None)
         page = rh.render([one, two], [{"title": "0.24.0", "due": "2026-11-30T00:00:00Z"},
                                       {"title": "0.25.0", "due": "2026-12-31T00:00:00Z"}], "now", root=EMPTY)
-        self.assertIn("| 🟧 panel |", page)   # one Major PR anywhere in the row makes the component amber
+        self.assertIn("| 🔴 🟧 panel |", page)   # one Major PR anywhere in the row makes the component amber
 
     def test_an_unclassified_pr_is_not_green(self):
         def t(n, *effects):
@@ -290,6 +290,19 @@ class Render(unittest.TestCase):
         self.assertEqual([rh.PR_STATE[k][0] for k in ("open", "changes", "noreviewer")],
                          ["review required", "changes requested", "no reviewer"])
 
+    def test_a_component_not_yet_on_develop_is_red(self):
+        self.assertEqual(rh.status_marker("crypto", root=EMPTY), "🔴 ")
+        self.assertEqual(rh.status_marker("(infrastructure)", root=EMPTY), "")
+
+    def test_a_new_interface_is_purple(self):
+        def t(*effects):
+            return {"number": 1, "open_prs": [{"effect": e} for e in effects], "milestone": "0.25.0"}
+        self.assertEqual(rh.cell_colour([t("New Interface")]), "🟪")          # Crypto: a new component
+        self.assertEqual(rh.cell_colour([t("New Interface", "Major")]), "🟧")  # a break still wins
+        self.assertEqual(rh.cell_colour([t("New Interface", None)]), "⬜")     # an unknown could be a break
+        self.assertEqual(rh.cell_colour([t("Minor")]), "🟩")
+        self.assertEqual(rh.cell_colour([t()]), "")                            # no PR: no square
+
     def test_age_text_for_the_backlog_page(self):
         self.assertEqual([rh.age_text(d) for d in (3, 20, 400, 365)], ["3d", "2w", "1y+", "1y"])
         self.assertEqual(rh.age_days("2026-10-03T10:00:00Z", "2026-11-03"), 31)
@@ -297,7 +310,7 @@ class Render(unittest.TestCase):
     def test_cell_colour_comes_from_the_prs(self):
         def t(*effects):
             return {"open_prs": [{"effect": e} for e in effects]}
-        self.assertEqual(rh.cell_colour([t("Minor"), t("BugFix", "New Interface")]), "🟩")
+        self.assertEqual(rh.cell_colour([t("Minor"), t("BugFix", "New Interface")]), "🟪")
         self.assertEqual(rh.cell_colour([t("Minor"), t("CR-Major")]), "🟧")
         self.assertEqual(rh.cell_colour([t(), t()]), "")
 
@@ -435,7 +448,7 @@ class Render(unittest.TestCase):
                           set(), "2026-11-03", None)
         page = rh.render([one, two], [{"title": "0.24.0", "due": None}], "now", root=EMPTY)
         self.assertEqual(page.count("](u2)"), 1)
-        self.assertIn("| audiosink |  | [", page)
+        self.assertIn("| 🔴 audiosink |  | [", page)
         self.assertNotIn("| videosink |", page)
         self.assertNotIn("several components) |", page)
         totals = [int(l.rsplit("|", 2)[1]) for l in page.splitlines()
@@ -483,17 +496,17 @@ class Priorities(unittest.TestCase):
         p1 = page.split("## P1")[1].split("## P3")[0]
         # No open milestone: every row has the header's three cells.
         self.assertIn("| Component | Devices | Total |\n| --- | --- | --- |", p1)
-        self.assertIn("| DRM |  | 0 |", p1)
-        self.assertIn("| Video Sink |  | 0 |", p1)
-        self.assertIn("| ffv |  | 0 |", page.split("## Not yet prioritised")[1])
+        self.assertIn("| 🔴 DRM |  | 0 |", p1)
+        self.assertIn("| 🔴 Video Sink |  | 0 |", p1)
+        self.assertIn("| 🔴 ffv |  | 0 |", page.split("## Not yet prioritised")[1])
 
     def test_a_ticket_goes_to_its_highest_priority_component(self):
         t = rh.classify(issue(4, labels=["component:panel", "component:videosink"], milestone="0.24.0"),
                         set(), "2026-11-03", None)
         page = rh.render([t], [{"title": "0.24.0", "due": None}], "now", sections=SECTIONS,
                          components=["panel", "videosink"], root=EMPTY)
-        self.assertIn("| Video Sink |  | [![#4", page)
-        self.assertIn("| Panel |  | · | 0 |", page)
+        self.assertIn("| 🔴 Video Sink |  | [![#4", page)
+        self.assertIn("| 🔴 Panel |  | · | 0 |", page)
 
     def test_row_heading_has_the_component_version(self):
         root = tmpdir()
@@ -647,7 +660,7 @@ class History(unittest.TestCase):
         # Gone from develop, no label and no priority row: still in 0.23.0, so still shown.
         page = rh.render([], [], "now", sections=[], components=[], root=EMPTY, history=self.HISTORY)
         self.assertNotIn("## Settling", page)
-        self.assertIn("| panel |  | 0 |", page.split("## Not yet prioritised")[1])
+        self.assertIn("| 🔴 panel |  | 0 |", page.split("## Not yet prioritised")[1])
         gone = dict(self.HISTORY, versions={"drm": {"0.21.0": "0.1.0.0"}})
         self.assertNotIn("| DRM |", rh.render([], [], "now", sections=[], root=EMPTY, history=gone))
 
@@ -711,7 +724,7 @@ class MetadataPriority(unittest.TestCase):
         self.assertEqual(rh.metadata("wifi", root)["status"], "RED")
         self.assertEqual(rh.metadata("ffv", root)["status"], None)
         self.assertEqual([rh.status_marker(d, root) for d in ("wifi", "panel", "drm")], ["🔴 ", "🟡 ", "🟢 "])
-        self.assertEqual([rh.status_marker(d, root) for d in ("ffv", "crypto", "(overview)")], [""] * 3)
+        self.assertEqual([rh.status_marker(d, root) for d in ("ffv", "crypto", "(overview)")], ["", "🔴 ", ""])   # no status set; not on develop yet; repo-wide
 
     def test_metadata_priority_places_the_component_and_rows_group_by_device(self):
         root = tmpdir()
@@ -781,7 +794,7 @@ class MetadataPriority(unittest.TestCase):
         self.assertIn("| General documentation |", page)
         t = rh.classify(issue(9, labels=["component:crypto"], milestone="0.24.0"), set(), "2026-11-03", None)
         page = rh.render([t], [{"title": "0.24.0", "due": None}], "now", sections=secs, components=["panel"], root=EMPTY)
-        self.assertIn("| Crypto |  | [![#9", page.split("## P3")[1])
+        self.assertIn("| 🔴 Crypto |  | [![#9", page.split("## P3")[1])
 
     def test_rows_with_no_directory_are_p1(self):
         # Repo-wide work, and halcompat which has no directory, are P1 (#1053).
