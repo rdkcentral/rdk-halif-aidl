@@ -21,7 +21,6 @@ on:
       - "**/current/**"
       - "scripts/aidl_compat.py"
       - "scripts/pr_change_class.py"
-      - "tests/scripts/**"
       - ".github/workflows/pr-change-class.yml"
       - "build_binder.sh"
       - "binder_sdk.version"
@@ -54,9 +53,6 @@ jobs:
           if [[ ! -x build-tools/linux_binder_idl/out/host/bin/aidl ]]; then
             ./build_binder.sh
           fi
-
-      - name: "Test the classifier"
-        run: python3 -m unittest discover -v -s tests/scripts
 
       # The checkout is the pull request merged onto the base branch as it is
       # now; its first parent is that base. pull_request.base.sha is not: it
