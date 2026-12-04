@@ -38,8 +38,16 @@ any of its PRs is breaking, green when they are all compatible. A second
 page, Backlog-Review, lists the issues open longer than a year, for review by
 hand (#1061).
 
+Priorities come from each component's metadata.yaml (`priority`, with `name`
+and `devices`), so there is one place to change them. A ticket takes the
+priority of its highest-priority component:* label; one with no component label
+takes its repo-wide row's (documentation, scope:infrastructure, scope:overview:
+P1). A label with no component directory yet, such as component:crypto, is shown
+under Not yet prioritised while a ticket carries it.
+
 --set-priority writes each open ticket's and PR's component priority into the
-project's Priority field; see component-priority.md for the rules.
+project's Priority field. P0 set by hand on a ticket is never lowered; on a
+ticket with no component label only an empty Priority is filled in.
 
 Usage:
     scripts/release_heatmap.py                 # print the page
@@ -74,7 +82,6 @@ PROJECT_NUMBER = int(os.environ.get("PROJECT_NUMBER", "41"))
 WIKI_PAGE = "Release-Heatmap"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-PRIORITY_DOC = os.path.join(ROOT, "docs", "governance", "component-priority.md")
 
 # The change classes are the project sync's: one mapping from labels to the
 # Interface Effect, so this page and the board never read a label differently.
@@ -107,8 +114,17 @@ BADGE = {"Major": ("M", "d73a4a"), "CR-Major": ("CR", "8b0000"), "New Interface"
 REPO_WIDE = [("scope:infrastructure", "(infrastructure)"), ("scope:overview", "(overview)"),
              ("documentation", "(documentation)")]
 UNPRIORITISED = {"priority": None, "title": "Not yet prioritised", "rows": [],
-                 "about": "Components with no row in the [component priority list](https://github.com/%s/"
-                          "blob/develop/docs/governance/component-priority.md)." % REPO}
+                 "about": "Components with no priority in their metadata.yaml, and labels with no "
+                          "component directory yet."}
+# The priority sections, in order, with the line under each heading.
+PRIORITY_SECTIONS = [("P0", "P0 – Highest priority", "Worked on before everything else."),
+                     ("P1", "P1 – Critical priority", "Worked on after P0."),
+                     ("P2", "P2 – Medium priority", "Worked on after P1."),
+                     ("P3", "P3 – Low priority", "Worked on after P2.")]
+# The repo-wide rows, for work with no component directory to change: all P1.
+REPO_WIDE_ROWS = {"(documentation)": "General documentation",
+                  "(infrastructure)": "Repository infrastructure and CI/CD",
+                  "(overview)": "HAL overview"}
 # A component directory renamed since a release, by its old name: flash shipped as
 # firmwareupdate, boot as bootreason.
 RENAMED = {"flash": "firmwareupdate", "boot": "bootreason"}
@@ -304,26 +320,12 @@ def row_name(label, dirs=None):
     return dict(REPO_WIDE).get(label, label)
 
 
-def read_priorities(path=PRIORITY_DOC):
-    """The priority sections of component-priority.md, in order: each with its
-    priority, heading, first paragraph and its labelled rows."""
-    sections, cur = [], None
-    with open(path) as fh:
-        for line in fh.read().splitlines():
-            m = re.match(r"## (P\d) [–-] ", line)
-            if m:
-                cur = {"priority": m.group(1), "title": line[3:], "about": None, "rows": []}
-                sections.append(cur)
-            elif line.startswith("## "):
-                cur = None
-            elif cur and cur["about"] is None and line and not line.startswith("|"):
-                cur["about"] = line
-            elif cur:
-                # | Name | `label` | ...: a row without a label is not a heatmap row.
-                m = re.match(r"\|\s*([^|]+?)\s*\|\s*`([^`]+)`", line)
-                if m and row_name(m.group(2)) not in [r["row"] for r in cur["rows"]]:
-                    cur["rows"].append({"name": m.group(1), "row": row_name(m.group(2))})
-    return sections
+def read_priorities():
+    """The priority sections, P0 to P3, each holding only the repo-wide rows (P1) until
+    with_metadata adds every component from its metadata.yaml."""
+    return [{"priority": pri, "title": title, "about": about,
+             "rows": [{"name": n, "row": r} for r, n in REPO_WIDE_ROWS.items()] if pri == "P1" else []}
+            for pri, title, about in PRIORITY_SECTIONS]
 
 
 def rank_of(sections):
@@ -345,6 +347,7 @@ def metadata(row, root=ROOT):
     devices = {d.strip().lower() for d in (field("devices") or "").strip("[]").split(",") if d.strip()}
     status = (field("status") or "").split(" ")[0].upper()
     return {"version": (field("version") or "").split(" ")[0] or None,
+            "name": (field("name") or "").strip("\"'") or None,
             "priority": priority if priority and re.match(r"P\d$", priority) else None,
             "devices": tuple(d for d in DEVICE_GROUPS[0] if d in devices),
             "status": status if status in ("GREEN", "AMBER", "RED") else None}
@@ -399,10 +402,11 @@ def device_order(row, root=ROOT):
 
 def with_metadata(sections, components, root=ROOT):
     """The priority sections with each component in the one its metadata.yaml's priority names,
-    and each section's rows grouped by device. The priority list's rows without a metadata.yaml
-    (labels such as crypto, and the repo-wide rows) stay where the list puts them."""
+    under the name it gives, and each section's rows grouped by device. The repo-wide rows stay
+    where read_priorities puts them."""
     sections = [dict(s, rows=list(s["rows"])) for s in sections]
     names = {r["row"]: r["name"] for s in sections for r in s["rows"]}
+    names.update({row: metadata(row, root)["name"] for row in components if metadata(row, root).get("name")})
     for row in components:
         want = metadata(row, root).get("priority")
         if not want:
@@ -627,7 +631,9 @@ def version_badge(v):
 def row_heading(row, name=None, root=ROOT):
     """The row's name, then on the next line its component version, as a badge, where it has one."""
     v = version_of(row, root)
-    return "%s<br>Version: %s" % (name or row, version_badge(v)) if v else (name or row)
+    # A label with no component directory yet (component:crypto) has no name: capitalise its own.
+    name = name or (row if row.startswith("(") else row[:1].upper() + row[1:])
+    return "%s<br>Version: %s" % (name, version_badge(v)) if v else name
 
 
 def column_heading(col, today=None):
@@ -938,7 +944,7 @@ def sectioned(tickets, sections, components, root=ROOT):
     rest = sorted(shown - set(rank), key=lambda c: (c.startswith("("), device_order(c, root), c))
     kept = [dict(s, rows=[r for r in s["rows"] if r["row"] in shown or r["row"].startswith("(")])
             for s in sections]
-    other = dict(UNPRIORITISED, rows=[{"name": None, "row": r} for r in rest])
+    other = dict(UNPRIORITISED, rows=[{"name": metadata(r, root).get("name"), "row": r} for r in rest])
     return [s for s in kept if s["rows"]] + ([other] if rest else []), rank
 
 

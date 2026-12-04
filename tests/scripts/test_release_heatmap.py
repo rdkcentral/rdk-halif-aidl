@@ -174,7 +174,7 @@ class Render(unittest.TestCase):
                                       "labels": {"nodes": [{"name": "Minor Change"}]}}]), set(), "2026-11-03", None)
         page = rh.render([one, two], [{"title": "0.24.0", "due": "2026-11-30T00:00:00Z"},
                                       {"title": "0.25.0", "due": "2026-12-31T00:00:00Z"}], "now", root=EMPTY)
-        self.assertIn("| 🔴 🟪 panel |", page)   # not on develop here, so new: purple, whatever its PRs
+        self.assertIn("| 🔴 🟪 Panel |", page)   # not on develop here, so new: purple, whatever its PRs
 
     def test_an_unclassified_pr_is_not_green(self):
         def t(n, *effects):
@@ -473,7 +473,7 @@ class Render(unittest.TestCase):
                           set(), "2026-11-03", None)
         page = rh.render([one, two], [{"title": "0.24.0", "due": None}], "now", root=EMPTY)
         self.assertEqual(page.count("](u2)"), 1)
-        self.assertIn("| 🔴 🟪 audiosink |  | 🟪<br>[", page)
+        self.assertIn("| 🔴 🟪 Audiosink |  | 🟪<br>[", page)
         self.assertNotIn("| videosink |", page)
         self.assertNotIn("several components) |", page)
         totals = [int(l.rsplit("|", 2)[1]) for l in page.splitlines()
@@ -504,19 +504,20 @@ SECTIONS = [
 
 class Priorities(unittest.TestCase):
 
-    def test_reads_the_component_priority_list(self):
-        secs = rh.read_priorities()
+    def test_priorities_come_from_metadata(self):
+        # There is no separate priority list: each metadata.yaml holds its component's priority.
+        secs = rh.with_metadata(rh.read_priorities(), rh.all_components())
         self.assertEqual([s["priority"] for s in secs], ["P0", "P1", "P2", "P3"])
         rank = rh.rank_of(secs)
-        self.assertEqual(rank["hdmicec"], 0)   # the first module SoC vendors bring up
-        self.assertEqual((rank["drm"], rank["avclock"]), (1, 1))
-        self.assertEqual((rank["hdmioutput"], rank["planecontrol"], rank["deviceinfo"]), (0, 0, 0))
+        self.assertEqual((rank["hdmicec"], rank["hdmioutput"], rank["planecontrol"], rank["deviceinfo"]), (0, 0, 0, 0))
+        self.assertEqual((rank["drm"], rank["avclock"], rank["bootreason"], rank["sensor"]), (1, 1, 1, 1))
+        self.assertEqual((rank["vsi/abstractfilesystem"], rank["panel"]), (3, 3))
         self.assertNotIn("common", rank)   # retired: not on the heatmap
-        self.assertEqual((rank["bootreason"], rank["vsi/abstractfilesystem"], rank["sensor"]), (1, 3, 1))
-        self.assertEqual((rank["panel"], rank["(documentation)"], rank["(infrastructure)"]), (3, 1, 1))
         self.assertTrue(all(s["about"] for s in secs))
-        # The HAL architecture documentation row has no label, so it is no heatmap row.
-        self.assertNotIn("HAL architecture documentation", [r["name"] for s in secs for r in s["rows"]])
+        named = {r["row"]: r["name"] for s in secs for r in s["rows"]}
+        self.assertEqual((named["avclock"], named["ffv"]), ("AV Clock (Audio Sync, Video Sync)", "Far-Field Voice"))
+        for row in rh.all_components():   # every component names itself for the page
+            self.assertTrue(rh.metadata(row).get("name"), row)
 
     def test_every_component_is_listed_even_without_tickets(self):
         page = rh.render([], [], "now", sections=SECTIONS, components=["drm", "videosink", "ffv"], root=EMPTY)
@@ -525,7 +526,7 @@ class Priorities(unittest.TestCase):
         self.assertIn("| Component | Devices | Total |\n| --- | --- | --- |", p1)
         self.assertIn("| 🔴 DRM |  | 0 |", p1)
         self.assertIn("| 🔴 Video Sink |  | 0 |", p1)
-        self.assertIn("| 🔴 ffv |  | 0 |", page.split("## Not yet prioritised")[1])
+        self.assertIn("| 🔴 Ffv |  | 0 |", page.split("## Not yet prioritised")[1])
 
     def test_a_ticket_goes_to_its_highest_priority_component(self):
         t = rh.classify(issue(4, labels=["component:panel", "component:videosink"], milestone="0.24.0"),
@@ -687,7 +688,7 @@ class History(unittest.TestCase):
         # Gone from develop, no label and no priority row: still in 0.23.0, so still shown.
         page = rh.render([], [], "now", sections=[], components=[], root=EMPTY, history=self.HISTORY)
         self.assertNotIn("## Settling", page)
-        self.assertIn("| 🔴 panel |  | 0 |", page.split("## Not yet prioritised")[1])
+        self.assertIn("| 🔴 Panel |  | 0 |", page.split("## Not yet prioritised")[1])
         gone = dict(self.HISTORY, versions={"drm": {"0.21.0": "0.1.0.0"}})
         self.assertNotIn("| DRM |", rh.render([], [], "now", sections=[], root=EMPTY, history=gone))
 
@@ -736,8 +737,8 @@ class MetadataPriority(unittest.TestCase):
         root = tmpdir()
         _meta_fields(root, "panel", "0.1.0.0", "P3", "[TV]")
         _meta_fields(root, "ffv", "0.0.0.1")
-        self.assertEqual(rh.metadata("panel", root), {"version": "0.1.0.0", "priority": "P3", "devices": ("tv",),
-                                                      "status": None})
+        self.assertEqual(rh.metadata("panel", root), {"version": "0.1.0.0", "name": None, "priority": "P3",
+                                                      "devices": ("tv",), "status": None})
         self.assertEqual(rh.metadata("ffv", root)["priority"], None)
         self.assertEqual(rh.devices_of("ffv", root), "STB, TV")
         self.assertEqual(rh.metadata("crypto", root), {})
@@ -767,7 +768,7 @@ class MetadataPriority(unittest.TestCase):
         self.assertEqual([r["row"] for r in SECTIONS[1]["rows"]], ["panel", "(documentation)"])  # not changed
         page = rh.render([], [], "now", sections=secs, components=rh.all_components(root), root=root)
         self.assertIn("| DRM<br>Version: ![0.2.0.0](https://img.shields.io/badge/0.2.0.0-0969da) | STB, TV | 0 |", page)
-        self.assertIn("| hdmiinput<br>Version: ![0.2.0.0](https://img.shields.io/badge/0.2.0.0-0969da) | TV | 0 |", page)
+        self.assertIn("| Hdmiinput<br>Version: ![0.2.0.0](https://img.shields.io/badge/0.2.0.0-0969da) | TV | 0 |", page)
 
     def test_retired_names_are_not_rows(self):
         # cdm became drm, flash shipped as firmwareupdate, factory was dropped; metrics is label-only.
@@ -823,21 +824,11 @@ class MetadataPriority(unittest.TestCase):
         page = rh.render([t], [{"title": "0.24.0", "due": None}], "now", sections=secs, components=["panel"], root=EMPTY)
         self.assertIn("| 🔴 🟪 Crypto |  | 🟪<br>[![#9", page.split("## P3")[1])
 
-    def test_rows_with_no_directory_are_p1(self):
-        # Repo-wide work, and halcompat which has no directory, are P1 (#1053).
+    def test_repo_wide_rows_are_p1(self):
         rank = rh.rank_of(rh.read_priorities())
-        for row in ("(infrastructure)", "(overview)", "(documentation)", "halcompat"):
+        for row in ("(infrastructure)", "(overview)", "(documentation)"):
             self.assertEqual(rank.get(row), 1, row)
         self.assertEqual(rh.wanted_priority(["scope:overview"], None, rh.read_priorities()), "P1")
-
-    def test_priority_list_agrees_with_metadata(self):
-        # The list names a component's priority for people; its metadata.yaml sets it for the
-        # scripts. A component in both must not have two priorities.
-        listed = {r["row"]: s["priority"] for s in rh.read_priorities() for r in s["rows"]}
-        for row in rh.all_components():
-            if row in listed:
-                self.assertEqual(rh.metadata(row).get("priority"), listed[row], row)
-
 
 
 OTHER = "rdkcentral/linux_binder_idl"

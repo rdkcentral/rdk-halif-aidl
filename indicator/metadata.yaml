@@ -16,6 +16,7 @@
 # limitations under the License.
 
 # component   - Machine-readable component identifier                    [manual]
+# name        - Display name, as the release heatmap shows it            [manual]
 # version     - Pre-baseline: 0.<generation>.<minor>.<patch>              [release.sh]
 #               GENERATED at release by scripts/release.sh from the PR change-class
 #               labels. Do not edit by hand: engineering teams never change it in a PR.
@@ -23,10 +24,10 @@
 # description - One-line human-readable summary                          [manual]
 # type        - Responsibility: SOC or OEM                                [manual]
 # priority    - Delivery priority: P0 to P3; ~ when not yet set           [manual]
-#               (docs/governance/component-priority.md)
 # devices     - Device classes that use it: stb, tv                       [manual]
 # labels      - GitHub labels for it, when not component:<directory>      [manual]
 component: indicator
+name: "Indicator"
 version: 0.2.0.0
 status: GREEN
 description: "LED and visual indicator state management"
