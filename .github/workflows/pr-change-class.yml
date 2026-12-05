@@ -55,6 +55,9 @@ jobs:
             ./build_binder.sh
           fi
 
+      - name: "Install the HFP schema tool's YAML parser"
+        run: python3 -m pip install --quiet ruamel.yaml
+
       - name: "Test the classifier"
         run: python3 -m unittest discover -v -s tests/scripts
 
