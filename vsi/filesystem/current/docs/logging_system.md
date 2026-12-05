@@ -6,6 +6,7 @@
 | ----------- | ------------------ | ----------------------------------------------------- |
 | 25 Sept 2025 | G. Weatherup | Upgraded to full syslog-ng concepts |
 | 29 June 2026 | G. Weatherup | Transport via journald native API (`sd_journal_send()`) |
+| 3 Dec 2026 | G. Weatherup | Common macro header `halif_log.h`; journald start order; per-component routing and fallback |
 
 ---
 
@@ -38,7 +39,7 @@ HALIF_LOG_* → sd_journal_send() → journald → syslog-ng → files
 
 Using the journald native API gives the most direct path to the primary collector and avoids the cyclic-loop risk that arises when logs are submitted via `/dev/log` while `journald` is configured to forward to `syslog-ng`. `syslog-ng` sources from journald (`source(s_journald)`) and remains the single downstream transport for filtering, routing, rotation, and file output.
 
-The framework is a thin set of compile-time macros over `sd_journal_send()`. Its only runtime dependency is `libsystemd` (already present on the platform); it introduces no logging backend framework, no runtime backend selection, no RDK Logger dependency, and no log4c dependency, keeping the vendor layer independent of middleware logging.
+The framework is a thin set of compile-time macros over `sd_journal_send()`, shipped as one header, [`halif_log.h`](../include/halif_log.h). Its only runtime dependency is `libsystemd` (already present on the platform); it introduces no logging backend framework, no runtime backend selection, no RDK Logger dependency, and no log4c dependency, keeping the vendor layer independent of middleware logging.
 
 !!! note "Integration with vendor implementations"
     In many environments, **vendors already implement their own logging systems** or frameworks within their deliveries.
@@ -57,9 +58,9 @@ The framework is a thin set of compile-time macros over `sd_journal_send()`. Its
 
 | Category               | Description                                                                  |
 | ---------------------- | ---------------------------------------------------------------------------- |
-| **Interface**          | Modules call `sd_journal_send()` directly. No runtime backend.               |
+| **Interface**          | Modules log through the `HALIF_LOG_*` macros in `halif_log.h`. No runtime backend. |
 | **Control**            | Verbosity controlled by build flags (`ENABLE_LOG_INFO`, `ENABLE_LOG_DEBUG`). |
-| **Routing**            | Syslog-ng sources from journald; routes on identifier and `level()`.         |
+| **Routing**            | Syslog-ng sources from journald; one rule per component on its identifier.   |
 | **Production Policy**  | NOTICE and above are enabled; INFO and DEBUG are disabled.                   |
 | **Engineering Builds** | Enable INFO and DEBUG for diagnostics and component-level tracing.           |
 
@@ -88,45 +89,39 @@ Log levels are aligned with syslog-ng priority semantics. The table defines when
 
 ## Systemd Startup and Ordering Requirements
 
-The syslog-ng service **must be started by systemd at the `early` target**, before any vendor layer or component is initialized. This ensures that all logging from RDK HAL interface layers and wrappers is available from the earliest point in system startup.
+**journald must be running before anything logs.** Every entry goes to journald first, so a component that logs before journald is up loses those entries.
+
+- Services with default dependencies already start after journald; nothing more is needed.
+- A unit with `DefaultDependencies=no` that logs must add `After=systemd-journald.socket` and `Requires=systemd-journald.socket`.
+
+The syslog-ng service **must be started by systemd at the `early` target**, before any vendor layer or component is initialized, so the log files are written from the earliest point in system startup. syslog-ng reads its entries from journald.
 
 System-wide logging will be capped by file size and data throughput. The detailed policy for log rotation, file size limits, and throughput constraints is **TBD** and will be defined in a future revision.
 
-## Example Logging Macros for Module Inclusion
+## Logging Macros
 
-The following is provided as a **conceptual example** for engineers. It illustrates how you can use macros to control logging output in your module. Messages are submitted to `journald` via `sd_journal_send()`, tagging each entry with `PRIORITY=` (the syslog severity) and a `SYSLOG_IDENTIFIER=` so that `syslog-ng` can filter and route by program name.
+Modules use the macros in [`halif_log.h`](../include/halif_log.h). Each entry is submitted to `journald` via `sd_journal_send()`, tagged with `PRIORITY=` (the syslog severity) and `SYSLOG_IDENTIFIER=` so that `syslog-ng` can route it by program name. `sd_journal_send()` also records `CODE_FILE`, `CODE_LINE` and `CODE_FUNC` in the journal.
 
-!!! note "`fmt` must be a string literal"
-    These macros build the journald field with the string-literal concatenation `"MESSAGE=" fmt`, so `fmt` must be a compile-time string literal. To log a runtime `char*`, use `"MESSAGE=%s"` and pass the pointer as an argument (e.g. `LOGF(LOG_INFO, "%s", msg)`).
+| Macro | Priority | Enabled |
+| ----- | -------- | ------- |
+| `HALIF_LOG_CRIT(fmt, ...)` | `LOG_CRIT` | Always |
+| `HALIF_LOG_ERR(fmt, ...)` | `LOG_ERR` | Always |
+| `HALIF_LOG_WARNING(fmt, ...)` | `LOG_WARNING` | Always |
+| `HALIF_LOG_NOTICE(fmt, ...)` | `LOG_NOTICE` | Always |
+| `HALIF_LOG_INFO(fmt, ...)` | `LOG_INFO` | `ENABLE_LOG_INFO` |
+| `HALIF_LOG_DEBUG(fmt, ...)` | `LOG_DEBUG` | `ENABLE_LOG_DEBUG`; the message is prefixed with `[function:line]` |
+
+A module defines `HALIF_LOG_TAG`, its `SYSLOG_IDENTIFIER`, before including the header, and links with `libsystemd`:
 
 ```c
-#include <syslog.h>          /* LOG_* severity constants */
-#include <systemd/sd-journal.h>
-
-#define MODULE_TAG "TUNER_HAL"
-
-/* ---- Always-on severities ---- */
-#define LOGF(prio, fmt, ...) \
-    sd_journal_send("PRIORITY=%d", (prio), \
-                    "SYSLOG_IDENTIFIER=%s", MODULE_TAG, \
-                    "MESSAGE=" fmt, ##__VA_ARGS__, NULL)
-
-/* ---- Optional severities (build controlled) ---- */
-#ifdef ENABLE_LOG_INFO
-  #define LOGF_INFO(fmt, ...)   LOGF(LOG_INFO, fmt, ##__VA_ARGS__)
-#else
-  #define LOGF_INFO(fmt, ...)   do {} while (0)
-#endif
-
-#ifdef ENABLE_LOG_DEBUG
-  #define LOGF_DEBUG(fmt, ...)  sd_journal_send("PRIORITY=%d", LOG_DEBUG, \
-                                  "SYSLOG_IDENTIFIER=%s", MODULE_TAG, \
-                                  "CODE_FILE=%s", __FILE__, "CODE_LINE=%d", __LINE__, \
-                                  "MESSAGE=" fmt, ##__VA_ARGS__, NULL)
-#else
-  #define LOGF_DEBUG(fmt, ...)  do {} while (0)
-#endif
+#define HALIF_LOG_TAG "TUNER_HAL"
+#include "halif_log.h"
 ```
+
+!!! note "`fmt` must be a string literal"
+    The macros build the journald field with the string-literal concatenation `"MESSAGE=" fmt`, so `fmt` must be a compile-time string literal. To log a runtime `char*`, use `"%s"` and pass the pointer as an argument (e.g. `HALIF_LOG_INFO("%s", msg)`).
+
+When INFO or DEBUG is disabled, the call is never made and its arguments are not evaluated.
 
 ### Build-Time Disabling of INFO/DEBUG
 
@@ -146,7 +141,7 @@ This approach ensures that INFO and DEBUG logging code is compiled out of produc
 ### Characteristics
 
 - **Compile-time filtering:** Disabled levels are compiled out (no runtime cost).
-- **Consistent semantics:** All modules log through identical macros.
+- **Consistent semantics:** All modules log through the same header.
 - **No local `#ifdef` guards:** Macros automatically include/exclude the correct levels.
 
 ---
@@ -196,46 +191,23 @@ This approach ensures that all critical, error, and diagnostic information from 
 ## Example Module Usage
 
 ```c
-#include <syslog.h>          /* LOG_* severity constants */
-#include <systemd/sd-journal.h>
-
-#define MODULE_TAG "TUNER_HAL"
-
-#define LOGF(prio, fmt, ...) \
-    sd_journal_send("PRIORITY=%d", (prio), \
-                    "SYSLOG_IDENTIFIER=%s", MODULE_TAG, \
-                    "MESSAGE=" fmt, ##__VA_ARGS__, NULL)
-
-/* ---- Optional severities (build controlled) ---- */
-#ifdef ENABLE_LOG_INFO
-  #define LOGF_INFO(fmt, ...)   LOGF(LOG_INFO, fmt, ##__VA_ARGS__)
-#else
-  #define LOGF_INFO(fmt, ...)   do {} while (0)
-#endif
-
-#ifdef ENABLE_LOG_DEBUG
-  #define LOGF_DEBUG(fmt, ...)  sd_journal_send("PRIORITY=%d", LOG_DEBUG, \
-                                  "SYSLOG_IDENTIFIER=%s", MODULE_TAG, \
-                                  "CODE_FILE=%s", __FILE__, "CODE_LINE=%d", __LINE__, \
-                                  "MESSAGE=" fmt, ##__VA_ARGS__, NULL)
-#else
-  #define LOGF_DEBUG(fmt, ...)  do {} while (0)
-#endif
+#define HALIF_LOG_TAG "TUNER_HAL"
+#include "halif_log.h"
 
 int tuner_init(void)
 {
-    LOGF(LOG_NOTICE,  "Tuner HAL initialisation complete");
-    LOGF(LOG_WARNING, "Using fallback configuration");
+    HALIF_LOG_NOTICE("Tuner HAL initialisation complete");
+    HALIF_LOG_WARNING("Using fallback configuration");
 
-    LOGF_INFO("DSP firmware version %s", dsp_version());
-    LOGF_DEBUG("PLL lock value=0x%x bias=%d", read_pll(), read_bias());
+    HALIF_LOG_INFO("DSP firmware version %s", dsp_version());
+    HALIF_LOG_DEBUG("PLL lock value=0x%x bias=%d", read_pll(), read_bias());
 
     return 0;
 }
 
 void tuner_deinit(void)
 {
-    LOGF(LOG_NOTICE, "Tuner HAL shutdown");
+    HALIF_LOG_NOTICE("Tuner HAL shutdown");
 }
 ```
 
@@ -258,20 +230,47 @@ Oct 25 10:44:02 TUNER_HAL[1021]: [tuner_init:47] PLL lock value=0x32 bias=9
 
 ## Runtime Configuration (syslog-ng Filtering)
 
-The vendor’s syslog-ng configuration sources entries from journald and routes them based on identifier and `level()`. The `SYSLOG_IDENTIFIER=` set by `sd_journal_send()` is matched with `program()`:
+The platform's syslog-ng configuration sources entries from journald. **Each component gets its own rule, on its identifier, in the system configuration**: the `SYSLOG_IDENTIFIER=` set by the macros is matched with `program()`. The destination follows the [Directory And Dynamic Linking Specification](directory_and_dynamic_linking_specification.md): `/var/log/<layer>/<module>/`.
+
+- **Shared libraries first.** Rules for shared libraries go ahead of the middleware rules and end with `flags(final)`; otherwise a library's entries also match a middleware rule and land in the middleware's files.
+- **Fallback.** Anything no rule matches lands in `/opt/logs/syslog_fallback.log`, through one log path marked `flags(fallback)`. An entry there means its component has no rule yet.
 
 ```syslog
 source s_journald { systemd-journal(); };
 
-# Filter and routing example
-filter f_tuner { program("TUNER_HAL"); };
 filter f_runtime { level(notice..emerg); };  # production
 filter f_debug   { level(debug..emerg);  };  # debug/engineering
 
-destination d_tuner_file { file("/var/log/TUNER_HAL.log" create-dirs(yes)); };
+# Shared libraries: ahead of the middleware rules
+filter f_libfoo      { program("LIBFOO"); };
+destination d_libfoo { file("/var/log/vendor/libfoo/LIBFOO.log" create-dirs(yes)); };
+log { source(s_journald); filter(f_libfoo); filter(f_runtime); destination(d_libfoo); flags(final); };
 
-log { source(s_journald); filter(f_tuner); filter(f_runtime); destination(d_tuner_file); };
+# One rule per component
+filter f_tuner      { program("TUNER_HAL"); };
+destination d_tuner { file("/var/log/vendor/tuner/TUNER_HAL.log" create-dirs(yes)); };
+log { source(s_journald); filter(f_tuner); filter(f_runtime); destination(d_tuner); flags(final); };
+
+# Everything without a rule
+destination d_fallback { file("/opt/logs/syslog_fallback.log"); };
+log { source(s_journald); filter(f_runtime); destination(d_fallback); flags(fallback); };
 ```
+
+### Reading one component's logs
+
+To follow one component while everything else is logging:
+
+```sh
+journalctl -f -t <tag> -o cat
+```
+
+or, while it has no rule of its own and lands in the fallback file:
+
+```sh
+tail -f /opt/logs/syslog_fallback.log | grep --line-buffered '<tag>['
+```
+
+where `<tag>` is the component's `SYSLOG_IDENTIFIER` (`HALIF_LOG_TAG`).
 
 !!! warning "Filtering / Routing Control"
     Modules **do not modify syslog-ng** configuration; any routing or filtering changes are expected to be controlled at a system level. Although these can be overridden during development and engineering builds.
