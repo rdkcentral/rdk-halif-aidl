@@ -25,15 +25,16 @@ audiomixer:
   interfaceVersion: current
 
   # List of mixer resources available on this platform.
-  # Each resources entry describes a single logical audio mixer instance and its input capabilities
+  # Each resources entry describes a single logical audio mixer instance and its input capabilities.
+  # Mixer 0 is the system mixer and is always present. Each further mixer serves an output
+  # separate from the system mixer's, such as associated audio on headphones.
+  # Every mixer input takes PCM: inputs declare content types, not codecs.
   resources:
-    - id: 0  # Mixer instance 0 (secure)
+    - id: 0  # MIXER_SYSTEM: the system mixer (secure)
       supportsSecure: true
       # Mixer-level properties supported on this instance
       supportedProperties:
         - LATENCY_MS
-        - MUTE
-        - FADER_LEVEL
       # Supported audio source types for dynamic input routing
       supportedSourceTypes:
         - AUDIO_SINK
@@ -44,62 +45,50 @@ audiomixer:
         - name: main
           supportedContentTypes:
             - STREAM
-          supportedCodecs:
-            - DOLBY_AC3
-            - DOLBY_AC3_PLUS
-            - PCM
-            - AAC_LC
         - name: assoc
           supportedContentTypes:
             - STREAM
-          supportedCodecs:
-            - DOLBY_AC3
-            - DOLBY_AC3_PLUS
-            - PCM
-            - AAC_LC
         - name: pcm1
           supportedContentTypes:
             - STREAM
             - CLIP
             - TTS
-          supportedCodecs:
-            - PCM
         - name: pcm2
           supportedContentTypes:
             - STREAM
             - CLIP
             - TTS
-          supportedCodecs:
-            - PCM
 
-    - id: 1  # Mixer instance 1 (non-secure)
+    - id: 1  # MIX1: a separate output, e.g. associated audio on headphones (non-secure)
       supportsSecure: false
       inputs:
         - name: main
           supportedContentTypes:
             - STREAM
-          supportedCodecs:
-            - PCM
-            - AAC_LC
         - name: aux
           supportedContentTypes:
             - CLIP
             - TTS
-          supportedCodecs:
-            - PCM
 
   # List of output ports and their capabilities.
   # These define what each physical/logical output supports (e.g., HDMI, SPDIF).
+  # defaults: the product-specific default of each read-write property the port lists
+  # in supportedProperties whose default OutputPortProperty.aidl does not fix
+  # (VOLUME, ENABLED). DOLBY_MS12_AUDIO_PROFILE defaults to the first entry of
+  # dolbyMs12AudioProfiles.
   outputPorts:
     - id: 0
       portName: HDMI
       portType: HDMI
       supportedProperties:
         - VOLUME
+        - MUTE
         - DELAY_MS
         - OUTPUT_FORMAT
         - CONNECTION_STATE
         - DOLBY_MS12_AUDIO_PROFILE
+      defaults:
+        VOLUME: 100
       supportedOutputFormats:
         - AUTO
         - PCM_STEREO
@@ -230,7 +219,10 @@ audiomixer:
       portType: SPDIF
       supportedProperties:
         - VOLUME
+        - MUTE
         - OUTPUT_FORMAT
+      defaults:
+        VOLUME: 100
       supportedOutputFormats:
         - PCM_STEREO
         - AC3
@@ -241,7 +233,7 @@ audiomixer:
 
     - id: 2
       portName: PCM_CAPTURE
-      portType: INTERNAL
+      portType: CAPTURE
       supportedProperties:
         - OUTPUT_FORMAT
       supportedOutputFormats:

@@ -29,8 +29,9 @@ import com.rdk.hal.audiomixer.AudioSourceType;
  *            - routing[1] maps mixer input 1
  *            - etc.
  *
- *            This parcelable therefore only describes the source side of
- *            the mapping for one mixer input entry.
+ *            This parcelable therefore describes the source side of
+ *            the mapping for one mixer input entry, and the weight that
+ *            input takes in the mix.
  *            Follows the pattern established by planecontrol::SourcePlaneMapping.
  * @author    Luc Kennedy-Lamb
  * @author    Peter Stieglitz
@@ -54,4 +55,22 @@ parcelable InputRouting {
      * Ignored if `sourceType` is `AudioSourceType.NONE`.
      */
     int sourceIndex;
+
+    /**
+     * Mix weight of this input: the gain applied to it in the mix.
+     *
+     * Range: 0.0 to 1.0. 0.0 is silent, 1.0 is unity gain. An input can be
+     * routed at 0.0 and raised by a later setInputRouting() call.
+     *
+     * The mixer keeps the sum of the weighted inputs within full scale
+     * (see IAudioMixerController "Mix policy and clipping"); the client
+     * does not normalise the weights.
+     *
+     * A change of weight on an input that stays routed is ramped by the
+     * HAL from the current gain to the new one, completing within
+     * IAudioMixerController.RAMP_TIME_MS of setInputRouting() returning.
+     *
+     * Ignored if `sourceType` is `AudioSourceType.NONE`.
+     */
+    float weight;
 }
