@@ -53,6 +53,7 @@ nav:
       - HAL Session State Management: key_concepts/hal/hal_session_state_management.md
       - HAL Resource Lifecycle: key_concepts/hal/hal_resource_lifecycle.md
       - HAL API Deprecation Governance: key_concepts/hal/hal_api_deprecation_governance.md
+      - AV Sync Failure Cases: key_concepts/hal/av_sync_failure_cases.md
     - Standards:
       - Core Development Guide: standards/direct_branching.md
       - Fork-Based Contribution Guide: standards/forked_based_branching.md
