@@ -78,10 +78,9 @@ Android uses both, split by layer.
 | System | Generic or bespoke | Google's generic system image is one binary per architecture and must run on every compliant device. A manufacturer may build and customise its own system image for a product. System modules updated in the field are one binary for all devices |
 | Vendor | Bespoke | The chip vendor builds its image for the chip |
 | C library | Generic, with run-time selection | Hot routines are chosen on the device from what the CPU reports |
-| Applications, bytecode | Generic, compiled on the device | The application's bytecode is the same everywhere; the device compiles it for its own CPU |
-| Applications, native libraries | Built ahead, one per architecture | Native code in an application is not compiled on the device. It is prebuilt for each architecture, and a device may be sent only the one it needs |
+| Applications | Not comparable | Android applications are bytecode that the device compiles for its own CPU. RDK has no equivalent: its bricks are native code, built ahead |
 
-Android's compatibility tests check behaviour; they do not require identical binaries. The generic system image shows that one system binary can run on every vendor's chip, and manufacturers remain free to rebuild. Performance on a given chip comes mainly from the vendor side and, for bytecode, from compiling on the device. RDK bricks are native code, so the nearest Android case is the native library: built ahead for an architecture, not tuned on the device.
+Android's compatibility tests check behaviour; they do not require identical binaries. The generic system image shows that one system binary can run on every vendor's chip, and manufacturers remain free to rebuild. Performance on a given chip comes mainly from the vendor side. Android's on-device compilation is not available to RDK, so it is no argument for either case here.
 
 ## Criteria
 
