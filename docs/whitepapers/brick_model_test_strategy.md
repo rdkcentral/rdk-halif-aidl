@@ -158,9 +158,11 @@ A group passes the same gate with its group tests, with every brick of the group
 | 1. Choose one version of each wall from the shelf | Release Manager | Every wall chosen has passed its wall gate |
 | 2. Assemble the image | Image assembly | The image holds the chosen walls; nothing was rebuilt |
 | 3. Run the suites each wall's pick list names, on the product | Release Manager | A result sheet exists for the new image |
-| 4. Run the same suite versions on the image in the field | Release Manager | A result sheet exists for the field image, from the same tests |
+| 4. Run the same versions of the wall suites (VTS, MTS, TTS, FTS) on the image in the field | Release Manager | A result sheet exists for the field image, from the same tests |
 | 5. Compare the two result sheets | Release Manager | Every difference is judged on its risk and signed off, or the product stays where it is |
 | 6. Roll out: lab, trial homes, everyone | Release Manager | Each stage passes before the next starts |
+
+Brick tests and group tests are tied to one version of their brick, so each runs only on the image that holds that version; they are left out of the comparison. The wall suites run on both images.
 
 The suites at the product gate are the packages that ran at the wall gates. The product gate adds no suite of its own: it runs the same tests on the assembled product and on real hardware.
 
