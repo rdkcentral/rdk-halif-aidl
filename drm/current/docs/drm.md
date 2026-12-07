@@ -226,7 +226,7 @@ General call flow for protected content playback:
    If the crypto plugin was created without a session association, Client calls `ICryptoPlugin.setMediaDrmSession(sessionId)` to link it to the DRM session.
 
 6. **Secure Decoder Selection**
-   After the session is created, the pipeline calls `IDrmPlugin.requiresSecureDecoder(mime, level)` (and/or `ICryptoPlugin.requiresSecureDecoderComponent(mime)`) with the session's security level. If a secure decoder is required, the decoder and its AVBuffer pool must be initialised in secure mode, otherwise decryption and access to the content will fail.
+   After the session is created, the pipeline calls `IDrmPlugin.getSecurityLevel(sessionId)` and passes the returned session security level to `IDrmPlugin.requiresSecureDecoder(mime, level)` (and/or calls `ICryptoPlugin.requiresSecureDecoderComponent(mime)`). If a secure decoder is required, the decoder and its AVBuffer pool must be initialised in secure mode, otherwise decryption and access to the content will fail.
 
 7. **Licence Acquisition**
    - `IDrmPlugin.getKeyRequest(scope, initData, mimeType, keyType, optionalParameters)` generates an opaque licence request.
@@ -274,6 +274,8 @@ sequenceDiagram
     DRM->>Vendor: Open session (provider-specific)
     Vendor-->>DRM: Session state
     DRM-->>Client: sessionId
+    Client->>DRM: getSecurityLevel(sessionId)
+    DRM-->>Client: actualSecurityLevel
     opt Client registers for DRM events
         Client->>DRM: setListener(listener)
     end
@@ -287,7 +289,7 @@ sequenceDiagram
         Client->>Crypto: setMediaDrmSession(sessionId)
     end
 
-    Client->>DRM: requiresSecureDecoder(mime, securityLevel)
+    Client->>DRM: requiresSecureDecoder(mime, actualSecurityLevel)
     DRM-->>Client: secure decoder required?
     opt Crypto plugin secure-decoder query is used
         Client->>Crypto: requiresSecureDecoderComponent(mime)
@@ -381,7 +383,7 @@ There is a departure from the RDK AIDL model where the consuming component relea
 | `ICryptoPlugin.setMediaDrmSession()` | A non-empty `sessionId` shall refer to an open `IDrmPlugin` session. An empty ID clears the session association. |
 | `ICryptoPlugin.decrypt()` | Encrypted data requires an associated open session and the key for the key ID loaded via `provideKeyResponse()`. Unencrypted data does not require a session or key. |
 
-A session remains valid until `closeSession()` or until the plugin is released. All session-scoped calls made with a closed or unknown session ID fail with `ERROR_DRM_SESSION_NOT_OPENED`.
+A session is usable until it is closed or the plugin is released, unless the resource manager reclaims it (`EventType.SESSION_RECLAIMED`) or the crypto hardware state is lost (`onSessionLostState()`). Treat a reclaimed session as invalid. After `onSessionLostState()`, close the session and open a new one before resuming use; session-scoped calls after hardware-state loss must fail with `ERROR_DRM_SESSION_LOST_STATE`. Calls using a closed or unknown session ID fail with `ERROR_DRM_SESSION_NOT_OPENED`.
 
 ---
 
@@ -391,7 +393,7 @@ A session remains valid until `closeSession()` or until the plugin is released. 
 
 Errors are reported as a Binder `EX_SERVICE_SPECIFIC` exception. The service-specific error code is the integer value of the `Status` enum (`Status.aidl`) for the condition, exactly as the Android ClearKey plugin does (`toNdkScopedAStatus(Status)`). `Status::OK` is reported as a successful call. The `DrmErrors` enum (`DrmErrors.aidl`) holds the equivalent Android `MediaErrors.h` values and is provided for clients and plug-ins to translate into framework errors; it is not the value carried in `EX_SERVICE_SPECIFIC`.
 
-Vendor-specific codes shall use the `ERROR_DRM_VENDOR_MIN` – `ERROR_DRM_VENDOR_MAX` range.
+Vendor-specific failures carried by `EX_SERVICE_SPECIFIC` must use an applicable `Status` value, such as `GENERAL_OEM_ERROR` or `GENERAL_PLUGIN_ERROR`. The `ERROR_DRM_VENDOR_MIN` – `ERROR_DRM_VENDOR_MAX` range belongs to `DrmErrors` and is for framework error mapping; those values must not be sent as Binder `Status` codes.
 
 | Binder exception | Meaning |
 |------------------|---------|
@@ -443,7 +445,7 @@ For every method in `IDrmFactory`, `IDrmPlugin` and `ICryptoPlugin`, an "implici
 |-----|-----------|
 | `IDrmFactory.getSupportedCryptoSchemes()` | Never raises `EX_SERVICE_SPECIFIC`. An empty `CryptoSchemes` (no UUIDs) with an OK status is valid and means no scheme is supported. A non-OK Binder status (for example `EX_TRANSACTION_FAILED`, `STATUS_DEAD_OBJECT`) means the factory is unreachable and the returned value shall be ignored. |
 | `IDrmFactory.createDrmPlugin()`, `createCryptoPlugin()` | Unsupported UUID: `BAD_VALUE`. `createCryptoPlugin()` with `initData` containing a SessionId that is not open: `ERROR_DRM_SESSION_NOT_OPENED` (empty `initData` is valid and links no session). A scheme that cannot be created at the time of the call: `ERROR_DRM_CANNOT_HANDLE`. |
-| `IDrmPlugin.openSession()` | Unsupported level above native: the next lower supported level is used. Session capacity exhausted: `ERROR_DRM_RESOURCE_BUSY`. Provisioning required before sessions can be opened: `ERROR_DRM_NOT_PROVISIONED`. Plugin unusable: `ERROR_DRM_INVALID_STATE`. |
+| `IDrmPlugin.openSession()` | The requested level must be at or below the native level. An unsupported request within that range uses the next lower supported level; an above-native request violates this contract and is not covered by the fallback. Session capacity exhausted: `ERROR_DRM_RESOURCE_BUSY`. Provisioning required before sessions can be opened: `ERROR_DRM_NOT_PROVISIONED`. Plugin unusable: `ERROR_DRM_INVALID_STATE`. |
 | `IDrmPlugin.requiresSecureDecoder()` | Does not fail. An unknown mime type or unsupported level returns `false`. |
 | `IDrmPlugin.setListener()` | Does not fail (see Listener Behaviour). |
 | `ICryptoPlugin.requiresSecureDecoderComponent()` | Does not fail; returns `false` for an unknown mime type. |
@@ -454,7 +456,7 @@ For every method in `IDrmFactory`, `IDrmPlugin` and `ICryptoPlugin`, an "implici
 - **Metrics:** `getMetrics()` is valid at any time after plugin creation and needs no open session. It returns `ERROR_DRM_INVALID_STATE` only if the plugin does not provide metrics.
 - **Session count:** `getNumberOfSessions()` is valid immediately after plugin creation and needs no open session. It returns `ERROR_DRM_INVALID_STATE` only if the plugin is uninitialised or has failed.
 - **HDCP:** see the HDCP section. a plugin that does not support HDCP queries shall return `ERROR_DRM_CANNOT_HANDLE` from `getHdcpLevels()`; the HDMI interface is the source of HDCP state.
-- **Provisioning:** `provideProvisionResponse()` should correspond to a previous `getProvisionRequest()` on the same plugin. A stale, repeated or unsolicited response is rejected with `BAD_VALUE`, or `ERROR_DRM_PROVISIONING_*` equivalents where the vendor distinguishes them. Schemes that do not require provisioning return `ERROR_DRM_CANNOT_HANDLE`.
+- **Provisioning:** `provideProvisionResponse()` should correspond to a previous `getProvisionRequest()` on the same plugin. A stale, repeated or unsolicited response is rejected with `BAD_VALUE`, or an applicable `Status` value such as `PROVISIONING_PARSE_ERROR` or `PROVISIONING_CONFIGURATION_ERROR` where the vendor distinguishes them. The framework-style `ERROR_DRM_PROVISIONING_*` values from `DrmErrors` are not Binder `Status` codes. Schemes that do not require provisioning return `ERROR_DRM_CANNOT_HANDLE`.
 - **Writable properties:** no property is required to be writable across all schemes. Writable properties are provider-specific (ClearKey writes only `clientId`); clients shall handle `BAD_VALUE` and `ERROR_DRM_CANNOT_HANDLE`.
 
 !!! note
@@ -477,7 +479,6 @@ Supported algorithms are declared per scheme in the HFP (`supportedCipherAlgorit
 
 - `setListener()` does not require a session and applies to the plugin instance, not to a single session.
 - Only one listener is active. Registering a listener again replaces the previous one; events are delivered only to the most recently registered listener. The previous listener receives no further callbacks.
-- A null listener is accepted and unregisters the current one (ClearKey checks for a null listener before every callback). `setListener()` itself does not report DRM errors.
 - Events (`onEvent`, `onExpirationUpdate`, `onKeysChange`, `onSessionLostState`) are delivered asynchronously. If no listener is registered the event is dropped.
 - There is no separate unregister API. The listener is released automatically when the plugin is closed or released, after which no further callbacks are made. Callbacks for a session stop once that session is closed.
 

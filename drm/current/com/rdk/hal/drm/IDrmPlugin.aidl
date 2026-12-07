@@ -457,10 +457,10 @@ interface IDrmPlugin {
      * Sets the listener for the drm plugin. This allows the drm HAL to make asynchronous calls back to the client.
      *
      * Only one listener is active; a new listener replaces the previous one, which receives no further
-     * callbacks. A null listener unregisters the current listener. There is no separate unregister API:
-     * the listener is released automatically when the plugin is closed, after which no callbacks are made.
+     * callbacks. The listener is released automatically when the plugin is closed, after which no callbacks
+     * are made.
      *
-     * @param[in] listener The IDrmPluginListener instance to receive the events, or null to unregister.
+     * @param[in] listener The IDrmPluginListener instance to receive the events.
      *
      * This call does not fail with EX_SERVICE_SPECIFIC.
      *
