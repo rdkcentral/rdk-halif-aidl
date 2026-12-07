@@ -33,7 +33,7 @@ Testing has five levels. A test is run again only when what it tests has been re
 
 | Level | What it tests | One binary | A build per SoC |
 | --- | --- | --- | --- |
-| L1 to L3 | One component on its own, with an external stimulus at L3 where needed | Once, when the brick is built. The result holds on every platform | Again for each SoC, because each build is a different binary |
+| L1 to L3 | One component on its own, with an external stimulus at L3 where needed | Once, when the brick is built. The result holds on every platform, provided the tests cover every version of any routine the brick selects at run time | Again for each SoC, because each build is a different binary |
 | L4, group | The components of one group working together, before they go into a layer | Once, when the group is released | Again for each SoC |
 | L4, layer | One complete layer: interoperation, performance, memory and the worst case | On each platform | On each platform |
 | L5 | The user experience: the product as the customer uses it | On each product | On each product |
@@ -78,9 +78,10 @@ Android uses both, split by layer.
 | System | Generic or bespoke | Google's generic system image is one binary per architecture and must run on every compliant device. A manufacturer may build and customise its own system image for a product. System modules updated in the field are one binary for all devices |
 | Vendor | Bespoke | The chip vendor builds its image for the chip |
 | C library | Generic, with run-time selection | Hot routines are chosen on the device from what the CPU reports |
-| Applications | Generic package, compiled on the device | The package is identical everywhere; the device compiles it for its own CPU |
+| Applications, bytecode | Generic, compiled on the device | The application's bytecode is the same everywhere; the device compiles it for its own CPU |
+| Applications, native libraries | Built ahead, one per architecture | Native code in an application is not compiled on the device. It is prebuilt for each architecture, and a device may be sent only the one it needs |
 
-Android's compatibility tests check behaviour; they do not require identical binaries. The generic system image shows that one system binary can run on every vendor's chip, and manufacturers remain free to rebuild. Performance on a given chip comes mainly from the vendor side and from compiling on the device.
+Android's compatibility tests check behaviour; they do not require identical binaries. The generic system image shows that one system binary can run on every vendor's chip, and manufacturers remain free to rebuild. Performance on a given chip comes mainly from the vendor side and, for bytecode, from compiling on the device. RDK bricks are native code, so the nearest Android case is the native library: built ahead for an architecture, not tuned on the device.
 
 ## Criteria
 
@@ -104,7 +105,7 @@ Android's compatibility tests check behaviour; they do not require identical bin
 
 ## Rules that hold under every option
 
-1. **The same behaviour on every platform.** A core component has no compile-time switch that changes what it does on one SoC. Run-time selection may change how fast a routine runs, never its result. A feature that exists on one platform and not another is found at run time and switched on there.
+1. **The same behaviour on every platform.** A core component has no compile-time switch that changes what it does on one SoC. Run-time selection may change how fast a routine runs, never its result. A brick that selects a routine at run time tests every version it carries at its brick gate. A feature that exists on one platform and not another is found at run time and switched on there.
 2. **A different build is a different package.** A brick built with other switches is a new package revision. It passes its gate again before a wall may pick it.
 3. **Source and binary are both published.** A product takes the stored binary. Anyone may build from the tagged source with their own switches; that build carries no test result from the stored one.
 

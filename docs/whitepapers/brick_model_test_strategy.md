@@ -54,6 +54,8 @@ L1 to L3 test one component and assume nothing about any other. L4 is the first 
 | Memory | Memory used, with the components together |
 | Worst case | Behaviour at the limits: the heaviest load, the least memory, faults and bad input |
 
+One case needs care. A brick that picks a routine at run time from what the CPU reports runs different code on different chips without being rebuilt. Its brick tests cover every version of the routine it carries, so the L1 to L3 result still holds on every platform. A new version of a routine, for a new chip, is a new brick version and passes the brick gate again.
+
 Two components that cannot work apart may be tested together at L3, as one. They are then released together too, and lose their independent cadence, so this is the exception.
 
 Brick tests are built from the same tagged source as the brick, so a brick version names its tests. A suite that tests more than one brick is a brick of its own, with its own repository, tag and version.
