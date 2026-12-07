@@ -36,11 +36,12 @@ The suites sit on five test levels.
 
 | Level | Scope | Suites | Gate | Runs again when |
 | --- | --- | --- | --- | --- |
-| L1 to L3 | One component | Brick tests, group tests | Brick gate | The brick is rebuilt |
-| L4 | One layer: its performance, and how its components work together | The wall's suite | Wall gate | The wall changes, or the wall below it does |
+| L1 to L3 | One component | Brick tests | Brick gate | The brick is rebuilt |
+| L4, group | The components of one group and what they depend on, working together, before they go into a layer | Group tests | Brick gate, for the group | A brick of the group is rebuilt or changes version |
+| L4, layer | One complete layer: that it works as a whole, and its performance | The wall's suite | Wall gate | The wall changes, or the wall below it does |
 | L5 | The whole system | The wall suites, on the assembled product | Product gate | The product takes a new wall |
 
-A brick is built once and then only copied, so its L1 to L3 result stays true in every wall and every product that uses it. What a wall adds is tested at L4, and what a product adds at L5.
+A brick is built once and then only copied, so its L1 to L3 result stays true in every wall and every product that uses it. L4 has two steps: a group is tested together first, and the complete layer after it. What a product adds is tested at L5.
 
 Brick tests are built from the same tagged source as the brick, so a brick version names its tests. A suite that tests more than one brick is a brick of its own, with its own repository, tag and version.
 
@@ -156,7 +157,7 @@ A group passes the same gate with its group tests, with every brick of the group
 | 4. Run the wall's suite on a released version of the wall below | Layer Release Manager | The wall passes on the wall it will stand on |
 | 5. Put the wall on the shelf with its version, pick list and result sheet | Layer Release Manager | The wall can be chosen for a product |
 
-The wall gate does not repeat brick tests. Every brick in the pick list passed its own gate, and none has been rebuilt.
+The wall gate does not repeat brick tests or group tests. Every brick and group in the pick list passed its own gate, and none has been rebuilt.
 
 | Wall | Its suite | Stands on |
 | --- | --- | --- |

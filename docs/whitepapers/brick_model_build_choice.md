@@ -34,10 +34,11 @@ Testing has five levels. A test is run again only when what it tests has been re
 | Level | What it tests | One binary | A build per SoC |
 | --- | --- | --- | --- |
 | L1 to L3 | One component on its own | Once, when the brick is built. The result holds on every platform | Again for each SoC, because each build is a different binary |
-| L4 | One layer: its performance, and how its components work together | On each platform | On each platform |
+| L4, group | The components of one group working together, before they go into a layer | Once, when the group is released | Again for each SoC |
+| L4, layer | One complete layer: that it works as a whole, and its performance | On each platform | On each platform |
 | L5 | The whole system | On each product | On each product |
 
-The layer test and the system test run on every platform under both cases. The difference between the cases is the component tests: one run, or one run per SoC.
+The layer test and the system test run on every platform under both cases. The difference between the cases is the component tests and the group tests: one run, or one run per SoC.
 
 ## Generic and bespoke today
 
@@ -96,7 +97,7 @@ Android's compatibility tests check behaviour; they do not require identical bin
 | Criterion | A. Generic | B. Bespoke | C. Generic by default |
 | --- | --- | --- | --- |
 | Performance | Set by the least capable chip. Tuned base and run-time selection still apply | The most each chip can give | As A, plus a tuned build for each listed brick |
-| Test confidence | Component tests (L1 to L3) run once and hold for every platform. A difference in the layer test (L4) comes from the chip or the vendor wall, never the build | Component tests run again for each SoC. A difference in the layer test may come from the build | As A for generic bricks; as B for listed bricks |
+| Test confidence | Component tests (L1 to L3) and group tests run once and hold for every platform. A difference in the layer test (L4) comes from the chip or the vendor wall, never the build | Component and group tests run again for each SoC. A difference in the layer test may come from the build | As A for generic bricks; as B for listed bricks |
 | Build and test load | One build and one component test run per architecture; one layer test per platform | Builds and component test runs multiplied by the number of SoCs, on every release; the same layer test per platform | As A, plus the listed bricks multiplied by the SoCs they are tuned for |
 | Consistent behaviour | The same binary; the path still differs where a library selects a routine at run time or the vendor wall differs | Depends on a rule that switches may change speed and never behaviour | As A for generic bricks; the same rule as B for listed bricks |
 | RDK developer | Takes the binaries, or builds from source | Builds from source for their own chip | Either |
