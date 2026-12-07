@@ -213,8 +213,8 @@ def clip_on(path):
     o += stack(cx, 480, 26)
     caption(o, cx, 760, "The suites come off", "what ships is what was tested", col=GREEN)
 
-    o.append(text(1000, 1030, "A test package only adds files. opkg refuses a suite "
-                              "that does not match the bricks installed.", 26, INK, "bold", anchor="middle"))
+    o.append(text(1000, 1030, "A test package only adds files. The rig checks the bricks "
+                              "installed first, and never replaces one.", 26, INK, "bold", anchor="middle"))
     write(path, o)
 
 

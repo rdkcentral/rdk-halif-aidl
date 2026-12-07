@@ -58,7 +58,7 @@ A test framework that suites share is a brick too. A suite names the framework v
 
 A test package is never rebuilt. The wall suite that runs at the product gate is the same package that ran at the wall gate.
 
-The package records what it tests in its control file. opkg refuses to install a suite beside a brick version it was not built for.
+The package records what it tests in its control file. The rig reads that record and compares it with the brick versions installed before it installs anything.
 
 ```
 Package: hdmi-cec-tests
@@ -125,7 +125,8 @@ A new suite version runs against the last released wall before it runs against a
 | The image under test is the image that ships. Nothing is rebuilt to make it testable | The brick that ships is the brick that was tested |
 | A test package only adds files. It replaces no file of a brick | Installing a suite does not change what is tested |
 | The rig installs a test package by its exact file name, taken from the pick list | The pick list decides the version, never the newest package in the feed |
-| A suite that does not match the bricks installed is not run | A result from the wrong suite is worth nothing |
+| The rig checks the installed brick versions against the test package before installing it. A suite that does not match is not installed and not run | A result from the wrong suite is worth nothing |
+| The device reads the test feed only. Installing a suite never installs, upgrades or replaces a brick | opkg would otherwise fetch the brick version a suite depends on, and the image would no longer be the one that ships |
 | Test packages are removed, or the device is flashed again, before any other use | A suite is never left on a device that leaves the lab |
 
 The device under test needs opkg and a writable area for test packages. Both are part of the wall, so that every wall can be tested in the same way.
