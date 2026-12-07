@@ -19,15 +19,61 @@
 package com.rdk.hal.deviceinfo;
 
 /**
- * @brief Enum for property types in DeviceInfo HAL.
+ * @brief The format of a DeviceInfo property's value.
+ *
+ * Every value is a string. Each type gives the general rule as an ECMAScript
+ * regular expression; each key's `pattern` in the HAL Feature Profile narrows
+ * it, adding the key's length (see Property.regex).
  */
 @VintfStability
 enum PropertyType {
-    STRING,         /**< Generic string value */
-    MAC,            /**< MAC address, format XX:XX:XX:XX:XX:XX, uppercase */
-    NUMERIC,        /**< Numeric string, e.g., PIN codes */
-    ISO3166,        /**< ISO 3166 country code, 2 characters */
-    ISO639,         /**< ISO 639 language code, 2 characters */
-    UPPERCASEHEX,   /**< Uppercase hexadecimal string */
-    SEMANTICVERSION /**< Semantic version string, e.g., 1.0.0 */
+    /**
+     * Printable ASCII text, so one character is one byte.
+     * Regex: ^[\x20-\x7E]+$
+     * Examples: "RDK Inc.", "RDK-STB-200", "RDK123456789".
+     */
+    STRING,
+    /**
+     * IEEE 802 MAC address (EUI-48): six pairs of uppercase hex digits
+     * separated by colons, 17 characters.
+     * Regex: ^([0-9A-F]{2}:){5}[0-9A-F]{2}$
+     * Examples: "00:11:22:33:44:55", "A0:B1:C2:D3:E4:F5".
+     */
+    MAC,
+    /**
+     * Decimal digits 0-9 only: no sign, no spaces, no separators. Leading
+     * zeros are significant and kept.
+     * Regex: ^[0-9]+$
+     * Examples: "12345670", "01234567", "0042".
+     */
+    DECIMAL_DIGITS,
+    /**
+     * ISO 3166-1 alpha-2 country code, two uppercase letters.
+     * https://www.iso.org/iso-3166-country-codes.html
+     * Regex: ^[A-Z]{2}$
+     * Examples: "GB", "US", "DE", "IT".
+     */
+    ISO3166,
+    /**
+     * ISO 639-1 language code, two lowercase letters.
+     * https://www.iso.org/iso-639-language-code
+     * Regex: ^[a-z]{2}$
+     * Examples: "en", "de", "it", "es".
+     */
+    ISO639,
+    /**
+     * Uppercase hexadecimal: digits 0-9 and A-F, two digits per byte, no
+     * "0x" prefix, no separators, so always an even number of characters.
+     * Regex: ^([0-9A-F]{2})+$
+     * Examples: "A0", "00D0F1", "0123456789ABCDEF".
+     */
+    UPPERCASE_HEX,
+    /**
+     * Semantic version, MAJOR.MINOR.PATCH with optional pre-release and
+     * build parts, as Semantic Versioning 2.0.0 defines.
+     * https://semver.org/spec/v2.0.0.html
+     * Regex: ^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)([.](0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?([+][0-9a-zA-Z-]+([.][0-9a-zA-Z-]+)*)?$
+     * Examples: "1.0.0", "2.13.4", "1.0.0-rc.1", "3.2.0+build.57".
+     */
+    SEMANTIC_VERSION
 }

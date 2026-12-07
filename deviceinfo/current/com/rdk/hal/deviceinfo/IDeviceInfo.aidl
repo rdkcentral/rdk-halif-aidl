@@ -55,14 +55,18 @@ interface IDeviceInfo {
     /**
      * Gets a persisted device property by key.
      *
-     * On success, returns a `Property` parcelable carrying the property's value
-     * and its metadata (see Property.aidl).
+     * On success, returns a `Property` parcelable carrying the property's value,
+     * its type and the regex it matches (see Property.aidl).
      * @see `PropertyType.aidl` for supported formats and validation rules.
      *
      * Property key strings must be one of the keys listed in `getCapabilities().supportedProperties[]`.
      *
+     * A key the HAL Feature Profile marks `mandatory` is always in
+     * `supportedProperties[]` and never returns null: the device is not
+     * provisioned until it holds a valid value for every mandatory key.
+     *
      * @param[in] propertyKey  The key of a property to retrieve.
-     * @returns Property parcelable with the value and its metadata, or null if unsupported.
+     * @returns Property parcelable with the value, its type and its regex, or null if the key is not supported.
      *
      *
      * @see getCapabilities(), Property.aidl, PropertyType.aidl
