@@ -87,6 +87,11 @@ def to_wiki(source, text, pages=PAGES, repo=REPO):
 
 def build(out, root=ROOT, pages=PAGES, folders=FOLDERS, repo=REPO):
     """Write every mirrored page and folder into out; a folder is replaced whole."""
+    for source, folder in folders.items():
+        here = os.path.realpath(os.path.join(root, source))
+        there = os.path.realpath(os.path.join(out, folder))
+        if os.path.commonpath([here, there]) in (here, there):
+            raise SystemExit("wiki_mirror: %s would overwrite its source %s" % (there, here))
     for source, page in pages.items():
         with open(os.path.join(root, source), encoding="utf-8") as fh:
             text = fh.read()
@@ -106,6 +111,16 @@ def wiki_git():
     return ["git", "-c", "credential.helper=", "-c", "credential.helper=" + helper]
 
 
+def push(git, wiki, tries=3):
+    """Push the wiki clone; when another publisher pushed first, rebase on it and try again."""
+    for attempt in range(tries):
+        if subprocess.run(git + ["-C", wiki, "push", "-q"]).returncode == 0:
+            return
+        if attempt + 1 < tries:
+            subprocess.run(git + ["-C", wiki, "pull", "-q", "--rebase"], check=True)
+    raise SystemExit("wiki: push rejected %d times" % tries)
+
+
 def publish():
     """Commit the mirrored files to the wiki repo; a no-op when nothing changed."""
     git = wiki_git()
@@ -120,7 +135,7 @@ def publish():
             return
         subprocess.run(["git", "-C", wiki, "commit", "-q", "-m", "Update mirrored documents"],
                        check=True)
-        subprocess.run(git + ["-C", wiki, "push", "-q"], check=True)
+        push(git, wiki)
         for page in PAGES.values():
             print("wiki: %s" % wiki_url(page))
 
