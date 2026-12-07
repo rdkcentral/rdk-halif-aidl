@@ -1,0 +1,129 @@
+# Whitepaper: One binary or one per SoC
+
+*The build choice in the Brick Model: what is built once for every platform, and what is built for the chip.*
+
+*A trade study. It uses the words of [The Brick Model](brick_model.md): brick, wall, base, gold section, gate and store. It sets out both cases; the measurements that decide between them are listed and not yet taken.*
+
+**Decision required.** For each wall, whether a brick is built once and the same binary used on every platform, or built again for each SoC with switches chosen for that chip.
+
+## The two cases
+
+| | The case for one binary | The case for a build per SoC |
+| --- | --- | --- |
+| The argument | The brick that ships is the brick that was tested. One result covers every platform, and nothing is rebuilt | The chip is paid for. A build tuned to it gives the customer the performance the hardware can deliver |
+| What it protects | Test results that transfer, a small build and test load, one thing to support | Speed and memory on each product, and headroom on the lowest-cost chips |
+| What it costs | Every platform runs code built for the least capable chip in the set | Builds, storage and test passes multiply by the number of platforms; a result on one platform says less about another |
+| Its risk | A product is slower than it could be, and nobody measured by how much | A different binary can behave differently: a fault appears on one platform and not on the one that was tested |
+
+Both cases are right about something. The choice is where each one applies.
+
+## Options
+
+**A. Generic: one binary per architecture.** Every brick in the middleware and application walls is built once for each architecture (32-bit and 64-bit Arm) with common switches set to the least capable chip the RDK release supports. The same package is used on every platform.
+
+**B. Bespoke: a build per SoC.** Every brick is built for each SoC with switches chosen for that chip. Each platform has its own packages and its own test results.
+
+**C. Generic by default, bespoke where measured.** Bricks are generic unless they are on a short, named list. The base and the vendor wall are bespoke. A generic brick moves to the list only when a measured gain passes an agreed threshold.
+
+## Generic and bespoke today
+
+| Part of the stack | Configuration | Reason |
+| --- | --- | --- |
+| Kernel | Bespoke, per SoC | It drives the chip |
+| glibc | Bespoke, per SoC | Its memory and string routines are used by everything above, so tuning it once benefits every brick without rebuilding them |
+| Vendor wall and gold section | Bespoke, per SoC | Video, audio and graphics work is done here, on the chip's own hardware |
+| Middleware wall | The subject of this study | |
+| Application wall | The subject of this study | |
+| Open source in a wall | Built once by the wall that picks it ([Open source in the Brick Model](brick_model_open_source.md)) | |
+
+## What a build per SoC can gain
+
+Cortex-A55, Cortex-A65 and Cortex-A78 all implement the Armv8.2-A instruction set. A binary built for that baseline runs on all three. Building for one of them changes how the compiler orders and schedules instructions, and lets it use any optional extension that chip has.
+
+The size of that gain on RDK workloads is not known. It is the first measurement this study needs.
+
+Three techniques give tuned performance from a single binary, and each reduces what a rebuild could add.
+
+| Technique | How it works | Where it is used |
+| --- | --- | --- |
+| Tuned base | The glibc under every brick is built for the SoC | Every call into the C library |
+| Run-time selection | A library carries several versions of a hot routine and picks one from what the CPU reports when it starts | glibc, OpenSSL and media codecs do this today |
+| Work in the vendor wall | Decode, render and mix run in the vendor wall on the chip's hardware | The HAL |
+
+## What Android does
+
+Android uses both, split by layer.
+
+| Layer | Build | Detail |
+| --- | --- | --- |
+| System | Generic | One system image per architecture runs on every vendor's chip. System modules updated in the field are one binary for all devices |
+| Vendor | Bespoke | The chip vendor builds its image for the chip |
+| C library | Generic, with run-time selection | Hot routines are chosen on the device from what the CPU reports |
+| Applications | Generic package, compiled on the device | The package is identical everywhere; the device compiles it for its own CPU |
+
+Android's compatibility tests rely on the system side being the same binary everywhere. Its performance on a given chip comes from the vendor side and from compiling on the device.
+
+## Criteria
+
+| Criterion | What it measures |
+| --- | --- |
+| Performance | Boot time, application launch, channel change and memory use, on each platform |
+| Test confidence | Whether a result on one platform holds for another |
+| Build and test load | Builds, storage and test passes for each release, and the energy they use |
+| Consistent behaviour | Whether the same code path runs on every platform |
+| Fit for an RDK developer outside Comcast | Whether someone with one platform and their own toolchain can build and use the stack |
+
+## Comparison
+
+| Criterion | A. Generic | B. Bespoke | C. Generic by default |
+| --- | --- | --- | --- |
+| Performance | Set by the least capable chip. Tuned base and run-time selection still apply | The most each chip can give | As A, plus a tuned build for each listed brick |
+| Test confidence | One result covers every platform | Each platform is tested on its own | One result for generic bricks; a result per platform for listed bricks |
+| Build and test load | One build and one test pass per architecture | Multiplied by the number of SoCs, on every release | As A, plus the listed bricks multiplied by the SoCs they are tuned for |
+| Consistent behaviour | The same binary, so the same path | Depends on a rule that switches may change speed and never behaviour | As A for generic bricks; the same rule as B for listed bricks |
+| RDK developer | Takes the binaries, or builds from source | Builds from source for their own chip | Either |
+
+## Rules that hold under every option
+
+1. **The same code path on every platform.** A core component has no compile-time switch that changes what it does on one SoC. A feature that exists on one platform and not another is found at run time and switched on there.
+2. **A different build is a different package.** A brick built with other switches is a new package revision. It passes its gate again before a wall may pick it.
+3. **Source and binary are both published.** A product takes the stored binary. Anyone may build from the tagged source with their own switches; that build carries no test result from the stored one.
+
+## Building inside Comcast and building as an RDK developer
+
+| | Comcast product build | RDK developer |
+| --- | --- | --- |
+| Platforms | Many, at once | Often one |
+| What matters most | Results that transfer, and a low cost per release | Getting one platform working, and freedom to tune it |
+| Likely choice | Stored binaries | Either stored binaries or a build from source |
+
+The model supports both from the same tagged source. Only the stored binary carries the gate result.
+
+## Recommendation
+
+Option C, subject to the measurements below. It keeps one tested binary for most of the stack, puts tuning where the chip already differs, and gives a brick a tuned build only when the gain has been shown.
+
+### The strongest argument against it
+
+Building for the least capable chip taxes every better chip in the range, for the life of the product. Run-time selection covers a few hot routines; it does nothing for the general code where a set-top box spends most of its time, such as a JavaScript engine or a browser. On a low-cost chip a few percent can decide whether an application is usable. A threshold that demands proof before a tuned build is allowed places the burden on the team with the least time to measure, so in practice nothing is ever tuned.
+
+## What would change the answer
+
+| If the measurements show | Then |
+| --- | --- |
+| A tuned middleware gains little on every platform | Option A is enough, and the list in option C stays empty |
+| A few bricks account for most of the gain | Option C, with those bricks on the list |
+| Tuning gains widely across the middleware, and the gain matters to a product | Option B for that wall, with the test load accepted as its price |
+| A tuned build behaves differently from the generic one in any test | The switch that caused it is removed from the allowed set |
+
+## Measurements needed
+
+| Measurement | Unit | On |
+| --- | --- | --- |
+| Boot to first picture, application launch, channel change | Seconds, generic build against tuned build | Each supported SoC |
+| Memory used after start | Megabytes, generic against tuned | Each supported SoC |
+| Build time and package storage for one wall release | Hours and gigabytes, per SoC | The build farm |
+| Test pass for one wall release | Rig hours, per SoC | The test rigs |
+| Tests that differ between the generic and the tuned build | Count | Each supported SoC |
+
+The threshold for moving a brick to the bespoke list is set once the first two rows are measured.
