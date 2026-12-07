@@ -1,9 +1,10 @@
 name: "Release heatmap"
 
-# Regenerates the wiki's Release-Heatmap page when a ticket, milestone or
-# release changes. A board edit to Priority or Interface Effect sends no event
-# to a repository workflow (`projects_v2_item` is an organisation webhook):
-# run this workflow by hand, or the script, to pick one up.
+# Regenerates the wiki's Release-Heatmap page when an issue, pull request,
+# milestone or release changes. A board edit to Priority or Interface Effect
+# sends no event to a repository workflow (`projects_v2_item` is an
+# organisation webhook): run this workflow by hand, or the script, to pick
+# one up.
 
 # The job's own GITHUB_TOKEN reads the issues, PRs and the public halif_aidl
 # project's items, and pushes the wiki: no repository secret is needed (#986).
@@ -16,6 +17,13 @@ permissions:
 on:
   issues:
     types: [opened, edited, deleted, transferred, closed, reopened,
+            labeled, unlabeled, milestoned, demilestoned]
+  # A pull request's labels and milestone set its change class and its
+  # column, and its edits fire pull_request events, not issues events.
+  # pull_request_target runs develop's script with develop's token and never
+  # checks out the pull request's code, so a fork cannot change what runs.
+  pull_request_target:
+    types: [opened, edited, closed, reopened,
             labeled, unlabeled, milestoned, demilestoned]
   milestone:   # a new or closed milestone adds or drops a column
     types: [created, opened, closed, edited, deleted]

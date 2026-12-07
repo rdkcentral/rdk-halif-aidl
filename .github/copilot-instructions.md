@@ -421,7 +421,7 @@ These run on their own when something changes in the repository. Required checks
 | CLA (`cla.yml`) | PRs, and comments on them | the contributor has signed the CLA | no |
 | Fossid diff scan (`fossid_integration_stateless_diffscan_target_repo.yml`) | every PR | licence scan of the diff, annotated on the PR | no |
 | Change class (`pr-change-class.yml`) | PRs touching `**/current/**`, `scripts/aidl_compat.py`, `scripts/pr_change_class.py`, `build_binder.sh`, `binder_sdk.version` or the workflow; re-runs on label edits | builds the `aidl` compiler, classifies the PR's AIDL changes against the base, and fails if the change-class label is below that class | no |
-| Release heatmap (`release-heatmap.yml`) | issue, milestone and release events | regenerates the wiki's Release-Heatmap and backlog pages; a project board edit sends no event, so run it by hand to pick one up | not a check |
+| Release heatmap (`release-heatmap.yml`) | issue and pull request events (opened, edited, closed, reopened, labels, milestone), milestone and release events | regenerates the wiki's Release-Heatmap and backlog pages; a project board edit sends no event, so run it by hand to pick one up | not a check |
 | Copilot review | every PR | review comments | no |
 
 Nothing automatic builds the interfaces or runs `tests/test.sh` or `tests/scripts/`.
