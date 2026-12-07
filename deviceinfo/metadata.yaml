@@ -40,9 +40,9 @@ devices: [stb, tv]
 #   review_deadline   - review_started + 14 calendar days
 #   target_green_date - review_deadline + 5 business days
 lifecycle:
-  review_started: ~
-  review_deadline: ~
-  target_green_date: ~
+  review_started: 2026-12-07
+  review_deadline: 2026-12-21
+  target_green_date: 2026-12-28
 
 # scope - High-level architectural responsibilities                       [manual]
 scope:
@@ -64,8 +64,19 @@ notes:
 # reviewers - Sign-off status per stakeholder team                       [manual]
 #   Values: pending | in_review | changes_requested | recheck | reviewed | abstained
 reviewers:
-    Architecture: reviewed
-    Product_Architecture: reviewed
-    Kernel_Architecture: reviewed
-    Vendor_Layer_Team: reviewed
+    Architecture: recheck
+    Product_Architecture: recheck
+    Kernel_Architecture: recheck
+    Vendor_Layer_Team: recheck
+
+# rereviews - Re-reviews opened by a change to a reviewed interface       [manual]
+#   date      - Day the re-review opened (YYYY-MM-DD)
+#   pr        - Pull request that needs it
+#   team      - GitHub team requested on that pull request
+#   reviewers - People requested on that pull request
+rereviews:
+  - date: 2026-12-07
+    pr: 979
+    team: rdk-halif-aidl-pr-review-team
+    reviewers: [lucienkennedylamb, outdooruseonly, kirthikarams]
 
