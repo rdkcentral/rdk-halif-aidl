@@ -29,6 +29,10 @@ The base and the gold section follow the RDK release cycle: RDK10, RDK11, RDK12.
 
 Only the vendor wall differs between products. Middleware and app are the same release on all of them, down to the last byte.
 
+![One middleware finds what each vendor wall offers](images/brick-model/p34-discovery.png)
+
+The middleware does not assume what is underneath it. When it starts, it asks each HAL interface for its version and for what it supports, and switches on only the features that vendor wall offers. A vendor can therefore add a feature in a newer wall: the middleware release already in the field uses it there, and leaves it off on every other wall.
+
 ## 2. Making bricks
 
 ![Development: teams make new bricks, on their own clock](images/brick-model/p2-development.png)
