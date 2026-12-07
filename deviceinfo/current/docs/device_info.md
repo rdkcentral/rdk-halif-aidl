@@ -178,18 +178,32 @@ The profile's structure is defined by [`hfp-deviceinfo.schema.json`](https://git
 
 ## Validation
 
-Each `Property` carries its own `regex`, so VTS checks every key with one loop and no code per property:
+Each `Property` carries its own `regex`, so VTS checks every key with one loop and no code per property. `profile` is the parsed `hfp-deviceinfo.yaml`:
 
 ```cpp
-for (auto& key : caps.supportedProperties) {
-    auto p = hal->getProperty(key);
-    auto hfp = profile.at(key);                       // from hfp-deviceinfo.yaml
-    EXPECT_EQ(p->type, hfp.format);                   // HAL agrees with the profile
-    EXPECT_EQ(p->regex, hfp.pattern);                 // HAL cannot loosen its rule
-    EXPECT_TRUE(std::regex_match(p->value, std::regex(p->regex)));
+Capabilities caps;
+ASSERT_TRUE(hal->getCapabilities(&caps).isOk());
+
+for (const auto& key : caps.supportedProperties) {
+    std::optional<Property> p;
+    ASSERT_TRUE(hal->getProperty(key, &p).isOk());
+    ASSERT_TRUE(p.has_value()) << key << " is listed as supported but returned null";
+
+    // Every value matches the regex it came with, vendor keys included.
+    EXPECT_TRUE(std::regex_match(p->value, std::regex(p->regex))) << key;
+
+    // A key in the profile must also agree with it, so a HAL cannot loosen its rule.
+    if (auto hfp = profile.find(key); hfp != profile.end()) {
+        EXPECT_EQ(p->type, hfp->format) << key;
+        EXPECT_EQ(p->regex, hfp->pattern) << key;
+    }
 }
-for (auto& key : profile.mandatoryKeys())
-    EXPECT_NE(hal->getProperty(key), nullptr);        // every mandatory key is there
+
+for (const auto& key : profile.mandatoryKeys()) {   // every mandatory key is there
+    std::optional<Property> p;
+    ASSERT_TRUE(hal->getProperty(key, &p).isOk());
+    EXPECT_TRUE(p.has_value()) << key << " is mandatory";
+}
 ```
 
 A vendor key not in the profile is still checked against the `regex` it returns.
