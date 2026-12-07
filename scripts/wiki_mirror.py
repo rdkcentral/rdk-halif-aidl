@@ -51,6 +51,8 @@ PAGES = {
         "Whitepaper:-Open-source-in-the-Brick-Model-—-one-gate,-two-sets,-our-own-clock",
     "docs/whitepapers/brick_model_test_strategy.md":
         "Whitepaper:-Test-strategy-in-the-Brick-Model-—-a-failure-becomes-a-brick-test",
+    "docs/whitepapers/brick_model_build_choice.md":
+        "Whitepaper:-One-binary-or-one-per-SoC-—-the-build-choice-in-the-Brick-Model",
 }
 
 # source folder, relative to the repository root -> folder in the wiki

@@ -235,6 +235,7 @@ nav:
       - The Brick Model: whitepapers/brick_model.md
       - 'The Brick Model: Open Source': whitepapers/brick_model_open_source.md
       - 'The Brick Model: Test Strategy': whitepapers/brick_model_test_strategy.md
+      - 'The Brick Model: One Binary or One per SoC': whitepapers/brick_model_build_choice.md
     - Filing an Issue: external_content/ut-core-wiki/1.2.-Standards:-Issue-Description-Guideline.md
     - FAQ:
       - Python Development: external_content/ut-core-wiki/FAQ:-Comparing-Python-Development-Platforms.md
