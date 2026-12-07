@@ -55,6 +55,11 @@ jobs:
             ./build_binder.sh
           fi
 
+      # test_hfp_schema.py validates each HAL Feature Profile against the
+      # schema beside it; installed here so the test runs, never skips.
+      - name: "Install the HFP test dependencies"
+        run: sudo apt-get install -y -qq python3-yaml python3-jsonschema
+
       - name: "Test the classifier"
         run: python3 -m unittest discover -v -s tests/scripts
 

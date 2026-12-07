@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/hfp-deviceinfo.schema.json",
+  "title": "HAL Feature Profile: deviceinfo",
+  "description": "Structure of hfp-deviceinfo.yaml, schema version 1.0.0. Every key the middleware needs is listed as mandatory.",
+  "type": "object",
+  "required": [
+    "deviceinfo"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "deviceinfo": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "interfaceVersion",
+        "properties"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "description": "Version of this schema the profile follows (Semantic Versioning 2.0.0).",
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)([.](0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?([+][0-9a-zA-Z-]+([.][0-9a-zA-Z-]+)*)?$"
+        },
+        "interfaceVersion": {
+          "description": "AIDL interface version the profile describes.",
+          "type": "string",
+          "pattern": "^(current|[0-9]+(\\.[0-9]+){3})$"
+        },
+        "properties": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/property"
+          },
+          "allOf": [
+            {
+              "contains": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "const": "MANUFACTURER"
+                  },
+                  "requirement": {
+                    "const": "mandatory"
+                  }
+                },
+                "required": [
+                  "name",
+                  "requirement"
+                ]
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "const": "MANUFACTURER_OUI"
+                  },
+                  "requirement": {
+                    "const": "mandatory"
+                  }
+                },
+                "required": [
+                  "name",
+                  "requirement"
+                ]
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "const": "MODEL_NAME"
+                  },
+                  "requirement": {
+                    "const": "mandatory"
+                  }
+                },
+                "required": [
+                  "name",
+                  "requirement"
+                ]
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "const": "PRODUCT_CLASS"
+                  },
+                  "requirement": {
+                    "const": "mandatory"
+                  }
+                },
+                "required": [
+                  "name",
+                  "requirement"
+                ]
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "const": "SERIAL_NUMBER"
+                  },
+                  "requirement": {
+                    "const": "mandatory"
+                  }
+                },
+                "required": [
+                  "name",
+                  "requirement"
+                ]
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "const": "DEVICE_TYPE"
+                  },
+                  "requirement": {
+                    "const": "mandatory"
+                  }
+                },
+                "required": [
+                  "name",
+                  "requirement"
+                ]
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "const": "CHIPSET_ID"
+                  },
+                  "requirement": {
+                    "const": "mandatory"
+                  }
+                },
+                "required": [
+                  "name",
+                  "requirement"
+                ]
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "const": "COUNTRY_CODE"
+                  },
+                  "requirement": {
+                    "const": "mandatory"
+                  }
+                },
+                "required": [
+                  "name",
+                  "requirement"
+                ]
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "const": "LANGUAGE_CODE"
+                  },
+                  "requirement": {
+                    "const": "mandatory"
+                  }
+                },
+                "required": [
+                  "name",
+                  "requirement"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "property": {
+      "type": "object",
+      "required": [
+        "name",
+        "value",
+        "format",
+        "pattern",
+        "requirement"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Property key passed to getProperty().",
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$"
+        },
+        "value": {
+          "description": "Example value; must match pattern.",
+          "type": "string"
+        },
+        "format": {
+          "description": "PropertyType of the value.",
+          "enum": [
+            "STRING",
+            "MAC",
+            "DECIMAL_DIGITS",
+            "ISO3166",
+            "ISO639",
+            "UPPERCASE_HEX",
+            "SEMANTIC_VERSION"
+          ]
+        },
+        "pattern": {
+          "description": "ECMAScript regex the value matches in full; returned unchanged in Property.regex.",
+          "type": "string",
+          "format": "regex",
+          "pattern": "^\\^.*\\$$"
+        },
+        "requirement": {
+          "description": "mandatory: every device; conditional: when the device has the hardware; optional.",
+          "enum": [
+            "mandatory",
+            "conditional",
+            "optional"
+          ]
+        }
+      }
+    }
+  }
+}
