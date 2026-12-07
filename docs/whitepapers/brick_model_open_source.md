@@ -122,7 +122,7 @@ The walls therefore move separately. A vendor wall may keep the versions it pick
 
 Inside a wall, each brick is consumed on its own cadence too. A wall release changes only the bricks its pick list changes, each for its own reason, and a newer version of one brick never brings newer versions of the others with it.
 
-The exception is the gold section. Only libraries that the walls share live there, and they take a major change only at a new generation.
+The exception is the gold section. Only libraries that the walls share live there, and their versions change only at a new RDK release.
 
 ## 7. Independent of the build system
 
