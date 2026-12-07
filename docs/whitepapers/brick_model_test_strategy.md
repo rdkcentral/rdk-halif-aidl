@@ -12,6 +12,7 @@
 | **Suites live in the store.** Each is an opkg package in the package repository, in a test feed beside the release feed. | Where a suite comes from, at any gate, years later |
 | **The pick list names the suites.** A wall's pick list names the version of every suite it is tested with. | Which tests a wall passed |
 | **Suites clip on and come off.** They are installed on the image that ships, and removed before it ships. | That the thing tested is the thing shipped |
+| **A test runs again only when what it tests is rebuilt.** A brick that has not been rebuilt has not changed, so its own tests are not repeated. | Which tests each gate runs |
 | **A failure becomes a brick test.** A failure found above the brick gate is reproduced in the brick's own tests before it is fixed. | That a fault found once is checked for ever |
 
 ![A test suite is a brick: made, gated, stored and picked](images/brick-model/p30-test-suite-life.png)
@@ -31,6 +32,16 @@ A test suite is made, versioned, stored and picked in the same way as the code i
 | TTS | A feature inside the middleware (Thunder) | The middleware team | The middleware interfaces it tests |
 | FTS | The product as the customer sees it (Firebolt) | The application platform team | The Firebolt interface version it tests |
 
+The suites sit on five test levels.
+
+| Level | Scope | Suites | Gate | Runs again when |
+| --- | --- | --- | --- | --- |
+| L1 to L3 | One component | Brick tests, group tests | Brick gate | The brick is rebuilt |
+| L4 | One layer: its performance, and how its components work together | The wall's suite | Wall gate | The wall changes, or the wall below it does |
+| L5 | The whole system | The wall suites, on the assembled product | Product gate | The product takes a new wall |
+
+A brick is built once and then only copied, so its L1 to L3 result stays true in every wall and every product that uses it. What a wall adds is tested at L4, and what a product adds at L5.
+
 Brick tests are built from the same tagged source as the brick, so a brick version names its tests. A suite that tests more than one brick is a brick of its own, with its own repository, tag and version.
 
 A test framework that suites share is a brick too. A suite names the framework version it needs, and the framework is stored and picked like any other brick.
@@ -45,7 +56,7 @@ A test framework that suites share is a brick too. A suite names the framework v
 | 4. Gate | The suite runs against the brick it was built with | Every test passes |
 | 5. Stamp and store | The brick package goes to the release feed and the test package to the test feed | Both are in the repository at the same version |
 
-A test package is never rebuilt. The suite that runs at the wall gate and the product gate is the same package that passed the brick.
+A test package is never rebuilt. The wall suite that runs at the product gate is the same package that ran at the wall gate.
 
 The package records what it tests in its control file. opkg refuses to install a suite beside a brick version it was not built for.
 
@@ -140,10 +151,11 @@ A group passes the same gate with its group tests, with every brick of the group
 | --- | --- | --- |
 | 1. Write the pick list: bricks, groups and suites | Layer Release Manager | Every version named is in the store |
 | 2. Build the wall from the release feed | Layer Release Manager | A wall image exists; no brick was rebuilt |
-| 3. Run the brick tests of every brick the pick list changed | Layer Release Manager | They pass inside the wall as they did alone |
-| 4. Run the wall's suite | Layer Release Manager | The wall passes on its own |
-| 5. Run the wall's suite on a released version of the wall below | Layer Release Manager | The wall passes on the wall it will stand on |
-| 6. Put the wall on the shelf with its version, pick list and result sheet | Layer Release Manager | The wall can be chosen for a product |
+| 3. Run the wall's suite | Layer Release Manager | The wall passes on its own |
+| 4. Run the wall's suite on a released version of the wall below | Layer Release Manager | The wall passes on the wall it will stand on |
+| 5. Put the wall on the shelf with its version, pick list and result sheet | Layer Release Manager | The wall can be chosen for a product |
+
+The wall gate does not repeat brick tests. Every brick in the pick list passed its own gate, and none has been rebuilt.
 
 | Wall | Its suite | Stands on |
 | --- | --- | --- |
@@ -157,12 +169,12 @@ A group passes the same gate with its group tests, with every brick of the group
 | --- | --- | --- |
 | 1. Choose one version of each wall from the shelf | Release Manager | Every wall chosen has passed its wall gate |
 | 2. Assemble the image | Image assembly | The image holds the chosen walls; nothing was rebuilt |
-| 3. Run the suites each wall's pick list names, on the product | Release Manager | A result sheet exists for the new image |
+| 3. Run the wall suites each wall's pick list names, on the product | Release Manager | A result sheet exists for the new image |
 | 4. Run the same versions of the wall suites (VTS, MTS, TTS, FTS) on the image in the field | Release Manager | A result sheet exists for the field image, from the same tests |
 | 5. Compare the two result sheets | Release Manager | Every difference is judged on its risk and signed off, or the product stays where it is |
 | 6. Roll out: lab, trial homes, everyone | Release Manager | Each stage passes before the next starts |
 
-Brick tests and group tests are tied to one version of their brick, so each runs only on the image that holds that version; they are left out of the comparison. The wall suites run on both images.
+Brick tests and group tests are not run at the product gate: no brick has been rebuilt. The wall suites run on both images.
 
 The suites at the product gate are the packages that ran at the wall gates. The product gate adds no suite of its own: it runs the same tests on the assembled product and on real hardware.
 
@@ -201,8 +213,8 @@ The suite that gains the test is recorded with the fix.
 | Gate | Suites it runs | Gains a test when | Keeps |
 | --- | --- | --- | --- |
 | Brick gate | Brick tests, group tests | A failure anywhere above is traced to the brick | The test package and result sheet, with the brick version |
-| Wall gate | Brick tests of changed bricks; VTS, MTS, TTS or FTS | A fault lies between bricks | The pick list and result sheet, with the wall version |
-| Product gate | Every suite its walls were tested with | A fault shows only in the assembled product; the test goes into FTS | The result sheet and the signed comparison, with the image version |
+| Wall gate | VTS, MTS, TTS or FTS | A fault lies between bricks | The pick list and result sheet, with the wall version |
+| Product gate | The wall suites its walls were tested with | A fault shows only in the assembled product; the test goes into FTS | The result sheet and the signed comparison, with the image version |
 
 A result sheet is kept for as long as the version it belongs to. Any result can be produced again: the pick list names the wall and the suites, and the store still holds both.
 
