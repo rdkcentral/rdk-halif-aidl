@@ -41,9 +41,9 @@ The suites sit on five test levels.
 | L3 | One component, with an external stimulus where the test needs one | Brick tests | Brick gate | The brick is rebuilt |
 | L4, group | The components of one group and what they depend on, working together, before they go into a layer | Group tests | Brick gate, for the group | A brick of the group is rebuilt or changes version |
 | L4, layer | One complete layer: that it works as a whole | The wall's suite | Wall gate | The wall changes, or the wall below it does |
-| L5 | The whole system | The wall suites, on the assembled product | Product gate | The product takes a new wall |
+| L5 | The user experience: the product as the customer uses it | The wall suites, on the assembled product | Product gate | The product takes a new wall |
 
-A brick is built once and then only copied, so its L1 to L3 result stays true in every wall and every product that uses it. L4 has two steps: a group is tested together first, and the complete layer after it. What a product adds is tested at L5.
+A brick is built once and then only copied, so its L1 to L3 result stays true in every wall and every product that uses it. L4 has two steps: a group is tested together first, and the complete layer after it. L5 tests the user experience on the assembled product.
 
 L1 to L3 test one component and assume nothing about any other. L4 is the first level that assumes components are together. It has several kinds of test.
 
@@ -52,6 +52,7 @@ L1 to L3 test one component and assume nothing about any other. L4 is the first 
 | Interoperation | That the components work with each other |
 | Performance | Speed, with the components together |
 | Memory | Memory used, with the components together |
+| Worst case | Behaviour at the limits: the heaviest load, the least memory, faults and bad input |
 
 Two components that cannot work apart may be tested together at L3, as one. They are then released together too, and lose their independent cadence, so this is the exception.
 
