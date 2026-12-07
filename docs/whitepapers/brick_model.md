@@ -19,7 +19,7 @@ The rest of this guide shows how each of those is made true, one picture at a ti
 
 ![A product is three walls stacked on a baseplate](images/brick-model/p1-product.png)
 
-Every software component is a **brick** with a name and a version number. Bricks are built into three **walls**: vendor, middleware and application. Each wall has a version number of its own: "middleware wall v7" always means the same exact set of bricks. The walls stand on the **base**: the kernel and the C library (glibc). The glibc is built and optimised for the kernel, and the two arrive together as one kernel delivery.
+Every software component is a **brick** with a name and a version number. Bricks are built into three **walls**: vendor, middleware and application. Each wall has a version number of its own: "middleware wall v7" always means the same exact set of bricks. The walls stand on the **base**: the kernel and the C library (glibc). The glibc is optimised for the SoC, and it arrives with the kernel as one kernel delivery.
 
 The **gold section** is supplied by the vendor but used by every wall (the graphics and Bluetooth libraries, for example).
 
@@ -129,7 +129,7 @@ The goal is to replace one feature, say HDMI-CEC, without a whole new release: i
 | Brick | A software component with a name and a version |
 | Group | Bricks that must be used at matching versions, released together with one version |
 | Wall | A layer: vendor, middleware or application, with its own version number |
-| Base | The kernel and the glibc optimised for it, delivered together |
+| Base | The kernel and the glibc optimised for the SoC, delivered together |
 | Gold section (VSI) | Vendor-supplied libraries used by every wall. Vendor System Interface, like Android's VNDK |
 | Generation | One RDK release: RDK10, RDK11, RDK12. It sets a minimum version, a maximum version and a build configuration for the kernel and each part of the gold section |
 | HAL | The join between the middleware wall and the vendor wall; a vendor can add to it without breaking the wall above |
