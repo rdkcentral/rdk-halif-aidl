@@ -33,9 +33,9 @@ Testing has five levels. A test is run again only when what it tests has been re
 
 | Level | What it tests | One binary | A build per SoC |
 | --- | --- | --- | --- |
-| L1 to L3 | One component on its own | Once, when the brick is built. The result holds on every platform | Again for each SoC, because each build is a different binary |
+| L1 to L3 | One component on its own, with an external stimulus at L3 where needed | Once, when the brick is built. The result holds on every platform | Again for each SoC, because each build is a different binary |
 | L4, group | The components of one group working together, before they go into a layer | Once, when the group is released | Again for each SoC |
-| L4, layer | One complete layer: that it works as a whole, and its performance | On each platform | On each platform |
+| L4, layer | One complete layer: interoperation, performance and memory | On each platform | On each platform |
 | L5 | The whole system | On each product | On each product |
 
 The layer test and the system test run on every platform under both cases. The difference between the cases is the component tests and the group tests: one run, or one run per SoC.

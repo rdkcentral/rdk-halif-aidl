@@ -36,12 +36,24 @@ The suites sit on five test levels.
 
 | Level | Scope | Suites | Gate | Runs again when |
 | --- | --- | --- | --- | --- |
-| L1 to L3 | One component | Brick tests | Brick gate | The brick is rebuilt |
+| L1 | One component: each function of its interface | Brick tests | Brick gate | The brick is rebuilt |
+| L2 | One component: its behaviour as a module | Brick tests | Brick gate | The brick is rebuilt |
+| L3 | One component, with an external stimulus where the test needs one | Brick tests | Brick gate | The brick is rebuilt |
 | L4, group | The components of one group and what they depend on, working together, before they go into a layer | Group tests | Brick gate, for the group | A brick of the group is rebuilt or changes version |
-| L4, layer | One complete layer: that it works as a whole, and its performance | The wall's suite | Wall gate | The wall changes, or the wall below it does |
+| L4, layer | One complete layer: that it works as a whole | The wall's suite | Wall gate | The wall changes, or the wall below it does |
 | L5 | The whole system | The wall suites, on the assembled product | Product gate | The product takes a new wall |
 
 A brick is built once and then only copied, so its L1 to L3 result stays true in every wall and every product that uses it. L4 has two steps: a group is tested together first, and the complete layer after it. What a product adds is tested at L5.
+
+L1 to L3 test one component and assume nothing about any other. L4 is the first level that assumes components are together. It has several kinds of test.
+
+| Kind of L4 test | What it measures |
+| --- | --- |
+| Interoperation | That the components work with each other |
+| Performance | Speed, with the components together |
+| Memory | Memory used, with the components together |
+
+Two components that cannot work apart may be tested together at L3, as one. They are then released together too, and lose their independent cadence, so this is the exception.
 
 Brick tests are built from the same tagged source as the brick, so a brick version names its tests. A suite that tests more than one brick is a brick of its own, with its own repository, tag and version.
 
