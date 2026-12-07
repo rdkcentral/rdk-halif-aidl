@@ -26,10 +26,12 @@
 #   mandatory   - every device provisions it; getProperty() never returns null
 #   conditional - mandatory when the device has the hardware named
 #   optional    - provisioned when the product needs it
+# schema_version: version of hfp-deviceinfo.schema.json this file follows.
 # pattern: ECMAScript regex the value matches in full, giving its format and
 #   its length. getProperty() returns it unchanged in Property.regex.
 
 deviceinfo:
+  schema_version: "1.0.0"            # hfp-deviceinfo.schema.json version (semver)
   interfaceVersion: current
   properties:
     - name: MANUFACTURER         # Device manufacturer name
@@ -110,20 +112,14 @@ deviceinfo:
       pattern: '^([0-9A-F]{2}:){5}[0-9A-F]{2}$'
       requirement: conditional
 
-    - name: RF4CE_MAC            # RF4CE MAC
-      value: "22:33:44:55:66:77"
+    - name: RF4CE_MAC            # RF4CE IEEE 802.15.4 extended address (EUI-64)
+      value: "00:12:4B:00:01:02:03:04"
       format: MAC
-      pattern: '^([0-9A-F]{2}:){5}[0-9A-F]{2}$'
+      pattern: '^([0-9A-F]{2}:){7}[0-9A-F]{2}$'
       requirement: optional
 
-    - name: WPS_PIN              # WPS PIN, 8 digits, leading zeros kept
-      value: "01234567"
+    - name: WPS_PIN              # WPS PIN, 8 digits, last is the checksum
+      value: "01234565"
       format: DECIMAL_DIGITS
       pattern: '^[0-9]{8}$'
-      requirement: optional
-
-    - name: HAL_VERSION          # HAL version
-      value: "1.0.0"
-      format: SEMANTIC_VERSION
-      pattern: '^(?=.{5,32}$)(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)([.](0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?([+][0-9a-zA-Z-]+([.][0-9a-zA-Z-]+)*)?$'
       requirement: optional

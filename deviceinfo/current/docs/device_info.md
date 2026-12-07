@@ -136,7 +136,7 @@ Every value is a string. On the C++ side it is a `std::string`, so it is always 
 | PropertyType     | Format | Regex | Examples | Standard |
 |------------------|--------|-------|----------|----------|
 | STRING           | Printable ASCII, so one character is one byte | `^[\x20-\x7E]+$` | `"RDK Inc."`, `"RDK-STB-200"` | — |
-| MAC              | Six pairs of uppercase hex digits separated by colons, 17 characters | `^([0-9A-F]{2}:){5}[0-9A-F]{2}$` | `"00:11:22:33:44:55"`, `"A0:B1:C2:D3:E4:F5"` | [IEEE EUI-48](https://standards.ieee.org/faqs/regauth/) |
+| MAC              | Uppercase hex pairs separated by colons: EUI-48 (17 characters) or EUI-64 (23 characters, IEEE 802.15.4) | `^([0-9A-F]{2}:){5}([0-9A-F]{2}:){0,2}[0-9A-F]{2}$` | `"00:11:22:33:44:55"`, `"00:12:4B:00:01:02:03:04"` | [IEEE EUI-48 / EUI-64](https://standards.ieee.org/faqs/regauth/) |
 | DECIMAL_DIGITS   | Digits `0-9` only, no sign or separators; leading zeros kept | `^[0-9]+$` | `"12345670"`, `"01234567"`, `"0042"` | — |
 | ISO3166          | Country code, two uppercase letters | `^[A-Z]{2}$` | `"GB"`, `"US"`, `"DE"`, `"IT"` | [ISO 3166-1 alpha-2](https://www.iso.org/iso-3166-country-codes.html) |
 | ISO639           | Language code, two lowercase letters | `^[a-z]{2}$` | `"en"`, `"de"`, `"it"`, `"es"` | [ISO 639-1](https://www.iso.org/iso-639-language-code) |
@@ -157,6 +157,8 @@ See `PropertyType.aidl` for the authoritative list of supported property types a
 
 The middleware needs these values on every device; a device is not provisioned until it holds a valid value for each `mandatory` key. The list, with each key's type and `pattern`, is held in the HAL Feature Profile, [`hfp-deviceinfo.yaml`](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/hfp-deviceinfo.yaml). `getProperty()` returns the `pattern` unchanged in `Property.regex`. Max length is in characters, read from the pattern.
 
+The profile's structure is defined by [`hfp-deviceinfo.schema.json`](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/hfp-deviceinfo.schema.json) (JSON Schema 2020-12, which validates YAML too). The profile names the schema version it follows in `schema_version`, which follows [semantic versioning](https://semver.org/spec/v2.0.0.html) as the [HAL Feature Profile](../key_concepts/hal/hal_feature_profiles.md) page sets out. The schema requires every mandatory key above, so a platform profile that leaves one out fails validation.
+
 | Key | Type | Max length | Requirement | Pattern | Example |
 |-----|------|------------|-------------|---------|---------|
 | `MANUFACTURER` | STRING | 32 | mandatory | `^[\x20-\x7E]{1,32}$` | `"RDK Inc."` |
@@ -171,9 +173,8 @@ The middleware needs these values on every device; a device is not provisioned u
 | `ETHERNET_MAC` | MAC | 17 | conditional: has Ethernet | `^([0-9A-F]{2}:){5}[0-9A-F]{2}$` | `"AA:BB:CC:DD:EE:FF"` |
 | `WIFI_MAC` | MAC | 17 | conditional: has Wi-Fi | `^([0-9A-F]{2}:){5}[0-9A-F]{2}$` | `"00:11:22:33:44:55"` |
 | `BLUETOOTH_MAC` | MAC | 17 | conditional: has Bluetooth | `^([0-9A-F]{2}:){5}[0-9A-F]{2}$` | `"11:22:33:44:55:66"` |
-| `RF4CE_MAC` | MAC | 17 | optional | `^([0-9A-F]{2}:){5}[0-9A-F]{2}$` | `"22:33:44:55:66:77"` |
-| `WPS_PIN` | DECIMAL_DIGITS | 8 | optional | `^[0-9]{8}$` | `"01234567"` |
-| `HAL_VERSION` | SEMANTIC_VERSION | 32 | optional | `^(?=.{5,32}$) + semver` | `"1.0.0"` |
+| `RF4CE_MAC` | MAC | 23 | optional | `^([0-9A-F]{2}:){7}[0-9A-F]{2}$` | `"00:12:4B:00:01:02:03:04"` |
+| `WPS_PIN` | DECIMAL_DIGITS | 8 | optional | `^[0-9]{8}$` | `"01234565"` |
 
 ## Validation
 
