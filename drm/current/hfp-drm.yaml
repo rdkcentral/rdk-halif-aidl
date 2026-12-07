@@ -45,6 +45,7 @@ drm:                  # Component object begins (matches directory name)
       - HW_SECURE_ALL
 
     # Maximum HDCP output protection level supported.
+    # The HDMI interface is the authoritative HDCP source; IDrmPlugin.getHdcpLevels() may return ERROR_DRM_CANNOT_HANDLE.
     # Values from HdcpLevel enum (HdcpLevel.aidl).
     supportedHdcpLevels:
       - HDCP_NONE
@@ -56,13 +57,67 @@ drm:                  # Component object begins (matches directory name)
       - HDCP_NO_OUTPUT
 
 
+    # Each scheme lists the DRM UUID(s) that IDrmFactory.getSupportedCryptoSchemes() must report
+    # and that createDrmPlugin()/createCryptoPlugin() must accept. Any other UUID is rejected with BAD_VALUE.
+    # supportedCipherAlgorithms / supportedMacAlgorithms use JCA Standard Names (case insensitive),
+    # e.g. "AES/CBC/PKCS5Padding", "AES/CTR/NoPadding", "HmacSHA256". An empty list means
+    # setCipherAlgorithm()/setMacAlgorithm() and the dependent encrypt/decrypt/sign/verify calls are not supported
+    # and return ERROR_DRM_CANNOT_HANDLE.
     scheme: 
+      - CLEARKEY:
+          instanceName: "clearkey" ## The instance name that IDrmFactory is registered with `com.rdk.hal.drm.IDrmFactory/clearkey`
+
+          # Reference behaviour is the Android ClearKey plugin (frameworks/av/drm/mediadrm/plugins/clearkey/aidl).
+          uuids:
+            - 1077efec-c0b2-4d02-ace3-3c1e52e2fb4b # Common PSSH box UUID
+            - e2719d58-a985-b3c9-781a-b030af78d30e # ClearKey UUID (used in DASH MPD)
+
+          maxBitrate: 20000000
+
+          maxSchemeSessions: 4
+
+          supportedCipherModes:
+            - UNENCRYPTED
+            - AES_CTR
+            - AES_CBC_CTS
+            - AES_CBC
+
+          supportedKeyTypes:
+            - STREAMING
+
+          supportedSecurityLevels:
+            - SW_SECURE_CRYPTO
+
+          supportsSecureDecoder: false
+
+          supportedCipherAlgorithms: []
+          supportedMacAlgorithms: []
+
+          # Provisioning is not required; getProvisionRequest() returns ERROR_DRM_CANNOT_HANDLE.
+          requiresProvisioning: false
+
+          supportedContainerMimeTypes:
+            - video/mp4
+            - audio/mp4
+            - video/webm
+            - audio/webm
+            - cenc # Init data format
+            - webm # Init data format
+
       - WIDEVINE:
           instanceName: "widevine" ## The instance name that IDrmFactory is registered with `com.rdk.hal.drm.IDrmFactory/widevine`
+
+          uuids:
+            - edef8ba9-79d6-4ace-a3c8-27dcd51d21ed
 
           maxBitrate: 20000000 # This is the maximum real-time bitrate in bits per second (bps) that the drm must support per session. Adjust as needed based on platform capabilities and expected use cases.
 
           maxSchemeSessions: 4 # This is the maximum number of concurrent DRM scheme sessions that the platform must support. Adjust as needed based on expected use cases and platform capabilities.
+
+          supportedCipherAlgorithms:
+            - AES/CBC/NoPadding
+          supportedMacAlgorithms:
+            - HmacSHA256
           
           # Supported cipher modes for content decryption.
           # Values from Mode enum (Mode.aidl).
@@ -93,6 +148,12 @@ drm:                  # Component object begins (matches directory name)
 
       - PLAYREADY:
           instanceName: "playready" ## The instance name that IDrmFactory is registered with `com.rdk.hal.drm.IDrmFactory/playready`
+
+          uuids:
+            - 9a04f079-9840-4286-ab92-e65be0885f95
+
+          supportedCipherAlgorithms: []
+          supportedMacAlgorithms: []
          
           maxBitrate: 20000000 # This is the maximum real-time bitrate in bits per second (bps) that the drm must support per session. Adjust as needed based on platform capabilities and expected use cases.
 
