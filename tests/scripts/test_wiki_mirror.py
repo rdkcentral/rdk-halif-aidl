@@ -26,6 +26,7 @@ Run: python3 -m unittest discover -s tests/scripts
 import importlib.util
 import os
 import re
+import subprocess
 import tempfile
 import unittest
 
@@ -83,6 +84,42 @@ class Build(unittest.TestCase):
             self.assertEqual(sorted(os.listdir(out)),
                              ["Page-Two.md", "Page:-One-—-first.md", "images"])
             self.assertEqual(os.listdir(os.path.join(out, "images")), ["p.png"])
+
+
+    def test_refuses_an_output_that_overlaps_a_source_folder(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "docs/a/images"))
+            with open(os.path.join(root, "docs/a/images/p.png"), "w") as fh:
+                fh.write("png")
+            with self.assertRaises(SystemExit):
+                wm.build(os.path.join(root, "docs/a"), root, {}, {"docs/a/images": "images"}, REPO)
+            self.assertTrue(os.path.isfile(os.path.join(root, "docs/a/images/p.png")))
+
+
+class Push(unittest.TestCase):
+    def test_rebases_and_retries_when_another_publisher_pushed_first(self):
+        me = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org"]
+
+        def run(*args):
+            subprocess.run(me + list(args), check=True, capture_output=True)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bare, one, two = (os.path.join(tmp, n) for n in ("bare", "one", "two"))
+            run("init", "-q", "--bare", bare)
+            run("clone", "-q", bare, one)
+            run("-C", one, "commit", "-q", "--allow-empty", "-m", "start")
+            run("-C", one, "push", "-q", "origin", "HEAD")
+            run("clone", "-q", bare, two)
+            for clone, name in ((one, "heatmap"), (two, "mirror")):
+                with open(os.path.join(clone, name + ".md"), "w") as fh:
+                    fh.write(name)
+                run("-C", clone, "add", "-A")
+                run("-C", clone, "commit", "-q", "-m", name)
+            run("-C", one, "push", "-q")
+            wm.push(me, two)
+            run("-C", one, "pull", "-q", "--rebase")
+            self.assertEqual(sorted(f for f in os.listdir(one) if f.endswith(".md")),
+                             ["heatmap.md", "mirror.md"])
 
 
 class Sources(unittest.TestCase):
