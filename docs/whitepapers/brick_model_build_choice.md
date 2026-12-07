@@ -56,12 +56,12 @@ Android uses both, split by layer.
 
 | Layer | Build | Detail |
 | --- | --- | --- |
-| System | Generic | One system image per architecture runs on every vendor's chip. System modules updated in the field are one binary for all devices |
+| System | Generic or bespoke | Google's generic system image is one binary per architecture and must run on every compliant device. A manufacturer may build and customise its own system image for a product. System modules updated in the field are one binary for all devices |
 | Vendor | Bespoke | The chip vendor builds its image for the chip |
 | C library | Generic, with run-time selection | Hot routines are chosen on the device from what the CPU reports |
 | Applications | Generic package, compiled on the device | The package is identical everywhere; the device compiles it for its own CPU |
 
-Android's compatibility tests rely on the system side being the same binary everywhere. Its performance on a given chip comes from the vendor side and from compiling on the device.
+Android's compatibility tests check behaviour; they do not require identical binaries. The generic system image shows that one system binary can run on every vendor's chip, and manufacturers remain free to rebuild. Performance on a given chip comes mainly from the vendor side and from compiling on the device.
 
 ## Criteria
 
