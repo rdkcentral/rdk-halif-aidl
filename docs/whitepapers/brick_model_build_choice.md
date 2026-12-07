@@ -12,9 +12,9 @@
 
 | | The case for one binary | The case for a build per SoC |
 | --- | --- | --- |
-| The argument | The brick that ships is the brick that was tested. Every platform is tested on the same binary, so a failure is never caused by a different build, and nothing is rebuilt | The chip is paid for. A build tuned to it gives the customer the performance the hardware can deliver |
-| What it protects | Test results that can be compared between platforms, a small build and test load, one thing to support | Speed and memory on each product, and headroom on the lowest-cost chips |
-| What it costs | Every platform runs code built for the least capable chip in the set | Builds, storage and test passes multiply by the number of platforms; a result on one platform says less about another |
+| The argument | The brick that ships is the brick that was tested. A brick that is not rebuilt has not changed, so its component tests are not run again. Each platform runs only the layer and system tests, and a failure there is never caused by a different build | The chip is paid for. A build tuned to it gives the customer the performance the hardware can deliver |
+| What it protects | Component test results that hold on every platform, a small build and test load, one thing to support | Speed and memory on each product, and headroom on the lowest-cost chips |
+| What it costs | Every platform runs code built for the least capable chip in the set | Builds, storage and component test runs multiply by the number of platforms; a result on one platform says less about another |
 | Its risk | A product is slower than it could be, and nobody measured by how much | A different binary can behave differently: a fault appears on one platform and not on the one that was tested |
 
 Both cases are right about something. The choice is where each one applies.
@@ -26,6 +26,18 @@ Both cases are right about something. The choice is where each one applies.
 **B. Bespoke: a build per SoC.** Every brick is built for each SoC with switches chosen for that chip. Each platform has its own packages and its own test results.
 
 **C. Generic by default, bespoke where measured.** Bricks are generic unless they are on a short, named list. The base and the vendor wall are bespoke. A generic brick moves to the list only when a measured gain passes an agreed threshold.
+
+## What is tested again
+
+Testing has five levels. A test is run again only when what it tests has been rebuilt.
+
+| Level | What it tests | One binary | A build per SoC |
+| --- | --- | --- | --- |
+| L1 to L3 | One component on its own | Once, when the brick is built. The result holds on every platform | Again for each SoC, because each build is a different binary |
+| L4 | One layer: its performance, and how its components work together | On each platform | On each platform |
+| L5 | The whole system | On each product | On each product |
+
+The layer test and the system test run on every platform under both cases. The difference between the cases is the component tests: one run, or one run per SoC.
 
 ## Generic and bespoke today
 
@@ -75,7 +87,7 @@ Android's compatibility tests check behaviour; they do not require identical bin
 | --- | --- |
 | Performance | Boot time, application launch, channel change and memory use, on each platform |
 | Test confidence | Whether a difference between two platforms' results can come from the build |
-| Build and test load | Builds, storage and test passes for each release, and the energy they use |
+| Build and test load | Builds, storage and test runs at each level for each release, and the energy they use |
 | Consistent behaviour | Whether the same code path runs on every platform |
 | Fit for an RDK developer outside Comcast | Whether someone with one platform and their own toolchain can build and use the stack |
 
@@ -84,8 +96,8 @@ Android's compatibility tests check behaviour; they do not require identical bin
 | Criterion | A. Generic | B. Bespoke | C. Generic by default |
 | --- | --- | --- | --- |
 | Performance | Set by the least capable chip. Tuned base and run-time selection still apply | The most each chip can give | As A, plus a tuned build for each listed brick |
-| Test confidence | Each platform is still tested, on the same binary; a difference comes from the chip or the vendor wall, never the build | Each platform is tested on its own binary; a difference may come from the build | As A for generic bricks; as B for listed bricks |
-| Build and test load | One build per architecture; one test pass per platform | Multiplied by the number of SoCs, on every release | As A, plus the listed bricks multiplied by the SoCs they are tuned for |
+| Test confidence | Component tests (L1 to L3) run once and hold for every platform. A difference in the layer test (L4) comes from the chip or the vendor wall, never the build | Component tests run again for each SoC. A difference in the layer test may come from the build | As A for generic bricks; as B for listed bricks |
+| Build and test load | One build and one component test run per architecture; one layer test per platform | Builds and component test runs multiplied by the number of SoCs, on every release; the same layer test per platform | As A, plus the listed bricks multiplied by the SoCs they are tuned for |
 | Consistent behaviour | The same binary; the path still differs where a library selects a routine at run time or the vendor wall differs | Depends on a rule that switches may change speed and never behaviour | As A for generic bricks; the same rule as B for listed bricks |
 | RDK developer | Takes the binaries, or builds from source | Builds from source for their own chip | Either |
 
@@ -129,7 +141,8 @@ Building for the least capable chip taxes every better chip in the range, for th
 | Boot to first picture, application launch, channel change | Seconds, generic build against tuned build | Each supported SoC |
 | Memory used after start | Megabytes, generic against tuned | Each supported SoC |
 | Build time and package storage for one wall release | Hours and gigabytes, per SoC | The build farm |
-| Test pass for one wall release | Rig hours, per SoC | The test rigs |
+| Component tests (L1 to L3) for one wall release | Rig hours, per SoC | The test rigs |
+| Layer test (L4) for one wall release | Rig hours, per platform | The test rigs |
 | Tests that differ between the generic and the tuned build | Count | Each supported SoC |
 
 The threshold for moving a brick to the bespoke list is set once the first two rows are measured.
