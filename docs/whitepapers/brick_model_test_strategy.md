@@ -62,7 +62,7 @@ A suite that is a brick of its own passes its gate in two runs before it is stam
 
 | Run | Against | Proves |
 | --- | --- | --- |
-| Known good | The last released version of what it tests | The suite passes where it should |
+| Known good | A version of what it tests that is verified to pass: the last released one, or the fixed one when the release has the fault | The suite passes where it should |
 | Known bad | A version with the fault each new test was written for | Each new test fails where it should |
 
 ## 3. Storing a test suite
@@ -121,7 +121,7 @@ The device under test needs opkg and a writable area for test packages. Both are
 
 ## 6. The gates, step by step
 
-Each gate takes its suites from the test feed and writes a **result sheet**: every test, its result, and the versions of the suite and of everything under test.
+The brick gate runs the test package it has just built. The wall gate and the product gate take their suites from the test feed. Each gate writes a **result sheet**: every test, its result, and the versions of the suite and of everything under test.
 
 ### Brick gate
 
@@ -158,8 +158,9 @@ A group passes the same gate with its group tests, with every brick of the group
 | 1. Choose one version of each wall from the shelf | Release Manager | Every wall chosen has passed its wall gate |
 | 2. Assemble the image | Image assembly | The image holds the chosen walls; nothing was rebuilt |
 | 3. Run the suites each wall's pick list names, on the product | Release Manager | A result sheet exists for the new image |
-| 4. Compare it with the result sheet of the image in the field | Release Manager | Every difference is judged on its risk and signed off, or the product stays where it is |
-| 5. Roll out: lab, trial homes, everyone | Release Manager | Each stage passes before the next starts |
+| 4. Run the same suite versions on the image in the field | Release Manager | A result sheet exists for the field image, from the same tests |
+| 5. Compare the two result sheets | Release Manager | Every difference is judged on its risk and signed off, or the product stays where it is |
+| 6. Roll out: lab, trial homes, everyone | Release Manager | Each stage passes before the next starts |
 
 The suites at the product gate are the packages that ran at the wall gates. The product gate adds no suite of its own: it runs the same tests on the assembled product and on real hardware.
 
