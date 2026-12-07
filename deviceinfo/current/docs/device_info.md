@@ -136,7 +136,7 @@ Every value is a string. On the C++ side it is a `std::string`, so it is always 
 | PropertyType     | Format | Regex | Examples | Standard |
 |------------------|--------|-------|----------|----------|
 | STRING           | Printable ASCII, so one character is one byte | `^[\x20-\x7E]+$` | `"RDK Inc."`, `"RDK-STB-200"` | — |
-| MAC              | Uppercase hex pairs separated by colons: EUI-48 (17 characters) or EUI-64 (23 characters, IEEE 802.15.4) | `^([0-9A-F]{2}:){5}([0-9A-F]{2}:){0,2}[0-9A-F]{2}$` | `"00:11:22:33:44:55"`, `"00:12:4B:00:01:02:03:04"` | [IEEE EUI-48 / EUI-64](https://standards.ieee.org/faqs/regauth/) |
+| MAC              | Uppercase hex pairs separated by colons: EUI-48 (17 characters) or EUI-64 (23 characters, IEEE 802.15.4) | `^([0-9A-F]{2}:){5}[0-9A-F]{2}(:[0-9A-F]{2}:[0-9A-F]{2})?$` | `"00:11:22:33:44:55"`, `"00:12:4B:00:01:02:03:04"` | [IEEE EUI-48 / EUI-64](https://standards.ieee.org/faqs/regauth/) |
 | DECIMAL_DIGITS   | Digits `0-9` only, no sign or separators; leading zeros kept | `^[0-9]+$` | `"12345670"`, `"01234567"`, `"0042"` | — |
 | ISO3166          | Country code, two uppercase letters | `^[A-Z]{2}$` | `"GB"`, `"US"`, `"DE"`, `"IT"` | [ISO 3166-1 alpha-2](https://www.iso.org/iso-3166-country-codes.html) |
 | ISO639           | Language code, two lowercase letters | `^[a-z]{2}$` | `"en"`, `"de"`, `"it"`, `"es"` | [ISO 639-1](https://www.iso.org/iso-639-language-code) |

@@ -37,7 +37,7 @@ enum PropertyType {
      * IEEE MAC address: EUI-48 (six pairs, 17 characters; Ethernet, Wi-Fi,
      * Bluetooth) or EUI-64 (eight pairs, 23 characters; IEEE 802.15.4 such as
      * RF4CE). Uppercase hex digit pairs separated by colons.
-     * Regex: ^([0-9A-F]{2}:){5}([0-9A-F]{2}:){0,2}[0-9A-F]{2}$
+     * Regex: ^([0-9A-F]{2}:){5}[0-9A-F]{2}(:[0-9A-F]{2}:[0-9A-F]{2})?$
      * Examples: "00:11:22:33:44:55", "00:12:4B:00:01:02:03:04".
      */
     MAC,

@@ -77,6 +77,13 @@ class DeviceInfo(unittest.TestCase):
                 self.assertTrue(re.fullmatch(p["pattern"], p["value"]))
                 self.assertTrue(re.fullmatch(self.types[p["format"]], p["value"]))
 
+    def test_mac_takes_six_or_eight_pairs_only(self):
+        rx = self.types["MAC"]
+        for good in ("00:11:22:33:44:55", "00:12:4B:00:01:02:03:04"):
+            self.assertTrue(re.fullmatch(rx, good), good)
+        for bad in ("AA:AA:AA:AA:AA", "AA:AA:AA:AA:AA:AA:AA", "aa:bb:cc:dd:ee:ff"):
+            self.assertFalse(re.fullmatch(rx, bad), bad)
+
     def test_names_are_unique(self):
         names = [p["name"] for p in self.hfp["deviceinfo"]["properties"]]
         self.assertEqual(len(names), len(set(names)))
