@@ -96,6 +96,18 @@ class Build(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(root, "docs/a/images/p.png")))
 
 
+    def test_refuses_an_output_that_overlaps_another_source_folder(self):
+        with tempfile.TemporaryDirectory() as root:
+            for name in ("docs/a/images/p.png", "scripts/b/draw.py"):
+                os.makedirs(os.path.dirname(os.path.join(root, name)))
+                with open(os.path.join(root, name), "w") as fh:
+                    fh.write("x")
+            with self.assertRaises(SystemExit):
+                wm.build(os.path.join(root, "scripts"), root, {},
+                         {"docs/a/images": "b", "scripts/b": "c"}, REPO)
+            self.assertTrue(os.path.isfile(os.path.join(root, "scripts/b/draw.py")))
+
+
 class Push(unittest.TestCase):
     def test_rebases_and_retries_when_another_publisher_pushed_first(self):
         me = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org"]

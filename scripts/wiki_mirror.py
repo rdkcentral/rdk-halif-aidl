@@ -87,11 +87,12 @@ def to_wiki(source, text, pages=PAGES, repo=REPO):
 
 def build(out, root=ROOT, pages=PAGES, folders=FOLDERS, repo=REPO):
     """Write every mirrored page and folder into out; a folder is replaced whole."""
-    for source, folder in folders.items():
-        here = os.path.realpath(os.path.join(root, source))
+    sources = [os.path.realpath(os.path.join(root, source)) for source in folders]
+    for folder in folders.values():
         there = os.path.realpath(os.path.join(out, folder))
-        if os.path.commonpath([here, there]) in (here, there):
-            raise SystemExit("wiki_mirror: %s would overwrite its source %s" % (there, here))
+        for here in sources:
+            if os.path.commonpath([here, there]) in (here, there):
+                raise SystemExit("wiki_mirror: %s would overwrite the source %s" % (there, here))
     for source, page in pages.items():
         with open(os.path.join(root, source), encoding="utf-8") as fh:
             text = fh.read()

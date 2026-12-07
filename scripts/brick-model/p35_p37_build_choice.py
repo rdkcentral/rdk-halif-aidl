@@ -50,9 +50,9 @@ def two_cases(path):
     title(o, "One binary, or one per SoC",
           "The same middleware, built once for every chip or built again for each. Both cases have a cost.")
     sides = ((60, "One binary for every platform", "#f1f5fc", ("blue",) * 3,
-              "1 build, 1 test pass", "every chip runs code built for", "the least capable chip in the range"),
+              "1 build, tested on each platform", "every chip runs code built for the least", "capable; a failure is never the build"),
              (1040, "A build for each SoC", "#fdf7e6", ("teal", "blue", "orange"),
-              "3 builds, 3 test passes", "each chip runs code tuned for it;", "a result on one says less about another"))
+              "3 builds, each tested on its own", "each chip runs code tuned for it;", "a failure may come from the build"))
     for x, head, fill, cols, cost, l1, l2 in sides:
         o.append(panel(x, 192, 900, 760, fill))
         o.append(text(x + 40, 254, head, 32, weight="bold"))
