@@ -8,6 +8,8 @@
 
 ## The two cases
 
+![One binary, or one per SoC](images/brick-model/p35-build-two-cases.png)
+
 | | The case for one binary | The case for a build per SoC |
 | --- | --- | --- |
 | The argument | The brick that ships is the brick that was tested. One result covers every platform, and nothing is rebuilt | The chip is paid for. A build tuned to it gives the customer the performance the hardware can deliver |
@@ -27,6 +29,8 @@ Both cases are right about something. The choice is where each one applies.
 
 ## Generic and bespoke today
 
+![Generic and bespoke: what is built for the chip today](images/brick-model/p36-generic-bespoke.png)
+
 | Part of the stack | Configuration | Reason |
 | --- | --- | --- |
 | Kernel | Bespoke, per SoC | It drives the chip |
@@ -41,6 +45,8 @@ Both cases are right about something. The choice is where each one applies.
 Cortex-A55, Cortex-A65 and Cortex-A78 all implement the Armv8.2-A instruction set. A binary built for that baseline runs on all three. Building for one of them changes how the compiler orders and schedules instructions, and lets it use any optional extension that chip has.
 
 The size of that gain on RDK workloads is not known. It is the first measurement this study needs.
+
+![Three ways one binary still runs tuned](images/brick-model/p37-tuned-one-binary.png)
 
 Three techniques give tuned performance from a single binary, and each reduces what a rebuild could add.
 
