@@ -283,7 +283,7 @@ ut-core and python_raft are optional: a suite may be written without them. A sui
 
 ### L5 is run at image assembly
 
-L5 is all about image assembly. It tests the end-to-end experience: the product as its user sees it. That is outside the normal developer path and outside what an engineer needs to test for a component. The Layer Release Manager runs it at integration test, and has to run it then, whatever a developer ran before.
+L5 is all about image assembly. It tests the end-to-end experience: the product as its user sees it. That is outside the normal developer path and outside what an engineer needs to test for a component. The Layer Release Manager runs it at the wall gate's integration test, and has to run it then, whatever a developer ran before.
 
 | | Why L5 belongs at image assembly |
 | --- | --- |
@@ -298,14 +298,28 @@ A developer can still run the end-to-end suite on a full stack. It is optional, 
 
 | Step | Who | Done when |
 | --- | --- | --- |
-| Commit, once L1 to L4 pass for you | You | The commit holds tested work |
-| Open a pull request from your branch | You | Reviewed and merged |
+| Commit, once L1 to L4 pass for you on the lead platform | You | The commit holds tested work |
+| Open a pull request from your branch, with its test record | You | Reviewed and merged. Planned: a required check rejects a pull request whose test record is missing, stale or failing |
 | Tag the source | The brick's team | The tag exists |
 | Build the brick and its tests from that tag, for each architecture | The team's release job | One brick package and one test package per architecture |
 | Pass the brick gate | The team's release job | Every brick test passes |
 | Store both packages | The team's release job | The brick is in the release feed and its tests in the test feed |
 
 A released brick is never rebuilt. A further change is a new version.
+
+### The test record
+
+*Planned: not built yet.*
+
+You have already run the tests, so CI does not run them all again. The test runner writes a **test record** when a run ends: the suites, the results, the platform, the time, and the hash of the exact source and packages tested. ut-core writes it for L1 to L3; python_raft collects it where the host drives the run.
+
+| What you do | Why |
+| --- | --- |
+| Run L1 to L4 from a clean tree, with everything committed | The record names the tree it tested; the runner refuses uncommitted changes |
+| Run them again after any further change | A changed tree makes the record stale |
+| Push the record with the pull request | The check reads it. It builds nothing |
+
+A small random share of pull requests is run again in full, to show that records can be trusted. What runs again later, and what never does, is in [Test strategy in the Brick Model](brick_model_test_strategy.md#what-runs-again-and-what-does-not).
 
 There is no shared store yet: the address of the release feed is not set. Until it is, a release ends at the tag.
 

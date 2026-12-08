@@ -41,11 +41,11 @@ The suites sit on five test levels.
 | L3 | One component, with an external stimulus where the test needs one | Brick tests | Brick gate | The brick is rebuilt |
 | L4, group | The components of one group and what they depend on, working together, before they go into a layer | Group tests | Brick gate, for the group | A brick of the group is rebuilt or changes version |
 | L4, layer | One complete layer: that it works as a whole | The wall's suite | Wall gate | The wall changes, or the wall below it does |
-| L5 | The user experience: the product as the customer uses it | The wall suites, on the assembled product | Product gate | The product takes a new wall |
+| L5 | The user experience: the product as the customer uses it | The wall suites, on the assembled stack | Wall gate, at its integration test; then the product gate | A wall is integrated, or the product takes a new wall |
 
-A brick is built once and then only copied, so its L1 to L3 result stays true in every wall and every product that uses it. L4 has two steps: a group is tested together first, and the complete layer after it. L5 tests the user experience on the assembled product.
+A brick is built once and then only copied, so its L1 to L3 result stays true in every wall and every product that uses it. L4 has two steps: a group is tested together first, and the complete layer after it. L5 tests the user experience on the assembled stack: first by the Layer Release Manager at the wall gate's integration test, then on the product at the product gate.
 
-L1 to L4 are engineering testing suites: code testing code, written and controlled by the engineers who write the components and test the layers, with requirements set by how each interface is to be tested. A developer runs them many times before any commit. L5 is the end-to-end suite: it belongs to image assembly, and the Layer Release Manager runs it at integration test. How a developer runs L1 to L4, on the build host and on a target, is in the [developer guide](brick_model_developer_guide.md#5-test-it-on-the-target).
+L1 to L4 are engineering testing suites: code testing code, written and controlled by the engineers who write the components and test the layers, with requirements set by how each interface is to be tested. A developer runs them many times before any commit. L5 is the end-to-end suite: it belongs to image assembly, and the Layer Release Manager runs it at the wall gate's integration test. How a developer runs L1 to L4, on the build host and on a target, is in the [developer guide](brick_model_developer_guide.md#5-test-it-on-the-target).
 
 L1 to L3 test one component and assume nothing about any other. L4 is the first level that assumes components are together. It has several kinds of test.
 
@@ -153,12 +153,61 @@ The device under test needs opkg and a writable area for test packages. Both are
 
 The brick gate runs the test package it has just built. The wall gate and the product gate take their suites from the test feed. Each gate writes a **result sheet**: every test, its result, and the versions of the suite and of everything under test.
 
+### Pull request check
+
+*Planned: the test record and this check are not built yet.*
+
+A developer has already run L1 to L4 on the lead platform, many times, before the commit. Running them all again for every pull request repeats work that is done and spends machines and power for no new information. The pull request carries proof that the tests were run, and the check reads the proof.
+
+The **lead platform** is the platform a brick is developed and first tested on. The **test record** is a small file the test runner writes when a run ends.
+
+| The test record holds | Why |
+| --- | --- |
+| The git tree hash of the source that was tested | It ties the result to exact code. Any later change makes the record stale, so "run recently" needs no time limit |
+| The hash of each package that was tested | It ties the result to a binary |
+| Each suite, its version and its level | What was run |
+| Every test and its result | What passed |
+| The platform and its architecture | That it was the lead platform |
+| The time of the run, beside the time of the commit | For the reader; the tree hash is what the check uses |
+
+| Step | Who | Done when |
+| --- | --- | --- |
+| 1. Run L1 to L4 on the lead platform, from a clean tree | The developer | The runner writes a test record. It refuses a tree with uncommitted changes |
+| 2. Push the record with the pull request | The developer | The record is on the pull request |
+| 3. Check the record | CI, as a required check | The record is for this tree, on the lead platform, with every required suite present and passed. The check builds nothing and takes seconds |
+| 4. Run a sample again in full | CI, on a small random share of pull requests | The result matches the record. A record that does not match is a false record |
+
+A pull request with no record, a stale record or a failing record cannot merge.
+
+| Who writes the record | For |
+| --- | --- |
+| [ut-core](https://github.com/rdkcentral/ut-core) (GitHub `rdkcentral/ut-core`) | L1 to L3: it runs the brick's tests, on the build host and on the target, so it knows what ran and what passed |
+| [python_raft](https://github.com/rdkcentral/python_raft) (GitHub `rdkcentral/python_raft`) | Runs driven from the host: it knows the target, its platform and its address, and collects the records from the target |
+
+A record written on a developer's machine can be falsified. The clean tree, the package hashes and the sample run in step 4 are what make that hard to do and likely to be caught. The sample is the one part that repeats a run on purpose.
+
+### What runs again, and what does not
+
+A test result belongs to a binary, on what that binary stands on. L1 to L3 test one component and assume nothing about any other, so their result holds wherever the same binary goes. L4 and above depend on what is around the brick, and that changes with each platform.
+
+| Situation | L1 to L3 | L4 and above |
+| --- | --- | --- |
+| Pull request, with a test record for this tree | No | No |
+| Release build from the tag | Once, at the brick gate. Not at all once the package hash matches the one in the test record | No |
+| The same binary, consumed on another platform | No | Yes: what it depends on has changed |
+| Built for another architecture | Yes: it is a different binary | Yes |
+| Picked into a wall months after its release | No | Yes, by the Layer Release Manager |
+
+The run at the brick gate remains because the release job builds its own binary from the tag, and the developer's result was for the developer's build. When a build is reproducible, the two packages have the same hash and the run is not needed.
+
+When L4 fails on a platform a brick was never tested on, running its L1 to L3 suite in the jig on that target is a quick way to find out why. It is a diagnosis, not a gate.
+
 ### Brick gate
 
 | Step | Who | Done when |
 | --- | --- | --- |
 | 1. Build the brick and its tests from one tag | The brick's team | A brick package and a test package exist |
-| 2. Run the brick tests on the brick's test bed | The brick's team | Every test passes |
+| 2. Run the brick tests on the brick's test bed | The brick's team | Every test passes. Planned: skipped when the package hash matches the one in the test record |
 | 3. Stamp the version | The brick's team | The tag is final |
 | 4. Store both packages and the result sheet | The team's release job | The brick is in the release feed and its tests in the test feed |
 
@@ -171,10 +220,10 @@ A group passes the same gate with its group tests, with every brick of the group
 | 1. Write the pick list: bricks, groups and suites | Layer Release Manager | Every version named is in the store |
 | 2. Build the wall from the release feed | Layer Release Manager | A wall image exists; no brick was rebuilt |
 | 3. Run the wall's suite | Layer Release Manager | The wall passes on its own |
-| 4. Run the wall's suite on a released version of the wall below | Layer Release Manager | The wall passes on the wall it will stand on |
+| 4. Integration test: run the wall's suite on a released version of the wall below | Layer Release Manager | The wall passes on the wall it will stand on. Once the stack is complete this is the L5 run |
 | 5. Put the wall on the shelf with its version, pick list and result sheet | Layer Release Manager | The wall can be chosen for a product |
 
-The wall gate does not repeat brick tests or group tests. Every brick and group in the pick list passed its own gate, and none has been rebuilt.
+The wall gate does not repeat brick tests or group tests. Every brick and group in the pick list passed its own gate, and none has been rebuilt. It does check each brick's dependencies again, against what the wall holds now: a brick may have been released months before it is picked.
 
 | Wall | Its suite | Stands on |
 | --- | --- | --- |
