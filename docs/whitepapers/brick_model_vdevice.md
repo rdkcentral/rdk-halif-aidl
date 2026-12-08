@@ -59,11 +59,11 @@ The intended way of working is an editor (VS Code) connected to the vDevice, wit
 
 ![Working on vDevice](images/brick-model/p43-vdevice-workbench.png)
 
-The developer does not assemble the target. They choose the image to load, and the editor starts it and connects.
+The developer does not assemble the target. They choose the base kernel image, and the editor starts it and connects. A base kernel image is the kernel and glibc of one RDK release, with the vDevice vendor wall.
 
-| Image to load | What it is | When to use it |
+| Base kernel image | What it is | When to use it |
 | --- | --- | --- |
-| The vDevice image for the RDK release (default) | The released vDevice image that matches the RDK release being worked on | Most work: a known, released stack to install one brick on |
+| vDevice, for an RDK release | The released image for the RDK release picked from a pull-down. The default is the current release | Most work: a known, released base to install bricks on |
 | An image from your build folder | An image you built yourself, taken from your current build location | When the change is to the image itself, not to one brick |
 
 The picture is a mock-up of that way of working, not a tool that exists today.
