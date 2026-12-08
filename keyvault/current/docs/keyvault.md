@@ -256,11 +256,11 @@ sequenceDiagram
 
     App->>Ctrl: attachCryptoEngine(engine)
 
-    App->>CE: encrypt(config{keyAlias="storage-key", blockMode=CBC}, plaintext)
+    App->>CE: encrypt(config{keyAlias="storage-key", blockMode=GCM}, plaintext)
     CE-->>App: ciphertext
-    Note over App: Write ciphertext to persistent storage
+    Note over App: Write ciphertext (with its IV and GCM tag) to persistent storage
 
-    App->>CE: decrypt(config{keyAlias="storage-key", blockMode=CBC}, ciphertext)
+    App->>CE: decrypt(config{keyAlias="storage-key", blockMode=GCM}, ciphertext)
     CE-->>App: plaintext
 ```
 
