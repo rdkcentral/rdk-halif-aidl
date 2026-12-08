@@ -45,6 +45,8 @@ The suites sit on five test levels.
 
 A brick is built once and then only copied, so its L1 to L3 result stays true in every wall and every product that uses it. L4 has two steps: a group is tested together first, and the complete layer after it. L5 tests the user experience on the assembled product.
 
+L1 to L4 are engineering testing suites: code testing code, written and controlled by the engineers who write the components and test the layers, with requirements set by how each interface is to be tested. L5 is the end-to-end suite on the full stack. How a developer runs them, on the build host and on a target, is in the [developer guide](brick_model_developer_guide.md#5-test-it-on-the-target).
+
 L1 to L3 test one component and assume nothing about any other. L4 is the first level that assumes components are together. It has several kinds of test.
 
 | Kind of L4 test | What it measures |

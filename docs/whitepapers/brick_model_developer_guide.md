@@ -8,15 +8,15 @@
 
 ![A developer's day with bricks](images/brick-model/p45-developer-loop.png)
 
-A developer changes one brick, proves it in a jig on the build host, proves it again on a working stack, and releases it. Nothing else is rebuilt.
+A developer changes one brick, proves it in a jig on the build host and again on a target, proves it with its layer and then the full stack, and releases it. Nothing else is rebuilt.
 
 | Step | What you do | Works today |
 | --- | --- | --- |
 | 1. Build one brick | Clone it at a tag, change it, build it on your build host | Yes |
-| 2. Test it in a jig | Run the brick's own tests on the build host. No target is needed | Yes, where the brick has a jig |
+| 2. Test it in a jig | Run the brick's own tests (L1 to L3) on the build host. No target is needed | Yes, where the brick has a jig |
 | 3. Take a working stack | Bring up a target running released walls, and note its address | In part: an image is built, not taken from a shelf |
 | 4. Install it on the target | Pull your changed brick from your own feed, or push it from the build host, then restart what changed. The target needs a writable root: overlayfs or an NFS mount | Yes, by hand. One sync command is planned |
-| 5. Test it with the stack | Run the layer test on the target | In part: test packages are not yet published |
+| 5. Test it on the target | Run the same tests in a jig on the target, then with the layer (L4), then with the full stack (L5) | In part: test packages are not yet published |
 | 6. Release it | Tag, pass the brick gate, store the brick and its tests | In part: there is no shared store yet |
 | 7. Ask for it to be picked | Tell the Layer Release Manager the new version | Yes |
 
@@ -77,7 +77,7 @@ A brick is tested on its own before it goes near a target. Its tests run in a **
 | Step | Detail |
 | --- | --- |
 | Build the tests with the brick | The brick's tests come from the same source and are built in the same build |
-| Run them in the jig | These are the L1 to L3 tests: one component, on its own, with an external stimulus where a test needs one |
+| Run them in the jig | These are the L1 to L3 tests: one component, on its own, with an external stimulus where a test needs one. The suite is built with ut-core, for the build host here and for the target in step 5 |
 | Add a test first | For a fault, write the test that fails in the same way before you fix it. For a feature, write the test with it |
 | Extend the jig when it cannot show the fault | If the fault needs something the jig lacks, such as a neighbour's behaviour or a timing, add that to the jig, then write the test |
 
@@ -162,17 +162,37 @@ Use the smallest restart that is certain to load the change. If a test result is
 
 Remove the overlayfs layer, reinstall the released version of the brick, or start the target again from its image. A target that holds a changed brick of yours is not a released stack, and its test results count for nothing at a gate.
 
-## 5. Test it with the stack
+## 5. Test it on the target
 
-On the target the question is no longer whether the brick works, but whether it works with the others.
+The suites that ran in the jig run again on the target, and then the brick is tested with more and more around it. Each rung assumes the one before it passed.
 
-| Step | Detail |
-| --- | --- |
-| Run the brick's tests on the target, if you need to | The same test package as in the jig. Useful when a fault shows only on the target |
-| Run the layer test | The wall's suite (L4): interoperation, performance, memory and the worst case |
-| A failure here goes back to the jig | Reproduce it as a brick test in the jig before fixing it, so that it is checked for ever |
+| Rung | Level | Where | What it shows |
+| --- | --- | --- | --- |
+| 1 | L1 to L3 | The jig, on the build host (step 2) | The brick works on its own |
+| 2 | L1 to L3 | The jig, on the target, with the brick isolated | The same suite gives the same result on the target. It may test more here: what only a target can show. The brick can be thrashed as hard as its requirements ask, with nothing else in the way |
+| 3 | L4 | The target, with the components the brick works with | The group works together |
+| 4 | L4 | The target, with the whole layer | The layer works: interoperation, performance, memory and the worst case |
+| 5 | L5 | The target, with the full stack | The end-to-end suite passes: the product does what its user expects |
+
+The jig rungs are the standard way to work. Nothing forces them on a developer, but putting a changed brick straight into a full stack without either is a waste of your time: a fault there is far harder to find, and the brick cannot be driven to its limits with a stack around it.
+
+A failure on any rung goes back to the jig. Reproduce it as a brick test before fixing it, so that it is checked for ever.
 
 Test packages are not yet published to a shared feed. Until they are, build the tests with the brick and install both from your own feed.
+
+### Engineering testing suites
+
+L1 to L4 are engineering testing suites. They are code testing code.
+
+| | Engineering testing suites |
+| --- | --- |
+| Levels | L1 to L4 |
+| Written and controlled by | The engineers who write the components and test the layers |
+| What sets their requirements | How each interface is to be tested |
+| Test framework | [ut-core](https://github.com/rdkcentral/ut-core) (GitHub `rdkcentral/ut-core`): the suite is built with it and runs on the build host or on the target, a vDevice or any other |
+| Host control, where a test needs it | [python_raft](https://github.com/rdkcentral/python_raft) (GitHub `rdkcentral/python_raft`): it drives the target from the host, with consoles, power and remote control |
+
+L5 is the end-to-end suite, run on a target with the full stack.
 
 ## 6. Release it
 

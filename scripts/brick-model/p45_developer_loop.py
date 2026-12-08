@@ -32,46 +32,52 @@ from p38_p41_vdevice import tower, LILAC, PALE, PURPLE  # noqa: E402
 from p42_p43_vdevice_hosts import box  # noqa: E402
 
 WALLS = (("green", "v3"), ("blue", "v7"), ("red", "v5"))
-STEPS = (("Build", "Your changed brick", ("one brick, from source,", "on your build host")),
-         ("Test in a jig", "On the build host", ("the brick's own tests;", "no target needed")),
-         ("Install", "On a working stack", ("pull or push your brick,", "then restart what changed")),
-         ("Test again", "With the stack", ("the layer test: do the", "bricks work together?")),
+STEPS = (("Build", "One brick", ("your change, built", "on your build host")),
+         ("Host jig", "L1 to L3", ("the brick's own tests;", "no target needed")),
+         ("Target jig", "L1 to L3, again", ("installed on a target;", "the brick on its own")),
+         ("Layer", "L4", ("with its group, then", "the whole layer")),
+         ("Full stack", "L5", ("the end-to-end suite,", "on the full stack")),
          ("Release", "Tag, gate, store", ("the brick and its tests", "get a version")))
+
+
+def jig(o, cx, label):
+    o.append(box(cx - 130, 400, 260, 300, "#ffffff"))
+    o.append(text(cx - 110, 440, label, 21, PURPLE, "bold"))
+    o += one_brick(cx, 610, 20, "my brick", 15, col="yellow")
+    o += lone_plate(cx, 525, 20)
+    o.append(tick(cx + 100, 432))
 
 
 def loop(path):
     o = list(HEAD)
     title(o, "A developer's day with bricks",
-          "Change one brick, prove it in a jig, prove it on a working stack, release it. Nothing else is rebuilt.")
+          "Prove one changed brick in a jig, on the host and on a target, then in its layer and the full stack.")
     for n, (head, what, lines) in enumerate(STEPS):
-        x = 60 + n * 380
-        cx = x + 180
-        o.append(panel(x, 192, 360, 760, LILAC if n in (2, 3) else PALE))
-        o.append(badge(x + 56, 248, n + 1, PURPLE))
-        o.append(text(x + 104, 260, head, 32, weight="bold"))
-        if n < 4:
-            o.append(arrow(x + 362, 572, x + 376, 572))
+        x = 60 + n * 316
+        cx = x + 150
+        o.append(panel(x, 192, 300, 760, LILAC if n in (2, 3, 4) else PALE))
+        o.append(badge(x + 50, 248, n + 1, PURPLE))
+        o.append(text(x + 94, 258, head, 28, weight="bold"))
+        if n < 5:
+            o.append(arrow(x + 301, 572, x + 315, 572))
         if n == 0:
-            o += one_brick(cx, 560, 24, "my brick", 19, col="yellow")
+            o += one_brick(cx, 560, 22, "my brick", 17, col="yellow")
         elif n == 1:
-            o.append(box(cx - 150, 400, 300, 300, "#ffffff"))
-            o.append(text(cx, 440, "jig", 22, PURPLE, "bold", anchor="middle"))
-            o += one_brick(cx, 600, 22, "my brick", 17, col="yellow")
-            o += lone_plate(cx, 510, 22)
-            o.append(tick(cx + 120, 440))
+            jig(o, cx, "jig, on host")
         elif n == 2:
-            out, _ = tower(cx - 30, 620, 22, WALLS)
-            o += out
-            o += one_brick(cx, 380, 17, "my brick", 14, col="yellow")
-            o.append(arrow(cx, 420, cx, 462))
+            jig(o, cx, "jig, on target")
         elif n == 3:
-            o += stack(cx - 20, 600, 22, lift=0.9, new=True)
-            o.append(tick(cx + 140, 400))
+            o += stack(cx - 15, 600, 20, lift=0.9, new=True)
+            o.append(tick(cx + 110, 400))
+        elif n == 4:
+            out, _ = tower(cx - 25, 620, 20, WALLS)
+            o += out
+            o.append(tick(cx + 110, 400))
         else:
-            o += one_brick(cx, 560, 24, "v1.4.1", 19, col="blue")
-            o.append(tick(cx + 130, 470))
+            o += one_brick(cx, 560, 22, "v1.4.1", 17, col="blue")
+            o.append(tick(cx + 110, 470))
         caption(o, cx, 790, what, *lines)
-    o.append(text(1000, 1030, "Your changed brick is for development. "
+    o.append(text(1000, 1030, "L1 to L4 are engineering testing suites: code testing code. "
                               "Only a released brick is picked into a wall.", 26, INK, "bold", anchor="middle"))
     write(path, o)
 
