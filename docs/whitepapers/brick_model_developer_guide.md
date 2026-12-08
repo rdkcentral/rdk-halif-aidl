@@ -12,10 +12,10 @@ A developer changes a brick, or several bricks together, proves each in a jig on
 
 | Step | What you do | Works today |
 | --- | --- | --- |
-| 1. Build your bricks | Clone each at a tag, change it, build it on your build host. One brick or several, in one layer or across layers | Yes |
+| 1. Build your bricks | Clone each at a tag, change it, build it on your build host. One brick or several, in one layer or across layers, with one clone for each layer | Yes |
 | 2. Test it in a jig | Run the brick's own tests (L1 to L3) on the build host. No target is needed | Yes, where the brick has a jig |
 | 3. Take a working stack | Bring up a target running released walls, and note its address | In part: an image is built, not taken from a shelf |
-| 4. Install it on the target | Pull your changed brick from your own feed, or push it from the build host, then restart what you changed; a reboot is not normally needed. The target needs a writable file system | Yes, by hand. One sync command is planned |
+| 4. Install it on the target | Pull your changed brick from your own feed, push it from the build host, or copy the built files across, then restart what you changed; a reboot is not normally needed. The target needs a writable file system | Yes, by hand. One sync command is planned |
 | 5. Test it on the target | Run the same tests in a jig on the target, then with the layer (L4), then with the full stack (L5) | In part: test packages are not yet published |
 | 6. Release it | Tag, pass the brick gate, store the brick and its tests | In part: there is no shared store yet |
 | 7. Ask for it to be picked | Tell the Layer Release Manager the new version | Yes |
@@ -29,7 +29,8 @@ The commands in this guide are standard for the tools they use. They have not ye
 | A build host | A Linux machine: your own, another virtual machine, or a machine on the network |
 | A target, from step 3 | A real device, or a vDevice. Each is a Linux box you connect to with SSH. Steps 1 and 2 need none |
 | A writable file system on the target | One that can be reset, with overlayfs for the files that need it. See below |
-| Access | The brick's repository, and the manifest repository for your target's image |
+| Clones | One for each layer you are working in. See step 1 |
+| Access | The repositories of those layers, and the manifest repository for your target's image |
 
 ### One way of working, whatever the target
 
@@ -67,6 +68,30 @@ A change may be to one brick, or to several bricks together. Either is fine, and
 | Bricks across layers | A feature through the vendor, middleware and application layers: a column | Build and install each. Test each in its own jig, then the column from the top |
 
 The rest of this guide says "the brick". With several, do each step for each brick. They stay separate bricks: each has its own tests, its own version and its own release.
+
+### One clone for each layer
+
+A developer working in more than one layer has a clone of each, side by side.
+
+| Clone | When you need it |
+| --- | --- |
+| The vendor layer | You are changing vendor bricks |
+| The middleware layer | You are changing middleware bricks |
+| The application layer | You are changing application bricks |
+| The image assembler | Only if an image has to be assembled. In this way of working it should not be: your changes are installed on a released image |
+
+Each layer is built on its own, and what changed is installed on the target.
+
+| Step | Detail |
+| --- | --- |
+| Build the layer | In its own clone. bitbake writes the packages as part of the build; there is nothing extra to do, provided the build environment is set up correctly |
+| Take the change list | The packages that differ from the baseline: the released layer you started from |
+| Install the change list on the target | Step 4. Only what changed is installed; the rest of the target stays as released |
+| Do the same for each layer you changed | The vendor layer, the middleware layer, the application layer |
+
+The build does not yet write the change list for you; until it does, it is the packages of the recipes you changed.
+
+### One brick, step by step
 
 | Step | Detail |
 | --- | --- |
@@ -133,7 +158,15 @@ A vDevice started on your own machine with a forwarded SSH port is reached at `1
 
 ![Your changed brick, on to the target](images/brick-model/p44-developer-install.png)
 
-There are two ways: you pull from the target, or you push from the build host. Use whichever suits the change. Both need the writable file system described above.
+Packages are not required. A developer may install packages, or copy the built files to their place on the target. bitbake builds the packages anyway, so they cost nothing to use.
+
+| Way | Typed on | What happens |
+| --- | --- | --- |
+| Pull | The target | The target installs packages from your feed |
+| Push | The build host | The build host copies packages to the target and installs them |
+| Copy files | The build host | The built files are copied to their place on the target. No package is used |
+
+Use whichever suits the change. All three need the writable file system described above.
 
 ### Pull: the target installs from your feed
 
@@ -158,6 +191,14 @@ There are two ways: you pull from the target, or you push from the build host. U
 | Install it | `ssh root@<target> opkg install --force-reinstall /tmp/<package>.ipk` |
 
 `--force-reinstall` is needed because a package with the installed version counts as up to date, and a plain install leaves the old files in place. It installs exactly the file or feed package you name. A new package revision (step 1) also makes it clear which build is on the target. A single sync command that copies everything a build needs and installs it is planned.
+
+### Copy files: no package
+
+| Step | Command, on the build host |
+| --- | --- |
+| Copy a built file to its place | `scp <built file> root@<target>:<its installed path>` |
+
+This is the quickest way to try a change to one program or library. opkg does not know about a file copied this way, so the target still reports the released version. Resetting the file system puts the released file back.
 
 ### Making the target run it
 
@@ -193,7 +234,9 @@ The jig rungs are the standard way to work. Nothing forces them on a developer, 
 
 A failure on any rung goes back to the jig. Reproduce it as a brick test before fixing it, so that it is checked for ever.
 
-Test packages are not yet published to a shared feed. Until they are, build the tests with the brick and install both from your own feed.
+The testing suites of a layer are not built by the developer. They are released as prebuilt binaries and installed on the target like any other brick. The code of a suite is the same on every platform; what differs for each platform is its configuration. This is how the VTS works, and other testing suites can follow the same model.
+
+A brick's own tests are built with the brick, from the same source. Released test packages are not yet published to a shared feed; until they are, install them from your own feed.
 
 ### Engineering testing suites
 
@@ -206,6 +249,8 @@ L1 to L4 are engineering testing suites. They are code testing code.
 | What sets their requirements | How each interface is to be tested |
 | Test framework | [ut-core](https://github.com/rdkcentral/ut-core) (GitHub `rdkcentral/ut-core`): the suite is built with it and runs on the build host or on the target, a vDevice or any other. It supports tests in C, on CUnit, and in C++, on GoogleTest with GoogleMock |
 | Host control, where a test needs it | [python_raft](https://github.com/rdkcentral/python_raft) (GitHub `rdkcentral/python_raft`): it drives the target from the host, with consoles, power and remote control |
+
+ut-core and python_raft are optional: a suite may be written without them. A suite that uses them gains two things. Whether the target is a vDevice or a real device is transparent to the caller, and the framework on the target is the same on both.
 
 L5 is the end-to-end suite, run on a target with the full stack.
 
