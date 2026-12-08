@@ -8,9 +8,9 @@
 
 ![A developer's day with bricks](images/brick-model/p45-developer-loop.png)
 
-A developer changes a brick, or several bricks together, proves each in a jig on the build host and again on a target, proves it with its layer and then the full stack, and releases it. Nothing else is rebuilt.
+A developer changes a brick, or several bricks together, proves each in a jig on the build host and again on a target, proves it with its group and its layer, and releases it. Nothing else is rebuilt.
 
-Steps 2 to 5 are the developer's own testing. You run them many times, on your own build host and target, before any commit. A commit holds work that has already passed them.
+Steps 2 to 5 are the developer's own testing. You run L1 to L4 many times, on your own build host and target, before any commit. A commit holds work that has already passed them. L5, the end-to-end suite, is not part of this: it belongs to image assembly, and the Layer Release Manager runs it at integration test.
 
 | Step | What you do | Works today |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Steps 2 to 5 are the developer's own testing. You run them many times, on your o
 | 2. Test it in a jig | Run the brick's own tests (L1 to L3) on the build host. No target is needed | Yes, where the brick has a jig |
 | 3. Take a working stack | Bring up a target running released walls, and note its address | In part: an image is built, not taken from a shelf |
 | 4. Install it on the target | Pull your changed brick from your own feed, push it from the build host, or copy the built files across, then restart what you changed; a reboot is not normally needed. The target needs a writable file system | Yes, by hand. One sync command is planned |
-| 5. Test it on the target | Run the same tests in a jig on the target, then with the layer (L4), then with the full stack (L5) | In part: test packages are not yet published |
+| 5. Test it on the target | Run the same tests in a jig on the target, then with its group and the whole layer (L4) | In part: test packages are not yet published |
 | 6. Release it | Tag, pass the brick gate, store the brick and its tests | In part: there is no shared store yet |
 | 7. Ask for it to be picked | Tell the Layer Release Manager the new version | Yes |
 
@@ -238,9 +238,9 @@ Reset the file system, remove the overlayfs layer, or reinstall the released ver
 
 ## 5. Test it on the target
 
-The suites that ran in the jig run again on the target, and then the brick is tested with more and more around it. Each rung assumes the one before it passed.
+The suites that ran in the jig run again on the target, and then the brick is tested with more and more around it. Each rung assumes the one before it passed. The first four rungs are the developer's; the fifth is not.
 
-This ladder is run by the developer, many times, before any commit. It is not something that waits for a pull request or a gate.
+Rungs 1 to 4, L1 to L4, are run by the developer, many times, before any commit. They do not wait for a pull request or a gate.
 
 | Rung | Level | Where | What it shows |
 | --- | --- | --- | --- |
@@ -248,7 +248,7 @@ This ladder is run by the developer, many times, before any commit. It is not so
 | 2 | L1 to L3 | The jig, on the target, with the brick isolated | The same suite gives the same result on the target. It may test more here: what only a target can show. The brick can be thrashed as hard as its requirements ask, with nothing else in the way |
 | 3 | L4 | The target, with the components the brick works with | The group works together |
 | 4 | L4 | The target, with the whole layer | The layer works: interoperation, performance, memory and the worst case |
-| 5 | L5 | The target, with the full stack | The end-to-end suite passes: the product does what its user expects |
+| 5 | L5 | An assembled image, at integration test, run by the Layer Release Manager | The end-to-end suite passes: the product does what its user expects |
 
 The jig rungs are the standard way to work. Nothing forces them on a developer, but putting a changed brick straight into a full stack without either is a waste of your time: a fault there is far harder to find, and the brick cannot be driven to its limits with a stack around it.
 
@@ -256,7 +256,8 @@ The jig rungs are the standard way to work. Nothing forces them on a developer, 
 | --- | --- |
 | On every change | The jig on the build host (rung 1) |
 | When the change builds and passes there | The jig on the target (rung 2) |
-| Before any commit | Every rung the change can affect, as far up as the full stack |
+| Before any commit | Rungs 1 to 4: every L1 to L4 suite the change can affect |
+| After the commit, at integration test | Rung 5, the end-to-end suite. Run by the Layer Release Manager, not the developer |
 
 The gates run the same suites again after the commit. A gate confirms what the developer has already seen pass; it is not where a fault should first be found.
 
@@ -280,13 +281,24 @@ L1 to L4 are engineering testing suites. They are code testing code.
 
 ut-core and python_raft are optional: a suite may be written without them. A suite that uses them gains two things. Whether the target is a vDevice or a real device is transparent to the caller, and the framework on the target is the same on both.
 
-L5 is the end-to-end suite, run on a target with the full stack.
+### L5 is run at image assembly
+
+L5 is all about image assembly. It tests the end-to-end experience: the product as its user sees it. That is outside the normal developer path and outside what an engineer needs to test for a component. The Layer Release Manager runs it at integration test, and has to run it then, whatever a developer ran before.
+
+| | Why L5 belongs at image assembly |
+| --- | --- |
+| The image is not yours to choose | The Layer Release Manager chooses which bricks and which dependencies a wall consumes. The stack on your target may not be the one that is assembled |
+| Your brick may wait | A brick may be released months before a wall picks it. What it was tested with has moved on by then |
+| The dependency checks are done again | Because of both, the Layer Release Manager checks the brick's dependencies again when it is picked, against what the wall holds at that time |
+| The result belongs to the image | An L5 pass says an assembled image works. It is only true of the image it was run on |
+
+A developer can still run the end-to-end suite on a full stack. It is optional, and it never stands in for the Layer Release Manager's run at integration test.
 
 ## 6. Release it
 
 | Step | Who | Done when |
 | --- | --- | --- |
-| Commit, once the tests in steps 2 to 5 pass for you | You | The commit holds tested work |
+| Commit, once L1 to L4 pass for you | You | The commit holds tested work |
 | Open a pull request from your branch | You | Reviewed and merged |
 | Tag the source | The brick's team | The tag exists |
 | Build the brick and its tests from that tag, for each architecture | The team's release job | One brick package and one test package per architecture |
