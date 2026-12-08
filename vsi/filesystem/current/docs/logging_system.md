@@ -267,7 +267,7 @@ journalctl -f -t <tag> -o cat
 or, while it has no rule of its own and lands in the fallback file:
 
 ```sh
-tail -f /opt/logs/syslog_fallback.log | grep --line-buffered '<tag>['
+tail -f /opt/logs/syslog_fallback.log | grep -F --line-buffered '<tag>['
 ```
 
 where `<tag>` is the component's `SYSLOG_IDENTIFIER` (`HALIF_LOG_TAG`).
