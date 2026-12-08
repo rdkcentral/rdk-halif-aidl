@@ -41,6 +41,9 @@ Makefile
 # under <module>/<version>/ when ./release.sh freezes a cohort.
 */current/include/
 */current/src/
+!/halcompat/current/include/
+/halcompat/current/include/*
+!/halcompat/current/include/halcompat.h
 
 # Generated presentations
 *.pdf

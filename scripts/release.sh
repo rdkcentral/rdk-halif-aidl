@@ -2570,18 +2570,18 @@ for e in r["evidence"]: print(e)' 2>/dev/null)" || out=""
     return 0
 }
 
-# Aggregate SHA256 of the *.h files directly in a directory (not recursive),
-# keyed by file name. Used for a header-only component's interface: its
-# current/*.h against the released <version>/include/*.h. Empty when there are
+# Aggregate SHA256 of the *.h files in an include tree, keyed by relative path.
+# Used for a header-only component's interface: its current/include/ against
+# the released <version>/include/. Empty when there are
 # no headers.
 compute_header_hash_for_dir() {
     local dir="$1"
     [[ -d "${dir}" ]] || { echo ""; return 0; }
     local h
-    h="$(find "${dir}" -maxdepth 1 -name '*.h' -type f 2>/dev/null \
+    h="$(find "${dir}" -name '*.h' -type f 2>/dev/null \
         | sort \
         | while IFS= read -r f; do
-            printf '%s:%s\n' "$(basename "${f}")" "$(sha256sum "${f}" 2>/dev/null | awk '{print $1}')"
+            printf '%s:%s\n' "${f#"${dir}"/}" "$(sha256sum "${f}" 2>/dev/null | awk '{print $1}')"
           done \
         | sha256sum 2>/dev/null | awk '{print $1}')"
     [[ "${h}" == "$(echo -n "" | sha256sum | awk '{print $1}')" ]] && h=""
@@ -2591,13 +2591,17 @@ compute_header_hash_for_dir() {
 is_header_only_component() {
     local comp="$1"
     [[ ! -f "${REPO_ROOT}/${comp}/current/interface.yaml" ]] || return 1
-    compgen -G "${REPO_ROOT}/${comp}/current/*.h" >/dev/null
+    local dir="${REPO_ROOT}/${comp}/current"
+    [[ -d "${dir}/include" ]] || return 1
+    [[ -n "$(find "${dir}/include" -name '*.h' -type f -print -quit)" ]] || return 1
+    [[ -z "$(find "${dir}" -type f \( -name '*.aidl' -o -name '*.c' -o -name '*.cc' \
+        -o -name '*.cpp' -o -name '*.cxx' \) -print -quit)" ]]
 }
 
 # Compare a module's current/ AIDL hash against the highest tracked
 # snapshot. Echoes one of: "unchanged" / "CHANGED" / "new" / "missing".
-# A header-only component compares its headers instead (current/*.h against
-# <latest>/include/*.h), since the headers are its whole interface.
+# A header-only component compares its current/include/ and <latest>/include/
+# trees instead, since the headers are its whole interface.
 aidl_hash_status() {
     local comp="$1"
     local latest
@@ -2608,7 +2612,7 @@ aidl_hash_status() {
     fi
     local cur_hash snap_hash
     if is_header_only_component "${comp}"; then
-        cur_hash="$(compute_header_hash_for_dir "${REPO_ROOT}/${comp}/current")"
+        cur_hash="$(compute_header_hash_for_dir "${REPO_ROOT}/${comp}/current/include")"
         snap_hash="$(compute_header_hash_for_dir "${REPO_ROOT}/${comp}/${latest}/include")"
     else
         cur_hash="$(compute_aidl_hash_for_dir "${REPO_ROOT}/${comp}/current")"
@@ -2909,7 +2913,9 @@ compute_next_versions() {
 #   3. git add <component>/<version>/   # snapshot now contains bindings
 #
 # Frozen `<version>/` includes everything from `current/`: AIDL,
-# generated include/src, docs, CMakeLists, interface.yaml, hfp-*.yaml.
+# generated include/src, docs, interface.yaml and hfp-*.yaml. The root
+# CMake build consumes the snapshot through the release manifest; current/
+# no longer needs a per-version CMakeLists.txt.
 
 # A component is considered "buildable" if it has a current/interface.yaml.
 # Components without one (broadcast, ffv, r4ce, …) are incubating — they
@@ -2923,10 +2929,10 @@ is_buildable_component() {
 }
 
 # A header-only component (e.g. halcompat) ships hand-authored C++ headers
-# and no AIDL: current/*.h and no current/interface.yaml. It is released and
+# and no AIDL: current/include/*.h and no current/interface.yaml. It is released and
 # versioned like any other component — bumped by its labels, gated on its
 # header content instead of an AIDL hash — but has no bindings or library,
-# so its snapshot is a copy of current/ with the headers staged in include/.
+# so its snapshot is simply a copy of current/.
 # ----------------------------------------------------------------------------
 # Frozen interface VERSION + contract HASH (#633)
 # ----------------------------------------------------------------------------
@@ -2949,8 +2955,8 @@ is_buildable_component() {
 # at 9: a 10th doc-only respin of the same minor forces a minor bump.
 # getInterfaceHash() is the toolchain's aidl_hash_gen digest. current/ carries
 # neither field, so dev builds report HASH="notfrozen" — the pre-freeze
-# marker. Snapshots are compile-only (their CMakeLists glob src/*.cpp and
-# never regenerate), so both values are baked in at freeze time: stamp
+# marker. Snapshot builds compile the generated src/*.cpp without
+# regenerating bindings, so both values are baked in at freeze time: stamp
 # current/, regenerate, copy into the snapshot, restore current/.
 _snapshot_version_int() {
     local ver="$1" out="" f i
@@ -3142,14 +3148,10 @@ create_snapshot() {
         return 1
     fi
 
-    # Patch the copied CMakeLists.txt so the snapshot links + installs
-    # with cohort-pinned versioned names. The `current/CMakeLists.txt`
-    # template uses `<comp>-vcurrent-cpp` for its own LIB_NAME and for
-    # inter-module link/include dep paths (`<dep>-vcurrent-cpp`,
-    # `<dep>/current/include`). Left unpatched, the snapshot build
-    # produces lib<comp>-vcurrent-cpp.so + links against
-    # lib<dep>-vcurrent-cpp.so, and the released-cohort verification
-    # step fails with "Snapshot library not found".
+    # Legacy compatibility: if current/ still has a per-module CMakeLists.txt,
+    # patch the copied file to use cohort-pinned versioned names. The root
+    # CMake build no longer uses per-snapshot CMakeLists.txt; current modules
+    # without one are built from the release manifest instead.
     #
     # Rewrite three things using the cohort versions read from
     # versions_released.yaml (the post-bump file just written by
@@ -3273,10 +3275,10 @@ create_snapshot() {
 #
 # This pass rewrites, for the cohort snapshot of every component listed in
 # versions_released.yaml, each reference to ANOTHER component to that
-# dependency's cohort version — in both CMakeLists.txt (link names + include
-# paths) and interface.yaml (AIDL import pins, including `@current`). A
-# snapshot's own version is never touched, and non-cohort historical snapshots
-# are left frozen.
+# dependency's cohort version. It pins imports in interface.yaml and updates
+# link/include references in legacy per-snapshot CMakeLists.txt files, when
+# present. A snapshot's own version is never touched, and non-cohort historical
+# snapshots are left frozen.
 normalize_cohort_snapshot_deps() {
     local changed
     changed="$(python3 - "${REPO_ROOT}" <<'PYEOF'
@@ -3300,7 +3302,7 @@ changed = []
 for comp, ver in sorted(cohort.items()):
     if ver == "current":
         continue
-    # 1. CMakeLists.txt — link names + include paths (#623).
+    # 1. Legacy per-snapshot CMakeLists.txt — link names + include paths (#623).
     cmake = os.path.join(repo, comp, ver, "CMakeLists.txt")
     if os.path.isfile(cmake):
         text = orig = open(cmake).read()
@@ -3764,8 +3766,7 @@ for i in range(start, end):
 
 # Strip any stale "<comp>: current" entries — versions_released.yaml is
 # the released-cohort manifest, so by definition no component should pin
-# to `current`. The default: current fallback already covers components
-# that haven't released yet. A `<comp>: current` entry is leftover
+# to `current`. A `<comp>: current` entry is leftover
 # placeholder state from before the component's first release.
 stale_current = [
     (comp, idx) for comp, (indent, idx) in existing.items()
@@ -3960,7 +3961,7 @@ PYEOF
 #
 # Surfaces every version-shaped string ("0.X.Y.Z") found in:
 #   - <comp>/current/docs/*.md           (#581)
-#   - <comp>/current/CMakeLists.txt      (#582)
+#   - <comp>/current/CMakeLists.txt      (#582; legacy files only)
 #   - <comp>/current/interface.yaml      (#582)
 #   - <comp>/current/hfp-*.yaml          (#582)
 #   - <comp>/current/mkdocs.yml          (#582)
@@ -5073,7 +5074,7 @@ if [[ "${DRY_RUN}" -eq 1 && ${#BUMPED_COMPONENTS[@]} -gt 0 ]]; then
             continue
         fi
         if is_header_only_component "${comp}"; then
-            log "    ${comp} ${version}: header-only component — cp -r ${comp}/current/ ${comp}/${version}/, stage *.h into ${version}/include/, git add, bump metadata.yaml"
+            log "    ${comp} ${version}: header-only component — cp -r ${comp}/current/ ${comp}/${version}/, git add, bump metadata.yaml"
             continue
         fi
         log "    ${comp} ${version}:"
