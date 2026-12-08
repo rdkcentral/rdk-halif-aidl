@@ -199,10 +199,12 @@ for (const auto& key : caps.supportedProperties) {
     }
 }
 
-for (const auto& key : profile.mandatoryKeys()) {   // every mandatory key is there
-    std::optional<Property> p;
-    ASSERT_TRUE(hal->getProperty(key, &p).isOk());
-    EXPECT_TRUE(p.has_value()) << key << " is mandatory";
+// Every mandatory key is listed, so the loop above has checked its value,
+// type and regex; a key left out of the list would have skipped them.
+const auto& listed = caps.supportedProperties;
+for (const auto& key : profile.mandatoryKeys()) {
+    EXPECT_NE(std::find(listed.begin(), listed.end(), key), listed.end())
+        << key << " is mandatory but not in supportedProperties";
 }
 ```
 
