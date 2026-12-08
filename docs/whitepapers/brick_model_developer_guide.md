@@ -189,7 +189,7 @@ L1 to L4 are engineering testing suites. They are code testing code.
 | Levels | L1 to L4 |
 | Written and controlled by | The engineers who write the components and test the layers |
 | What sets their requirements | How each interface is to be tested |
-| Test framework | [ut-core](https://github.com/rdkcentral/ut-core) (GitHub `rdkcentral/ut-core`): the suite is built with it and runs on the build host or on the target, a vDevice or any other |
+| Test framework | [ut-core](https://github.com/rdkcentral/ut-core) (GitHub `rdkcentral/ut-core`): the suite is built with it and runs on the build host or on the target, a vDevice or any other. It supports tests in C, on CUnit, and in C++, on GoogleTest with GoogleMock |
 | Host control, where a test needs it | [python_raft](https://github.com/rdkcentral/python_raft) (GitHub `rdkcentral/python_raft`): it drives the target from the host, with consoles, power and remote control |
 
 L5 is the end-to-end suite, run on a target with the full stack.
