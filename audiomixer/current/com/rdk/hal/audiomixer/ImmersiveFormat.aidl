@@ -29,7 +29,6 @@ package com.rdk.hal.audiomixer;
  *             itself to the port's channel layout.
  *
  * @author    Gerald Weatherup
- * @copyright Copyright 2026 RDK Management
  */
 @VintfStability
 @Backing(type="int")
