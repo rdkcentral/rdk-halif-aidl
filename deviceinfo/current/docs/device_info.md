@@ -159,6 +159,14 @@ The middleware needs these values on every device; a device is not provisioned u
 
 The profile's structure is defined by [`hfp-deviceinfo.schema.json`](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/hfp-deviceinfo.schema.json) (JSON Schema 2020-12, which validates YAML too). The profile names the schema version it follows in `schema_version`, which follows [semantic versioning](https://semver.org/spec/v2.0.0.html) as the [HAL Feature Profile](../key_concepts/hal/hal_feature_profiles.md) page sets out. The schema requires every mandatory key above, so a platform profile that leaves one out fails validation.
 
+The profile in this repository is the reference default. A platform team copies it, sets its own values, and checks the result:
+
+```bash
+python3 scripts/validate_hfp.py my-platform/hfp-deviceinfo.yaml
+```
+
+It reports every problem with the file: a missing mandatory key, an unknown field, a `schema_version` this schema does not support, or a value that does not match its pattern or its type. It exits 0 when the profile is valid. It needs PyYAML and jsonschema (`apt install python3-yaml python3-jsonschema`).
+
 | Key | Type | Max length | Requirement | Pattern | Example |
 |-----|------|------------|-------------|---------|---------|
 | `MANUFACTURER` | STRING | 32 | mandatory | `^[\x20-\x7E]{1,32}$` | `"RDK Inc."` |

@@ -15,7 +15,9 @@
 # * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # * See the License for the specific language governing permissions and
 # * limitations under the License.
-"""Every HAL Feature Profile with a schema beside it is valid against it.
+"""Run by hand: python3 -m unittest discover -s tests/hfp
+
+Every HAL Feature Profile with a schema beside it is valid against it.
 
 For each */current/hfp-<name>.schema.json, the hfp-<name>.yaml next to it is
 validated. For deviceinfo, each example value must also match its own
@@ -26,12 +28,16 @@ import copy
 import glob
 import os
 import re
+import sys
+import tempfile
 import unittest
 
 import jsonschema
 import yaml
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import validate_hfp  # noqa: E402
 DEVICEINFO = os.path.join(ROOT, "deviceinfo", "current")
 
 
@@ -41,12 +47,7 @@ def _load(path):
 
 
 def _type_regexes():
-    """PropertyType name -> its general regex, read from PropertyType.aidl."""
-    path = os.path.join(DEVICEINFO, "com", "rdk", "hal", "deviceinfo", "PropertyType.aidl")
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
-    found = re.findall(r"\* Regex: (\S+)\n(?:\s*\*[^\n]*\n)*?\s*\*/\s*\n\s*([A-Z0-9_]+)", text)
-    return {name: rx for rx, name in found}
+    return validate_hfp.property_type_regexes(ROOT)
 
 
 class EveryProfileMatchesItsSchema(unittest.TestCase):
@@ -114,6 +115,32 @@ class DeviceInfo(unittest.TestCase):
             good["deviceinfo"]["schema_version"] = version
             with self.subTest(version=version):
                 jsonschema.validate(good, self.schema)
+
+
+class Validator(unittest.TestCase):
+    """scripts/validate_hfp.py, as a platform team runs it on its own profile."""
+
+    def _run(self, hfp):
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as f:
+            yaml.safe_dump(hfp, f)
+        try:
+            return validate_hfp.main([f.name])
+        finally:
+            os.unlink(f.name)
+
+    def setUp(self):
+        self.hfp = _load(os.path.join(DEVICEINFO, "hfp-deviceinfo.yaml"))
+
+    def test_the_reference_profile_is_valid(self):
+        self.assertEqual(self._run(self.hfp), 0)
+
+    def test_a_value_that_breaks_its_pattern_fails(self):
+        bad = copy.deepcopy(self.hfp)
+        bad["deviceinfo"]["properties"][0]["value"] = "x" * 40
+        self.assertEqual(self._run(bad), 1)
+
+    def test_an_unreadable_file_is_status_2(self):
+        self.assertEqual(validate_hfp.main(["/nonexistent/hfp-deviceinfo.yaml"]), 2)
 
 
 if __name__ == "__main__":
