@@ -72,11 +72,12 @@ reviewers:
 # rereviews - Re-reviews opened by a change to a reviewed interface       [manual]
 #   date      - Day the re-review opened (YYYY-MM-DD)
 #   pr        - Pull request that needs it
-#   team      - GitHub team requested on that pull request
-#   reviewers - People requested on that pull request
+#   reviewers - GitHub logins asked to review, per reviewer team above
 rereviews:
   - date: 2026-12-07
     pr: 979
-    team: rdk-halif-aidl-pr-review-team
-    reviewers: [lucienkennedylamb, outdooruseonly, kirthikarams]
-
+    reviewers:
+      Architecture: [lucienkennedylamb, outdooruseonly]
+      Product_Architecture: [Ulrond]
+      Kernel_Architecture: [lucienkennedylamb, outdooruseonly]
+      Vendor_Layer_Team: [kirthikarams]   # VTS team
