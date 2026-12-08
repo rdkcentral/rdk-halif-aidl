@@ -18,9 +18,9 @@
 # * SPDX-License-Identifier: Apache-2.0
 # */
 
-"""Draw p45-developer-loop for the Brick Model developer guide: the five steps
-a developer repeats, jig first. Writes an SVG into the directory given; render it at
-2000 x 1120."""
+"""Draw p45-developer-loop for the Brick Model developer guide: the steps
+a developer repeats, jig first, and the L5 run that follows at image assembly.
+Writes an SVG into the directory given; render it at 2000 x 1120."""
 import os
 import sys
 
@@ -36,8 +36,8 @@ STEPS = (("Build", "Your bricks", ("one, or several together,", "on your build h
          ("Host jig", "L1 to L3", ("the brick's own tests;", "no target needed")),
          ("Target jig", "L1 to L3, again", ("installed on a target;", "the brick on its own")),
          ("Layer", "L4", ("with its group, then", "the whole layer")),
-         ("Full stack", "L5", ("the end-to-end suite,", "on the full stack")),
-         ("Release", "Tag, gate, store", ("the brick and its tests", "get a version")))
+         ("Release", "Tag, gate, store", ("the brick and its tests", "get a version")),
+         ("Assembly", "L5, not yours", ("the end-to-end suite,", "at integration test")))
 
 
 def jig(o, cx, label):
@@ -51,11 +51,11 @@ def jig(o, cx, label):
 def loop(path):
     o = list(HEAD)
     title(o, "A developer's day with bricks",
-          "Prove each changed brick in a jig, on the host and on a target, then in its layer and the full stack.")
+          "Prove each changed brick in a jig, on the host and on a target, then in its layer. L5 comes later.")
     for n, (head, what, lines) in enumerate(STEPS):
         x = 60 + n * 316
         cx = x + 150
-        o.append(panel(x, 192, 300, 760, LILAC if n in (2, 3, 4) else PALE))
+        o.append(panel(x, 192, 300, 760, LILAC if n in (2, 3) else PALE))
         o.append(badge(x + 50, 248, n + 1, PURPLE))
         o.append(text(x + 94, 258, head, 28, weight="bold"))
         if n < 5:
@@ -70,17 +70,17 @@ def loop(path):
             o += stack(cx - 15, 600, 20, lift=0.9, new=True)
             o.append(tick(cx + 110, 400))
         elif n == 4:
+            o += one_brick(cx, 560, 22, "v1.4.1", 17, col="blue")
+            o.append(tick(cx + 110, 470))
+        else:
             out, _ = tower(cx - 25, 620, 20, WALLS)
             o += out
             o.append(tick(cx + 110, 400))
-        else:
-            o += one_brick(cx, 560, 22, "v1.4.1", 17, col="blue")
-            o.append(tick(cx + 110, 470))
         caption(o, cx, 790, what, *lines)
-    o.append(text(1000, 1008, "You run steps 2 to 5 many times, before any commit.", 26, INK, "bold",
+    o.append(text(1000, 1008, "You run steps 2 to 4, L1 to L4, many times before any commit.", 26, INK, "bold",
                   anchor="middle"))
-    o.append(text(1000, 1048, "L1 to L4 are engineering testing suites: code testing code. "
-                              "Only a released brick is picked into a wall.", 24, INK, anchor="middle"))
+    o.append(text(1000, 1048, "L5 belongs to image assembly: the Layer Release Manager runs it at integration test, "
+                              "and checks dependencies again.", 24, INK, anchor="middle"))
     write(path, o)
 
 
