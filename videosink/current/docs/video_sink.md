@@ -42,7 +42,7 @@ The RDK middleware’s GStreamer pipeline includes a dedicated RDK Video Sink el
 | **HAL.VIDEOSINK.9** | If a client process exits, the Video Sink server shall automatically stop and close any `IVideoSink` instance controlled by that client. ||
 | **HAL.VIDEOSINK.10** | Shall serve every metric listed under `metrics.supported` in the HAL Feature Profile through `getMetrics()` and `getMetric()`, in any state, counting from service initialisation. The list includes every metric marked mandatory. | See [metrics](#metrics). |
 | **HAL.VIDEOSINK.11** | Shall raise `onMetricEpisodeStarted()` when an episode of a supported metric starts and `onMetricEpisodeResolved()` when it ends, for every episode listed under `metrics.supportedEpisodes`, which includes every episode marked mandatory. | See [metrics](#metrics). |
-| **HAL.VIDEOSINK.12** | Shall raise `onVideoUnderflow()` once when an underflow starts and `onVideoResumed()` once when presentation restarts; `onVideoUnderflow()` is not raised again until `onVideoResumed()` has been. | Edge-triggered, one pair per `UNDERFLOW` episode, whether or not a video plane is mapped. |
+| **HAL.VIDEOSINK.12** | Shall raise `onVideoUnderflow()` once when an underflow starts and `onVideoResumed()` once when presentation restarts; `onVideoUnderflow()` is not raised again until `onVideoResumed()` has been called. | Edge-triggered, one pair per `UNDERFLOW` episode, whether or not a video plane is mapped. |
 
 ## Interface Definition
 
