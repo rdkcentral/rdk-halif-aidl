@@ -77,7 +77,7 @@ A vDevice is one more target. The development environment is the same as for a r
 | Image it runs | That platform's developer image | The vDevice image |
 | Address | The device's address on the network | The virtual machine's address |
 
-Like every target a developer uses, a vDevice provides a writable root: overlayfs, or an NFS mount. The procedure is in the [developer guide](brick_model_developer_guide.md), and has no steps of its own for vDevice beyond starting the image.
+Like every target a developer uses, a vDevice provides a writable file system that can be reset, with overlayfs for the files that need it. The procedure is in the [developer guide](brick_model_developer_guide.md), and has no steps of its own for vDevice beyond starting the image.
 
 ## 4. Three uses
 

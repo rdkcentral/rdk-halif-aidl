@@ -15,7 +15,7 @@ A developer changes one brick, proves it in a jig on the build host and again on
 | 1. Build one brick | Clone it at a tag, change it, build it on your build host | Yes |
 | 2. Test it in a jig | Run the brick's own tests (L1 to L3) on the build host. No target is needed | Yes, where the brick has a jig |
 | 3. Take a working stack | Bring up a target running released walls, and note its address | In part: an image is built, not taken from a shelf |
-| 4. Install it on the target | Pull your changed brick from your own feed, or push it from the build host, then restart what changed. The target needs a writable root: overlayfs or an NFS mount | Yes, by hand. One sync command is planned |
+| 4. Install it on the target | Pull your changed brick from your own feed, or push it from the build host, then restart what you changed; a reboot is not normally needed. The target needs a writable file system | Yes, by hand. One sync command is planned |
 | 5. Test it on the target | Run the same tests in a jig on the target, then with the layer (L4), then with the full stack (L5) | In part: test packages are not yet published |
 | 6. Release it | Tag, pass the brick gate, store the brick and its tests | In part: there is no shared store yet |
 | 7. Ask for it to be picked | Tell the Layer Release Manager the new version | Yes |
@@ -28,7 +28,7 @@ The commands in this guide are standard for the tools they use. They have not ye
 | --- | --- |
 | A build host | A Linux machine: your own, another virtual machine, or a machine on the network |
 | A target, from step 3 | A real device, or a vDevice. Each is a Linux box you connect to with SSH. Steps 1 and 2 need none |
-| A writable root on the target | overlayfs over the read-only root, or the root mounted over NFS. See below |
+| A writable file system on the target | One that can be reset, with overlayfs for the files that need it. See below |
 | Access | The brick's repository, and the manifest repository for your target's image |
 
 ### One way of working, whatever the target
@@ -45,14 +45,16 @@ In the commands below, `<target>` is that address. Nothing else in a command dep
 
 ### What the target must provide
 
-A product's root file system is read-only, so a package cannot be installed on it as it ships. A target used for development provides one of two things.
+A product's root file system is read-only, so a package cannot be installed on it as it ships. A target used for development provides the following.
 
-| Option | How it works | Suits |
-| --- | --- | --- |
-| overlayfs | A writable layer is laid over the read-only root. Installed packages go into the layer; the root underneath is untouched, and removing the layer puts the target back | A target that stands alone |
-| NFS mount | The target mounts its root, or the folders being worked on, from the build host over the network. A build is on the target as soon as it is written | A target on the same network as the build host |
+| The target provides | What it is for |
+| --- | --- |
+| A writable file system | Packages are installed on it, and files are changed on it, as on any Linux box |
+| A way to reset it | One step puts the target back to the released image, without writing the image to the device again |
+| overlayfs, for the files that need it | A writable layer is laid over read-only files. The files underneath are untouched, and removing the layer puts them back |
+| An NFS mount, where it suits | The target mounts the folders being worked on from the build host over the network. A build is on the target as soon as it is written |
 
-Both ways of installing in section 4 need one of them. This is a requirement on every target a developer uses: real platforms and the vDevice alike. A developer image is to support overlayfs or an NFS mount; the image that ships to customers does not.
+Both ways of installing in section 4 need the writable file system. This is a requirement on every target a developer uses: real platforms and the vDevice alike. A developer image provides it; the image that ships to customers does not.
 
 ## 1. Build one brick
 
@@ -120,7 +122,7 @@ A vDevice started on your own machine with a forwarded SSH port is reached at `1
 
 ![Your changed brick, on to the target](images/brick-model/p44-developer-install.png)
 
-There are two ways: install from the target, or copy from the build host. Use whichever suits the change. Both need the writable root described above.
+There are two ways: you pull from the target, or you push from the build host. Use whichever suits the change. Both need the writable file system described above.
 
 ### Pull: the target installs from your feed
 
@@ -148,19 +150,21 @@ A single sync command that copies everything a build needs and installs it is pl
 
 ### Making the target run it
 
-Installing a package does not change what is already running. What is installed is your changed brick, not an image: the rest of the stack stays as released, and only the part that uses the brick is started again.
+Installing a package does not change what is already running. What is installed is your changed brick, not an image: the rest of the stack stays as released, and only what uses the brick is started again.
 
-| What changed | What to do | Needs |
+A reboot is not normally needed. What to do depends on what you changed and what you want to test.
+
+| What you do | When | Status |
 | --- | --- | --- |
-| One service's program, or a library only it loads | Restart that service: `systemctl restart <service>` | Nothing more |
-| A library several services load, or you are not sure what loads it | Restart the stack: the services of the wall the brick is in, and those above it | Nothing more |
-| Something loaded at start-up: a kernel module, or a service the others wait for | Reboot the target with your packages installed | A writable root that survives a reboot: an overlayfs layer kept on storage and not in memory, or an NFS mount |
+| Stop the application or service and start it again | Most changes: the brick is used by one program | Works today |
+| Close the running system, the middleware and applications, and open a new one | The brick is used by several programs, or you want a clean start | Works today |
+| Reboot the target with your changed bricks still installed | Optional: the change is loaded at start-up, or you want to test from power-on | Needs new boot loader support for an overlayfs system. It is possible, and is to be done to speed up development |
 
-Use the smallest restart that is certain to load the change. If a test result is in doubt, reboot and run it again. A brick's own notes say which of the three it needs.
+Use the smallest restart that is certain to load the change.
 
 ### Putting the target back
 
-Remove the overlayfs layer, reinstall the released version of the brick, or start the target again from its image. A target that holds a changed brick of yours is not a released stack, and its test results count for nothing at a gate.
+Reset the file system, remove the overlayfs layer, or reinstall the released version of the brick. A target that holds a changed brick of yours is not a released stack, and its test results count for nothing at a gate.
 
 ## 5. Test it on the target
 
