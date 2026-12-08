@@ -1,0 +1,9 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+libdir=${prefix}/@BINDER_LIBRARY_DIR@
+includedir=${prefix}/@UTILS_INCLUDE_DIR@
+
+Name: Android log
+Description: Android logging library
+Version: @BINDER_SDK_VERSION@
+Libs: -L${libdir} -llog
+Cflags: -I${includedir}
