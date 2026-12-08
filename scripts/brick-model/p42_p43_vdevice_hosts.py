@@ -156,7 +156,7 @@ def workbench(path):
 
 def dev_feed(path):
     o = list(HEAD)
-    title(o, "From your build to the target",
+    title(o, "Your changed brick, on to the target",
           "Install from the target, or copy from the build host. Either way the target needs a writable root.")
     o.append(panel(60, 192, 760, 760, PALE))
     o.append(text(100, 254, "Build host", 32, weight="bold"))
@@ -169,10 +169,10 @@ def dev_feed(path):
         o.append(box(100, y, 680, 96, "#ffffff"))
         o.append(text(128, y + 42, head_, 25, INK, "bold"))
         o.append(text(128, y + 74, sub, 21, MUTED))
-    steps = ("1. Clone the code", "2. Build it: packages land in one folder", "3. Index the folder and serve it")
+    steps = ("1. Clone the code", "2. Build your brick: packages land in one folder", "3. Index the folder and serve it")
     for k, line in enumerate(steps):
         o.append(text(100, 740 + k * 44, line, 25, INK, "bold" if k == 2 else "normal"))
-    o += one_brick(1000, 400, 24, "my build", 19, col="yellow")
+    o += one_brick(1000, 400, 24, "my brick", 19, col="yellow")
     for y, hue, head_, sub in ((540, BLUE, "Pull", "the target installs from your feed"),
                                (700, PURPLE, "Push", "the build host copies and installs")):
         o.append('<path d="M840,%d H1150" stroke="%s" stroke-width="6"/>' % (y, hue))
@@ -188,9 +188,9 @@ def dev_feed(path):
     for k, (line, col) in enumerate((("target:~# opkg update", "#e6e9ee"),
                                      ("target:~# opkg install hdmi-cec", "#e6e9ee"),
                                      ("Installing hdmi-cec (1.4.1-r0) on root", "#9aa5b5"),
-                                     ("4. Install: pull or push", "#6cc891"))):
+                                     ("4. Install, then restart what changed", "#6cc891"))):
         o.append(mono(1250, 752 + k * 42, line, 22, col))
-    o.append(text(1000, 1030, "A build of your own carries no gate result: "
+    o.append(text(1000, 1030, "Your changed brick carries no gate result: "
                               "it is for development, never for a wall.", 26, INK, "bold", anchor="middle"))
     write(path, o)
 
