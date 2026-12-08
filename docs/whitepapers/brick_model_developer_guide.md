@@ -1,0 +1,161 @@
+# Developer guide: working with bricks
+
+*What a developer does, day to day, in the Brick Model.*
+
+*It uses the words of [The Brick Model](brick_model.md): brick, wall, gate, store, shelf and pick list. The target in every example is a [vDevice](brick_model_vdevice.md); a real device is used in the same way.*
+
+## Summary
+
+![A developer's day with bricks](images/brick-model/p45-developer-loop.png)
+
+A developer changes one brick, proves it in a jig on the build host, proves it again on a working stack, and releases it. Nothing else is rebuilt.
+
+| Step | What you do | Works today |
+| --- | --- | --- |
+| 1. Build one brick | Clone it at a tag, change it, build it on your build host | Yes |
+| 2. Test it in a jig | Run the brick's own tests on the build host. No target is needed | Yes, where the brick has a jig |
+| 3. Take a working stack | Start a vDevice built from released walls | In part: the vDevice image is built, not taken from a shelf |
+| 4. Install it on the target | Pull it from your own feed, or push it from the build host. The target needs a writable root: overlayfs or an NFS mount | Yes, by hand. One sync command is planned |
+| 5. Test it with the stack | Run the layer test on the target | In part: test packages are not yet published |
+| 6. Release it | Tag, pass the brick gate, store the brick and its tests | In part: there is no shared store yet |
+| 7. Ask for it to be picked | Tell the Layer Release Manager the new version | Yes |
+
+The commands in this guide are standard for the tools they use. They have not yet been run end to end on a vDevice; where a step is planned and not built, the guide says so.
+
+## What you need
+
+| Thing | Detail |
+| --- | --- |
+| A build host | A Linux machine: your own, another virtual machine, or a machine on the network |
+| A target, from step 3 | A vDevice, or a real device. Either is a Linux box you connect to with SSH. Steps 1 and 2 need none |
+| A writable root on the target | overlayfs over the read-only root, or the root mounted over NFS. See below |
+| Access | The brick's repository, and the vDevice manifest repository (members of `rdkcentral`) |
+
+### What the target must provide
+
+A product's root file system is read-only, so a package cannot be installed on it as it ships. A target used for development provides one of two things.
+
+| Option | How it works | Suits |
+| --- | --- | --- |
+| overlayfs | A writable layer is laid over the read-only root. Installed packages go into the layer; the root underneath is untouched, and removing the layer puts the target back | A target that stands alone |
+| NFS mount | The target mounts its root, or the folders being worked on, from the build host over the network. A build is on the target as soon as it is written | A target on the same network as the build host |
+
+Both ways of installing in section 4 need one of them. This is a requirement on every target a developer uses: the vDevice, and real platforms too. A real platform's developer image is to support overlayfs or an NFS mount; the image that ships to customers does not.
+
+## 1. Build one brick
+
+| Step | Detail |
+| --- | --- |
+| Clone at a tag | `git clone` the brick's repository and check out the released tag you are changing. Never start from an untagged commit |
+| Branch | `feature/<issue>-<synopsis>`, from an issue |
+| Build | The brick's own build. In a Yocto workspace: `bitbake <recipe>`; the packages are written under `tmp/deploy/ipk` |
+| Architectures | Build for the architecture of your target: x86-64 for a vDevice today. A released brick is built for 32-bit Arm, 64-bit Arm and x86-64 |
+
+The HAL interface brick in this repository builds on its own:
+
+```
+./build_binder.sh
+./build_interfaces.sh <component>
+```
+
+## 2. Test it in a jig, on the build host
+
+A brick is tested on its own before it goes near a target. Its tests run in a **jig** on the build host: the brick's test bed, which stands in for everything the brick talks to. No target is needed.
+
+| Step | Detail |
+| --- | --- |
+| Build the tests with the brick | The brick's tests come from the same source and are built in the same build |
+| Run them in the jig | These are the L1 to L3 tests: one component, on its own, with an external stimulus where a test needs one |
+| Add a test first | For a fault, write the test that fails in the same way before you fix it. For a feature, write the test with it |
+| Extend the jig when it cannot show the fault | If the fault needs something the jig lacks, such as a neighbour's behaviour or a timing, add that to the jig, then write the test |
+
+Most of a developer's day is this loop: build, run in the jig, change, build again. It needs no target, no image and no network.
+
+The brick's tests are a package of their own, at the same version as the brick ([Test strategy in the Brick Model](brick_model_test_strategy.md)).
+
+## 3. Take a working stack
+
+A target is needed only once the brick passes in its jig. The aim is a running target that you did not have to build. Today the vDevice vendor wall is built from its manifest; taking finished walls from a shelf is planned.
+
+| Step | Command |
+| --- | --- |
+| Fetch the layers at their pinned versions | `repo init -b develop -m vdevice.xml -u <vDevice manifest repository>` then `repo sync` |
+| Set up the build | `MACHINE=vdevice_x86-64 source scripts/setup-environment` |
+| Build the image | `bitbake vdevice-vendor-image` |
+| Start the vDevice | Start the image in QEMU, as the manifest's README describes, with an SSH port forwarded |
+| Connect | `ssh root@127.0.0.1 -p 5522` |
+
+Once connected, the vDevice is a Linux box. Everything below is typed on the build host or in that terminal.
+
+## 4. Install it on the target
+
+![From your build to the vDevice](images/brick-model/p44-vdevice-dev-feed.png)
+
+There are two ways: install from the target, or copy from the build host. Use whichever suits the change. Both need the writable root described above.
+
+### Pull: the target installs from your feed
+
+| Step | Where | Command |
+| --- | --- | --- |
+| Index the package folder | Build host | `opkg-make-index . > Packages && gzip -kf Packages` (a Yocto build: `bitbake package-index`) |
+| Serve the folder | Build host | `python3 -m http.server 8000` |
+| Point the target at it, once | Target | A line in `/etc/opkg/developer.conf`: `src/gz developer http://<build host>:8000` |
+| Install | Target | `opkg update && opkg install <package>` |
+
+| Build host | Address to give the target |
+| --- | --- |
+| The same machine as the vDevice | The gateway address of the virtual machine's network. With QEMU user networking it ends in `.2`, for example `10.0.2.2` |
+| Another virtual machine | That machine's address |
+| Another machine on the network | That machine's address |
+
+### Push: the build host installs on the target
+
+| Step | Command, on the build host |
+| --- | --- |
+| Copy the package | `scp -P 5522 <package>.ipk root@127.0.0.1:/tmp/` |
+| Install it | `ssh -p 5522 root@127.0.0.1 opkg install /tmp/<package>.ipk` |
+
+A single sync command that copies everything a build needs and installs it is planned.
+
+### Putting the target back
+
+Remove the overlayfs layer, reinstall the released version of the brick, or start the vDevice again from its image. A target that holds a build of your own is not a released stack, and its test results count for nothing at a gate.
+
+## 5. Test it with the stack
+
+On the target the question is no longer whether the brick works, but whether it works with the others.
+
+| Step | Detail |
+| --- | --- |
+| Run the brick's tests on the target, if you need to | The same test package as in the jig. Useful when a fault shows only on the target |
+| Run the layer test | The wall's suite (L4): interoperation, performance, memory and the worst case |
+| A failure here goes back to the jig | Reproduce it as a brick test in the jig before fixing it, so that it is checked for ever |
+
+Test packages are not yet published to a shared feed. Until they are, build the tests with the brick and install both from your own feed.
+
+## 6. Release it
+
+| Step | Who | Done when |
+| --- | --- | --- |
+| Open a pull request from your branch | You | Reviewed and merged |
+| Tag the source | The brick's team | The tag exists |
+| Build the brick and its tests from that tag, for each architecture | The team's release job | One brick package and one test package per architecture |
+| Pass the brick gate | The team's release job | Every brick test passes |
+| Store both packages | The team's release job | The brick is in the release feed and its tests in the test feed |
+
+A released brick is never rebuilt. A further change is a new version.
+
+There is no shared store yet: the vDevice feed address is not set. Until it is, a release ends at the tag.
+
+## 7. Ask for it to be picked
+
+A new brick version reaches a product only when a wall picks it. Tell the Layer Release Manager the brick, its new version and what changed. The wall's pick list names the version, the wall passes its gate, and the wall goes on the shelf.
+
+## What a build of your own is for
+
+| | A build of your own | A released brick |
+| --- | --- | --- |
+| Built by | You, on your build host | The team's release job, from a tag |
+| Gate result | None | Passed the brick gate |
+| May be installed on | Your own target | Any target |
+| May be picked into a wall | Never | Yes |
