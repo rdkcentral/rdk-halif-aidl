@@ -64,10 +64,26 @@ A change may be to one brick, or to several bricks together. Either is fine, and
 | What you change | Example | What differs |
 | --- | --- | --- |
 | One brick | A fix inside one component | Nothing: this is the simplest case |
-| Several bricks in one layer | Two middleware components that change together | Build and install each. Test each in its own jig, then the group together (L4) |
+| Several bricks in one layer | Two middleware components that change together | Build and install each. Test each in its own jig, then together (L4). If they only work at matching versions they are a **group**: see below |
 | Bricks across layers | A feature through the vendor, middleware and application layers: a column | Build and install each. Test each in its own jig, then the column from the top |
 
 The rest of this guide says "the brick". With several, do each step for each brick. They stay separate bricks: each has its own tests, its own version and its own release.
+
+### How your bricks are assembled
+
+A developer does by hand, for a few bricks, what the Brick Model does for a product. The same three steps apply, and the same words ([The Brick Model](brick_model.md), sections 2 to 4).
+
+![A group: bricks at their own versions, released as one unit](images/brick-model/p7-group.png)
+
+| In the Brick Model | What it is | What you do as a developer |
+| --- | --- | --- |
+| A **group** | Bricks that only work at matching versions, released with one version and always picked together | Change, build, install and test the bricks of a group together, never one without the others |
+| A **pick list** | The exact version of every brick and group in a wall. The Layer Release Manager builds the wall from it | The released wall's pick list is your baseline. Your change list is what differs from it |
+| **Image assembly** | The Release Manager packs one finished wall for each layer into an image. Nothing is rebuilt | Not your job. You start from an assembled image and install your changed bricks on it |
+
+![Image assembly: the RM chooses one release per layer](images/brick-model/p10-image-assembly.png)
+
+So the target a developer works on is always an assembled image of released walls, plus a change list: the few bricks, or groups, that differ from the pick lists those walls were built from.
 
 ### One clone for each layer
 
@@ -78,14 +94,14 @@ A developer working in more than one layer has a clone of each, side by side.
 | The vendor layer | You are changing vendor bricks |
 | The middleware layer | You are changing middleware bricks |
 | The application layer | You are changing application bricks |
-| The image assembler | Only if an image has to be assembled. In this way of working it should not be: your changes are installed on a released image |
+| The image assembler | Only if an image has to be assembled. In this way of working it should not be: image assembly has already been done, and your changes are installed on its image |
 
 Each layer is built on its own, and what changed is installed on the target.
 
 | Step | Detail |
 | --- | --- |
 | Build the layer | In its own clone. bitbake writes the packages as part of the build; there is nothing extra to do, provided the build environment is set up correctly |
-| Take the change list | The packages that differ from the baseline: the released layer you started from |
+| Take the change list | The packages that differ from the baseline: the pick list of the released wall you started from |
 | Install the change list on the target | Step 4. Only what changed is installed; the rest of the target stays as released |
 | Do the same for each layer you changed | The vendor layer, the middleware layer, the application layer |
 
