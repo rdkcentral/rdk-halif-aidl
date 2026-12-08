@@ -43,6 +43,8 @@ A developer may still build for x86-64 locally. As with any local build, it carr
 
 ## 3. Where vDevice runs
 
+![Where vDevice runs](images/brick-model/p42-vdevice-hosts.png)
+
 vDevice is a Linux box. A developer connects to it, opens a terminal and types commands, as on a real device.
 
 | Host | Architecture | Status | What runs on it |
@@ -54,6 +56,10 @@ vDevice is a Linux box. A developer connects to it, opens a terminal and types c
 On an ARM host the code under test is the real code: the same packages that go into a product. A local host is faster than a remote one; the way of working is the same on both.
 
 The intended way of working is an editor (VS Code) connected to the vDevice, with a view of the target beside the code, whether the vDevice is local or remote.
+
+![Working on vDevice](images/brick-model/p43-vdevice-workbench.png)
+
+The picture is a mock-up of that way of working, not a tool that exists today.
 
 ## 4. Three uses
 

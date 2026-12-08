@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+
+#/**
+# * Copyright 2026 RDK Management
+# *
+# * Licensed under the Apache License, Version 2.0 (the "License");
+# * you may not use this file except in compliance with the License.
+# * You may obtain a copy of the License at
+# *
+# * http://www.apache.org/licenses/LICENSE-2.0
+# *
+# * Unless required by applicable law or agreed to in writing, software
+# * distributed under the License is distributed on an "AS IS" BASIS,
+# * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# * See the License for the specific language governing permissions and
+# * limitations under the License.
+# *
+# * SPDX-License-Identifier: Apache-2.0
+# */
+
+"""Draw the mock-ups of where vDevice runs, for the vDevice page of the Brick
+Model: p42-vdevice-hosts and p43-vdevice-workbench. Writes SVGs into the
+directory given; render each at 2000 x 1120."""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from p12_mixed_ages import text  # noqa: E402
+from p13_p15_oss import HEAD, MUTED, INK, panel  # noqa: E402
+from p30_p33_test_strategy import title, write, caption  # noqa: E402
+from p38_p41_vdevice import tower, X3, LILAC, PALE, BLUE, PURPLE, GREEN  # noqa: E402
+
+WALLS = (("purple", "vD"), ("blue", "v7"), ("red", "v5"))
+DARK, EDGE = "#1f2430", "#c9d1dc"
+
+
+def mono(x, y, s, size, fill):
+    return ('<text x="%d" y="%d" font-family="DejaVu Sans Mono, monospace" font-size="%d" fill="%s" '
+            'xml:space="preserve">%s</text>' % (x, y, size, fill, s))
+
+
+def box(x, y, w, h, fill, stroke=EDGE, rx=14, width=2.5, dash=""):
+    return ('<rect x="%d" y="%d" width="%d" height="%d" rx="%d" fill="%s" stroke="%s" stroke-width="%s"%s/>'
+            % (x, y, w, h, rx, fill, stroke, width, ' stroke-dasharray="%s"' % dash if dash else ""))
+
+
+def pill(cx, y, s, fill):
+    w = 40 + len(s) * 14
+    return ('<rect x="%d" y="%d" width="%d" height="40" rx="20" fill="%s"/>' % (cx - w // 2, y, w, fill)
+            + text(cx, y + 28, s, 22, "#ffffff", "bold", anchor="middle"))
+
+
+def vm(o, cx, cy, w, h, u, label):
+    """A virtual machine: a dashed box with the vDevice stack inside."""
+    o.append(box(cx - w // 2, cy - h // 2, w, h, "#ffffff", PURPLE, dash="10 8"))
+    o.append(text(cx, cy - h // 2 + 34, label, 20, PURPLE, "bold", anchor="middle"))
+    out, _ = tower(cx - int(1.3 * u), cy + int(1.9 * u), u, WALLS)
+    o += out
+
+
+def hosts(path):
+    o = list(HEAD)
+    title(o, "Where vDevice runs",
+          "It is a Linux box: connect to it, open a terminal, type commands. Only the host changes.")
+    cols = (("A developer's x86-64 machine", "Today", GREEN, PALE, "The x86-64 packages",
+             ("one virtual machine,", "on the developer's own machine")),
+            ("A shared ARM server", "Planned", BLUE, LILAC, "The Arm packages a real device uses",
+             ("each developer builds and runs", "a virtual machine of their own")),
+            ("An Apple silicon machine", "Planned", BLUE, LILAC, "The same Arm packages",
+             ("a local virtual machine;", "faster than a remote one")))
+    for n, (x, (name, status, hue, fill, runs, lines)) in enumerate(zip(X3, cols)):
+        cx = x + 300
+        o.append(panel(x, 192, 600, 760, fill))
+        o.append(text(cx, 254, name, 30, weight="bold", anchor="middle"))
+        o.append(pill(cx, 276, status, hue))
+        o.append(box(x + 50, 344, 500, 420, "#eef1f5", "#8a9099", rx=18, width=3))
+        if n == 1:
+            for k in range(3):
+                vm(o, x + 142 + k * 158, 560, 144, 330, 12, "dev %d" % (k + 1))
+        else:
+            vm(o, cx, 560, 330, 350, 22, "virtual machine")
+        caption(o, cx, 820, runs, *lines, col=INK)
+    o.append(text(1000, 1030, "On an ARM host the code under test is the real code: "
+                              "the packages that go into a product.", 26, INK, "bold", anchor="middle"))
+    write(path, o)
+
+
+def workbench(path):
+    o = list(HEAD)
+    title(o, "Working on vDevice",
+          "A mock-up: the editor is connected to the vDevice, with a view of the target beside the code.")
+    x, y, w, h = 60, 192, 1880, 760
+    o.append(box(x, y, w, h, "#ffffff", "#8a9099", rx=20, width=3))
+    o.append('<path d="M%d,%d h%d" stroke="%s" stroke-width="2"/>' % (x, y + 56, w, EDGE))
+    for k, col in enumerate(("#e8566b", "#e0aa0e", "#2f9e5b")):
+        o.append('<circle cx="%d" cy="%d" r="10" fill="%s"/>' % (x + 36 + k * 32, y + 28, col))
+    o.append(text(x + w // 2, y + 37, "Editor, connected to vDevice over SSH", 24, MUTED, "bold", anchor="middle"))
+    split = x + 1090
+    o.append('<path d="M%d,%d v%d" stroke="%s" stroke-width="2"/>' % (split, y + 56, h - 56, EDGE))
+
+    o.append(text(x + 36, y + 100, "hdmi_cec.cpp", 24, BLUE, "bold"))
+    code = ("ndk::ScopedAStatus HdmiCec::sendMessage(", "        const std::vector&lt;uint8_t&gt;&amp; message,",
+            "        SendMessageStatus* status)", "{", "    if (!m_open) {",
+            "        return ndk::ScopedAStatus::fromExceptionCode(", "                EX_ILLEGAL_STATE);", "    }",
+            "    *status = m_bus.send(message);", "    return ndk::ScopedAStatus::ok();", "}")
+    for k, line in enumerate(code):
+        o.append(mono(x + 36, y + 146 + k * 30, "%2d  %s" % (k + 41, line), 21, "#3b4350"))
+
+    ty = y + 490
+    o.append('<path d="M%d,%d h%d v%d h%d a20,20 0 0 1 -20,-20 z" fill="%s"/>'
+             % (x + 2, ty, split - x - 3, h - 490 - 2, -(split - x - 23), DARK))
+    o.append(text(x + 36, ty + 38, "Terminal on the vDevice", 21, "#9aa5b5", "bold"))
+    term = (("vdevice:~# opkg install hdmi-cec_1.4.1-r0.ipk", "#e6e9ee"),
+            ("Installing hdmi-cec (1.4.1-r0) on root", "#9aa5b5"),
+            ("vdevice:~# opkg install hdmi-cec-tests_1.4.1-r0.ipk", "#e6e9ee"),
+            ("vdevice:~# hdmi-cec-tests", "#e6e9ee"),
+            ("42 tests run, 42 passed", "#6cc891"))
+    for k, (line, col) in enumerate(term):
+        o.append(mono(x + 36, ty + 84 + k * 34, line, 21, col))
+
+    px = split + 40
+    o.append(text(px, y + 100, "Target view: vDevice", 24, PURPLE, "bold"))
+    o.append(box(px, y + 124, 710, 400, DARK, "#11151d", rx=12))
+    for k, col in enumerate(("#4a8fe6", "#e8566b", "#4fb878", "#e0aa0e")):
+        o.append('<rect x="%d" y="%d" width="140" height="150" rx="10" fill="%s"/>'
+                 % (px + 40 + k * 160, y + 250, col))
+    o.append(text(px + 40, y + 200, "Home", 34, "#ffffff", "bold"))
+    o.append(text(px + 40, y + 460, "what the customer would see on the screen", 20, "#9aa5b5"))
+    rows = (("Vendor wall", "vDevice"), ("Middleware wall", "v7"), ("Application wall", "v5"),
+            ("Host", "local, or a shared ARM server"))
+    for k, (a, b) in enumerate(rows):
+        o.append(text(px, y + 574 + k * 42, a, 23, MUTED))
+        o.append(text(px + 250, y + 574 + k * 42, b, 23, INK, "bold"))
+    o.append(text(1000, 1030, "The same view whether the vDevice is local or remote. "
+                              "A local one is faster.", 26, INK, "bold", anchor="middle"))
+    write(path, o)
+
+
+if __name__ == "__main__":
+    out = sys.argv[1]
+    hosts(os.path.join(out, "p42-vdevice-hosts.svg"))
+    workbench(os.path.join(out, "p43-vdevice-workbench.svg"))
