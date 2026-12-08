@@ -6,6 +6,7 @@
 |----|------|--------|
 |2026-09-21|G.Weatherup|Initial specification|
 |2026-09-25|G.Weatherup|Common key set added; scope narrowed to the contract at the device node|
+|2026-12-08|G.Weatherup|Aligned with the VSI Specification Template: vendor boundary, Dependencies, Power Management|
 
 !!! warning "Draft Document"
     This document is currently in **draft form** and under active discussion. Specifications, examples, and recommendations may change based on review feedback and implementation experience.
@@ -16,10 +17,10 @@
     |||
     |-|-|
     |**Upstream Project**| Linux kernel input subsystem, [Documentation/input](https://www.kernel.org/doc/html/latest/input/index.html) |
-    |**Upstream Baseline**| See Upstream Baseline and Variance Policy |
+    |**Upstream Baseline**| [upstream-baseline-and-variance-policy](#upstream-baseline-and-variance-policy) |
     |**Responsibility**| OEM |
-    |**Consumed By**| Any process reading evdev — see Access and Concurrency |
-    |**Validation**| TBC |
+    |**Consumed By**| None. Middleware reads evdev directly; see [access-and-concurrency](#access-and-concurrency) |
+    |**Validation**| [L4 System Interface Testing](../external_content/ut-core-wiki/3.3.-Standards:-L4-‐-System-Interface-Testing.md) |
     |**Reference Implementation**| TBD |
 
 ## Related Pages
@@ -28,6 +29,7 @@
     - [Common Key Set](common_key_set.md)
     - [VSI Specification Template](../standards/vsi_template.md)
     - [Third-Party Build Integration](../standards/build_integration.md)
+    - [Module Boot Sequence](../vsi/boot_sequence/current/module_boot_sequence.md)
     - [Directory and Dynamic Linking Specification](../filesystem/directory_and_dynamic_linking_specification.md)
     - [Deep Sleep](../deepsleep/deep_sleep.md)
 
@@ -39,24 +41,12 @@ Two things follow, and they are the substance of this document. The vendor expos
 
 The vendor's obligation ends at the device node. What reads it, and how events are routed to applications, is middleware and out of scope. Voice capture, pairing state machines and application key routing are not covered here.
 
-## Access and Concurrency
-
-More than one process reads input at the same time. Which processes those are is middleware's business and changes; the access pattern the device must support does not, and that is what the vendor implements against.
-
-|Property|Obligation on the device|
-|--------|------------------------|
-|Multiple readers|A node is opened by more than one process concurrently, and every reader receives every event. A device must not assume a single reader.|
-|Exclusive grab|A client may take `EVIOCGRAB`, after which it alone receives events until the grab is released with `EVIOCGRAB` 0 or the last descriptor referring to that open file is closed. The kernel enforces this; a device must not work around it.|
-|Descriptor hand-off|An open descriptor may be passed to another process, which then reads directly. Access travels with the descriptor, so no additional permission is needed by the receiving process.|
-|Start ordering|Readers start both before and after devices appear. A device is not guaranteed a reader when it is created and must not depend on one.|
-|Departure|A reader may close or crash at any time. That is not a device error. A grab it held is released when the last descriptor referring to that open file closes; a copy handed to another process keeps it held.|
-
 ## Upstream Baseline and Variance Policy
 
 |Item|Value|
 |----|-----|
 |Upstream project|Linux kernel input subsystem (`evdev`, `uinput`, `rc-core`, `gpio-keys`)|
-|Baseline version|**Decision required** — the platform kernel baseline is not stated in this repository. See Open Issues.|
+|Baseline version|**Decision required** — the platform kernel baseline is not stated in this repository. See [open-issues](#open-issues).|
 |Source|Kernel tree supplied by the SOC vendor|
 |Licence|GPL-2.0-only (kernel); userspace links only against the UAPI headers|
 
@@ -94,7 +84,9 @@ flowchart TB
         EV["evdev<br/>/dev/input/event*"]
     end
 
-    CL["Clients<br/>one or more reading processes"]
+    subgraph RDK["RDK middleware"]
+        CL["Clients<br/>one or more reading processes"]
+    end
 
     IRH --> RC --> EV
     IRH --> INJ
@@ -103,8 +95,12 @@ flowchart TB
     FPH --> GPIO --> EV
     GPH --> HID --> EV
     INJ --> UIN --> EV
-    EV --> CL
+    EV ==>|"VENDOR BOUNDARY<br/>evdev node"| CL
+
+    style RDK stroke-dasharray: 5 5
 ```
+
+The vendor boundary is the evdev device node. Everything feeding it — hardware, kernel drivers, injectors and `uinput` — is the vendor's; everything reading it is RDK's. The line sits at evdev rather than one layer down because the transports differ: drawing it at `uinput` or at a driver would tie RDK to how each transport is decoded. It sits there rather than one layer up because the readers and key routing are middleware, and a vendor-supplied reader would put a relay hop and a vendor dependency into every key press.
 
 Everything converges on `/dev/input/event*`. Transports decoded in the kernel reach it directly; transports decoded in user space reach it by writing to `/dev/uinput`, which presents them as ordinary input devices.
 
@@ -120,6 +116,18 @@ A transport reaches evdev one of two ways. Which one a platform uses is an imple
 |`uinput`|The transport is decoded in user space, by a daemon or a library|The injector enables `EV_KEY` and every key code it can emit (`UI_SET_EVBIT`, `UI_SET_KEYBIT`), sets the device name and identity (`UI_DEV_SETUP`), then calls `UI_DEV_CREATE`. It generates its own autorepeat, and terminates every report with `SYN_REPORT`. The node exists only while the injecting process lives, and is recreated with the same identity on restart.|
 
 A device created through `uinput` must be indistinguishable from a kernel device to a reader. Making that true is the vendor's job, and it is why `VSI.LINUXINPUT.5`, `.9` and `.16` exist.
+
+## Access and Concurrency
+
+More than one process reads input at the same time. Which processes those are is middleware's business and changes; the access pattern the device must support does not, and that is what the vendor implements against.
+
+|Property|Obligation on the device|
+|--------|------------------------|
+|Multiple readers|A node is opened by more than one process concurrently, and every reader receives every event. A device must not assume a single reader.|
+|Exclusive grab|A client may take `EVIOCGRAB`, after which it alone receives events until the grab is released with `EVIOCGRAB` 0 or the last descriptor referring to that open file is closed. The kernel enforces this; a device must not work around it.|
+|Descriptor hand-off|An open descriptor may be passed to another process, which then reads directly. Access travels with the descriptor, so no additional permission is needed by the receiving process.|
+|Start ordering|Readers start both before and after devices appear. A device is not guaranteed a reader when it is created and must not depend on one.|
+|Departure|A reader may close or crash at any time. That is not a device error. A grab it held is released when the last descriptor referring to that open file closes; a copy handed to another process keeps it held.|
 
 ## Usage on the RDK Stack
 
@@ -189,7 +197,7 @@ A special key is still a standard code. Where a button carries a recognised mean
 
 ### Keymap override files
 
-A second, optional mapping can be applied above evdev by a reader, using keymap files selected by device identity. These exist to correct devices that cannot be fixed at source. They are a workaround, not the intended path — the mapping belongs in the device tree or the injector — and a platform declares whether it depends on them in the HFP. The arrangement is not settled; see Open Issues.
+A second, optional mapping can be applied above evdev by a reader, using keymap files selected by device identity. These exist to correct devices that cannot be fixed at source. They are a workaround, not the intended path — the mapping belongs in the device tree or the injector — and a platform declares whether it depends on them in the HFP. The arrangement is not settled; see [open-issues](#open-issues).
 
 ```text
 /etc/vendor/input/keymaps/<PMI>/Vendor_XXXX_Product_XXXX_Version_XXXX.keymap
@@ -256,10 +264,11 @@ Above the reader, Wayland carries Linux input event codes unchanged, and each ap
 |Userspace injection to evdev availability|≤ 10 ms|`read()` on the input node|RDK requirement, applies to every `uinput` transport|
 |Device node present after remote connects|≤ 1 s|udev settle|RDK requirement, `VSI.LINUXINPUT.12`|
 |Key mapping in place|Before any reader starts|Unit ordering|RDK requirement, `VSI.LINUXINPUT.14`|
+|Resume from deep sleep to the wake key readable|**Decision required**|`read()` on the input node|RDK requirement, not yet agreed; see [open-issues](#open-issues)|
 
 The end-to-end key-to-screen budget is not set here: it spans components this document does not own. What this document bounds is the path up to the device node.
 
-Every process inserted into the key path adds a relay hop and its latency. Where that cost is unacceptable — a gamepad carried over IP, for instance — the platform passes the descriptor to the reader instead of relaying events, which is why descriptor hand-off is in Access and Concurrency rather than being an optional nicety.
+Every process inserted into the key path adds a relay hop and its latency. Where that cost is unacceptable — a gamepad carried over IP, for instance — the platform passes the descriptor to the reader instead of relaying events, which is why descriptor hand-off is in [access-and-concurrency](#access-and-concurrency) rather than being an optional nicety.
 
 When a budget is exceeded the visible failure is dropped or coalesced key presses: a reader that cannot keep up overruns its buffer, receives `SYN_DROPPED`, and any keys in flight are lost.
 
@@ -289,12 +298,23 @@ IR is the notable one: it is unauthenticated by design and cannot be made otherw
 
 **Upstream CVE classes.** Input drivers parse untrusted data from hardware, and HID descriptor parsing has a history of out-of-bounds reads. These are fixed in the kernel, so the update path is the platform kernel update.
 
+## Dependencies
+
+|Dependency|Version constraint|Build or Runtime|Licence (SPDX)|Purpose|
+|----------|------------------|----------------|--------------|-------|
+|Linux kernel input subsystem (`evdev`, `uinput`, `rc-core`, `gpio-keys`, HID)|Platform kernel baseline, **decision required**|Runtime|GPL-2.0-only|Creates and serves the device nodes|
+|Linux UAPI headers (`linux/input.h`, `linux/input-event-codes.h`, `linux/uinput.h`)|Same as the kernel baseline|Build|GPL-2.0-only WITH Linux-syscall-note|Key codes, event structures and `uinput` ioctls for injectors and readers|
+|`systemd-udevd`|The platform's systemd release; `SYMLINK+=`, `ATTRS{}` and `MODE`/`GROUP` matching, present in every `systemd-udevd`|Runtime|GPL-2.0-or-later|Applies node permissions and creates `/dev/input/rdk_ir`|
+
+Transport daemons and libraries that inject through `uinput` are the OEM's own deliverables; each is declared with its version and licence when the platform supplies it, per step 7 of [third-party-integration](#third-party-integration).
+
 ## Licensing and Open-Source Obligations
 
 - Kernel-side components are GPL-2.0-only. Userspace links only against UAPI headers carrying the `Linux-syscall-note` exception, so no copyleft obligation propagates to RDK userspace.
 - Out-of-tree input drivers carry the kernel's GPL obligations, including a source offer for the binary as shipped.
 - The daemons and libraries a platform chooses to decode transports in user space are the OEM's own deliverables. Their licences are declared with them and are not specified here.
 - `NOTICE` credits any third-party component the platform actually ships in the input path.
+- None of the dependencies above is carried in this repository, so the repository's licence scan does not cover them; the platform's licence scan covers them as shipped.
 
 ## Certification and Regulatory
 
@@ -333,7 +353,7 @@ Both gate shipping the product, not the input path.
 |**VSI.LINUXINPUT.4**|Each input device shall report a stable, non-empty name and identity through `EVIOCGNAME` and `EVIOCGID`.|Identity names the device model and selects its keymap file, so identical models share it; an empty name or identity fails. Where individual units must be told apart, use `EVIOCGUNIQ`. Each `hfp-linuxinput.yaml` device without a fixed `path` states the `EVIOCGNAME` it exports in `evdevName`; a reader binds a node to the HFP `id` (and to `specialKeys.devices` references) by that name.|
 |**VSI.LINUXINPUT.5**|Each input device shall report accurate capability bits through `EVIOCGBIT`, listing every code it can emit and no code it cannot.|Applies equally to `uinput` devices, where the capabilities are declared by the injector.|
 |**VSI.LINUXINPUT.6**|The Vendor Layer shall supply a udev rule creating `/dev/input/rdk_ir` as a symlink to the IR RCU input device.|The SoC-specific device name varies per vendor and node numbering is not stable. Example: `SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="aml_keypad", SYMLINK+="input/rdk_ir"`. The rule matches only `event*` nodes, so a device that also exposes a `mouseN` node cannot claim the path.|
-|**VSI.LINUXINPUT.7**|Input device nodes shall be readable by the processes that consume input and shall not be world-readable. Write access to `/dev/input/event*` shall be restricted to the processes that inject input; a read-only consumer shall not be able to open a node for writing.|evdev nodes accept `write()` of `struct input_event`, so a mode such as `0660 root:input` gives every reader injection rights; use `0640` or an ACL for injectors. Input carries PINs; check node mode and ownership. More than one process reads a node — see Access and Concurrency.|
+|**VSI.LINUXINPUT.7**|Input device nodes shall be readable by the processes that consume input and shall not be world-readable. Write access to `/dev/input/event*` shall be restricted to the processes that inject input; a read-only consumer shall not be able to open a node for writing.|evdev nodes accept `write()` of `struct input_event`, so a mode such as `0660 root:input` gives every reader injection rights; use `0640` or an ACL for injectors. Input carries PINs; check node mode and ownership. More than one process reads a node — see [access-and-concurrency](#access-and-concurrency).|
 |**VSI.LINUXINPUT.8**|Every key press shall be followed by a matching release for the same code.|An unmatched press leaves a stuck key.|
 |**VSI.LINUXINPUT.9**|Each input report shall be terminated by `EV_SYN`/`SYN_REPORT`.|Applies to userspace injectors, which must emit it explicitly.|
 |**VSI.LINUXINPUT.10**|Devices shall support `EVIOCSCLOCKID` with `CLOCK_MONOTONIC`.|Stated so it is tested rather than assumed.|
@@ -370,14 +390,14 @@ Numbers 13, 17 and 24 are retired and are not reused. Identifiers are stable, so
 
 ## Interfaces to be Defined
 
-|Interface|Status|Tracking|
-|---------|------|--------|
-|evdev and `uinput`|Defined, kernel ABI|—|
-|`/dev/input/rdk_ir` naming convention|Defined here|`VSI.LINUXINPUT.6`|
-|`hfp-linuxinput.yaml` schema|Defined here|`hfp-linuxinput.yaml`|
-|Common key set|Defined|[common_key_set.md](common_key_set.md)|
-|Keymap file format|**Required, undefined**|See Open Issues|
-|`IDeepSleep` `KeyCode`|Defined|[deep_sleep.md](../deepsleep/deep_sleep.md)|
+|Interface|Status|Consumer|Tracking|
+|---------|------|--------|--------|
+|evdev and `uinput`|Defined, kernel ABI|Middleware input readers|—|
+|`/dev/input/rdk_ir` naming convention|Defined here|Middleware IR reader|`VSI.LINUXINPUT.6`|
+|`hfp-linuxinput.yaml` schema|Defined here|Middleware input readers, platform validation|`hfp-linuxinput.yaml`|
+|Common key set|Defined|Middleware input readers, applications via Wayland|[common_key_set.md](common_key_set.md)|
+|Keymap file format|**Required, undefined**|Middleware input readers|See [open-issues](#open-issues)|
+|`IDeepSleep` `KeyCode`|Defined|Deep Sleep HAL clients|[deep_sleep.md](../deepsleep/deep_sleep.md)|
 
 No AIDL interface is proposed for input. evdev is already a stable kernel ABI, and wrapping it in binder would add a relay hop without adding a contract.
 
@@ -400,14 +420,31 @@ No AIDL interface is proposed for input. evdev is already a stable kernel ABI, a
 
 ## Startup and Lifecycle
 
+Ordering against the rest of the platform follows [Module Boot Sequence](../vsi/boot_sequence/current/module_boot_sequence.md). The input path has no unit of its own; what is specific to it:
+
 - Kernel input devices are created during boot; `uinput` devices are created when their injecting process starts, so they may appear after a reader has already enumerated.
 - `systemd-udevd` must have settled its rules for `/dev/input/` before a reader starts, or it opens nodes with the wrong permissions and may not find `/dev/input/rdk_ir`.
 - Key mapping must be in place before any reader starts, per `VSI.LINUXINPUT.14`.
 - A `uinput` device is removed when its creating process exits and returns as a new node on restart, so readers re-open by identity rather than by path.
 
+## Power Management
+
+|State|IR receiver|Radio remotes|Front panel|Device nodes|
+|-----|-----------|-------------|-----------|------------|
+|On|Powered, decoding|Connected while in use|Powered|Present and delivering events|
+|Standby|Powered, decoding|Connected while in use|Powered|Present and delivering events; standby is a display state, not a suspend|
+|Deep sleep|Powered as a wake source where the platform supports IR wake|Powered as a wake source only where the radio supports it|Powered as a wake source where wired to one|Kernel devices persist; a radio remote's node is removed when its link drops|
+
+- **Wake sources.** IR, front panel and radio remote buttons may wake the platform. Which keys wake it is armed through the Deep Sleep HAL, not by this component; see [Deep Sleep](../deepsleep/deep_sleep.md). The code the Deep Sleep HAL reports for the wake key equals the code the same button produces at runtime, per `VSI.LINUXINPUT.11`.
+- **State across suspend.** No key state is kept. The input core releases keys held at suspend on every input device, kernel and `uinput` alike, so a reader sees a release for every key down at the time. A `uinput` device persists across suspend while its injecting process does.
+- **On resume.** A radio remote reconnects and its node reappears within the hotplug budget of `VSI.LINUXINPUT.12`; readers re-open it by identity. Kernel devices need no re-open.
+- **Resume to ready.** The figure is in [performance-and-resource-budget](#performance-and-resource-budget) and is not yet agreed.
+
 ## Diagnostics and Debug
 
 **Log sources.** The kernel input paths log to the kernel ring buffer, read through `journalctl -k`. `systemd-udevd` logs device creation and rule application under its own unit. Each vendor injector logs under its own identifier.
+
+**Raising verbosity without a rebuild.** `udevadm control --log-level=debug` logs every rule udev applies. On a kernel built with `CONFIG_DYNAMIC_DEBUG`, `echo 'module rc_core +p' > /sys/kernel/debug/dynamic_debug/control` logs IR decode, and the same with `evdev` or `uinput` logs those paths.
 
 **Inspection commands.**
 
@@ -434,10 +471,10 @@ No AIDL interface is proposed for input. evdev is already a stable kernel ABI, a
 |Some buttons dead|`KEY_RESERVED` for those buttons|Incomplete device tree or injector mapping|
 |IR works on one product, not another|`/dev/input/rdk_ir` missing on the failing one|udev rule not supplied, `VSI.LINUXINPUT.6`|
 |A transport's keys never arrive|No `uinput` device for that transport|Injector not delivered or failed to start|
-|Only one reader receives events|Another client holds `EVIOCGRAB`|Expected — see Access and Concurrency|
+|Only one reader receives events|Another client holds `EVIOCGRAB`|Expected — see [access-and-concurrency](#access-and-concurrency)|
 |Stuck key|A press with no matching release in `evtest`|`SYN_DROPPED` mishandled, or the transport dropped the release|
 |Wrong key after wake from deep sleep|Wake code differs from runtime code|Mapping mismatch, `VSI.LINUXINPUT.11`|
-|Colour key triggers the wrong colour in an app|Compare the evdev code against `input-event-codes.h`|See Open Issues|
+|Colour key triggers the wrong colour in an app|Compare the evdev code against `input-event-codes.h`|See [open-issues](#open-issues)|
 
 **Production constraints.** `evtest` and `ir-keytable` are engineering tools and need not ship on a production image, but a platform with neither cannot be diagnosed in the field. Raw IR scancode tracing requires `CONFIG_LIRC`; without it, mapping faults can only be diagnosed on an engineering image.
 
@@ -458,7 +495,7 @@ No AIDL interface is proposed for input. evdev is already a stable kernel ABI, a
 
 Concurrency is validated alongside these: open each node from two processes at once and confirm both receive every event, then take `EVIOCGRAB` from one and confirm exclusivity and release on close.
 
-## Product Customization
+## Product Customisation
 
 - Transports present, and the number of remotes supported concurrently, vary by product. Devices are discovered by enumeration and capability bits, never assumed.
 - Device tree mappings and keymap overrides vary by product. The key code namespace does not.
@@ -478,4 +515,5 @@ Concurrency is validated alongside these: open each node from two processes at o
 |IR device naming is normalised by udev today, with an intent to align on a common device name longer term, which would make `VSI.LINUXINPUT.6` and the udev rule redundant.|Architecture|To raise|
 |Platform kernel baseline version is unstated repository-wide, so the input event code set is unpinned.|Kernel_Architecture|To raise|
 |Deep sleep wake behaviour is flagged as unresolved in the reference material, specifically which IR key codes are available on wake.|Architecture|To raise|
+|No budget is agreed for the time from resume to the wake key being readable at the device node, so the Power Management obligation cannot yet be tested.|Architecture|To raise|
 |`metadata.yaml` reviewers do not include any team that reads input.|Architecture|To raise|
