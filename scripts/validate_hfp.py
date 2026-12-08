@@ -30,6 +30,12 @@ The component is read from the file's top-level key, and its schema is
 --schema names another. For deviceinfo, each value must also match its own
 pattern and the general regex its PropertyType gives in PropertyType.aidl.
 
+Patterns are ECMAScript, matched on the device by std::regex, but checked
+here by Python's re. Each pattern is held to the subset both engines read
+alike: no group syntax other than (?:...), (?=...) and (?!...), so no named
+groups, lookbehind or inline flags; no possessive quantifiers; and no
+escapes outside ECMAScript, such as \\A, \\Z or \\z.
+
 Exit status: 0 valid, 1 invalid, 2 the file or its schema cannot be read.
 Needs PyYAML and jsonschema (apt: python3-yaml python3-jsonschema).
 """
@@ -54,6 +60,45 @@ def property_type_regexes(root=ROOT):
     return {name: rx for rx, name in found}
 
 
+# Escapes Python reads but ECMAScript std::regex does not.
+_NON_PORTABLE_ESCAPES = set("AZzN")
+
+
+def portable_regex_problems(rx):
+    """Why `rx` is outside the subset std::regex and Python read alike."""
+    out = []
+    i, in_class, after_quantifier = 0, False, False
+    while i < len(rx):
+        c = rx[i]
+        quantifier = False
+        if c == "\\":
+            e = rx[i + 1:i + 2]
+            if e in _NON_PORTABLE_ESCAPES:
+                out.append("escape \\%s is not ECMAScript" % e)
+            i += 2
+            after_quantifier = False
+            continue
+        if in_class:
+            in_class = c != "]"
+        elif c == "[":
+            in_class = True
+            if rx[i + 1:i + 2] == "^":
+                i += 1
+            if rx[i + 1:i + 2] == "]":
+                i += 1
+        elif c == "(" and rx[i + 1:i + 2] == "?":
+            if rx[i + 2:i + 3] not in (":", "=", "!"):
+                out.append("group %r is not portable; use (?:, (?= or (?!"
+                           % rx[i:i + 4])
+        elif c == "+" and after_quantifier:
+            out.append("possessive quantifier %r is not ECMAScript" % rx[i - 1:i + 1])
+        elif c in "*+?}":
+            quantifier = True
+        after_quantifier = quantifier
+        i += 1
+    return out
+
+
 def schema_for(component, root=ROOT):
     return os.path.join(root, component, "current", "hfp-%s.schema.yaml" % component)
 
@@ -74,6 +119,8 @@ def problems(hfp, schema, root=ROOT):
         if p["name"] in seen:
             out.append("%s: name used more than once" % where)
         seen.add(p["name"])
+        for why in portable_regex_problems(p["pattern"]):
+            out.append("%s: pattern %s: %s" % (where, p["pattern"], why))
         if not re.fullmatch(p["pattern"], p["value"]):
             out.append("%s: value %r does not match its pattern %s" % (where, p["value"], p["pattern"]))
         if not re.fullmatch(types[p["format"]], p["value"]):

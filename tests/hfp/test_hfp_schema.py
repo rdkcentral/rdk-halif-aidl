@@ -78,6 +78,24 @@ class DeviceInfo(unittest.TestCase):
                 self.assertTrue(re.fullmatch(p["pattern"], p["value"]))
                 self.assertTrue(re.fullmatch(self.types[p["format"]], p["value"]))
 
+    def test_every_pattern_and_type_regex_is_portable(self):
+        rxs = [p["pattern"] for p in self.hfp["deviceinfo"]["properties"]]
+        for rx in rxs + list(self.types.values()):
+            with self.subTest(regex=rx):
+                self.assertEqual(validate_hfp.portable_regex_problems(rx), [])
+
+    def test_python_only_regex_syntax_is_refused(self):
+        for rx in ("^(?P<cc>[A-Z]{2})$", "^(?<cc>[A-Z]{2})$", "^(?<=a)b$",
+                   "^(?i)[a-z]$", "^a++$", "^[0-9]{2}+$", "\\A[A-Z]{2}\\Z"):
+            with self.subTest(regex=rx):
+                self.assertTrue(validate_hfp.portable_regex_problems(rx))
+
+    def test_portable_syntax_is_accepted(self):
+        for rx in ("^(?:[0-9]{3})$", "^(?=.)[A-Z]+$", "^(?!0)[0-9]+$", "^[(?P]+$",
+                   "^\\++$", "^a+?$", "^[]a]$", "^[^]a]$"):
+            with self.subTest(regex=rx):
+                self.assertEqual(validate_hfp.portable_regex_problems(rx), [])
+
     def test_mac_takes_six_or_eight_pairs_only(self):
         rx = self.types["MAC"]
         for good in ("00:11:22:33:44:55", "00:12:4B:00:01:02:03:04"):
@@ -137,6 +155,16 @@ class Validator(unittest.TestCase):
     def test_a_value_that_breaks_its_pattern_fails(self):
         bad = copy.deepcopy(self.hfp)
         bad["deviceinfo"]["properties"][0]["value"] = "x" * 40
+        self.assertEqual(self._run(bad), 1)
+
+    def test_a_python_only_pattern_fails(self):
+        bad = copy.deepcopy(self.hfp)
+        for p in bad["deviceinfo"]["properties"]:
+            if p["format"] == "ISO3166":
+                p["pattern"] = "^(?P<cc>[A-Z]{2})$"
+                break
+        else:
+            self.fail("no ISO3166 key in the reference profile")
         self.assertEqual(self._run(bad), 1)
 
     def test_an_unreadable_file_is_status_2(self):

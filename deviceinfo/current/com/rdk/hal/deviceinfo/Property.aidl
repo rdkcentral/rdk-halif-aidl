@@ -43,7 +43,10 @@ parcelable Property {
     PropertyType type;
     /**
      * ECMAScript regular expression that `value` matches in full, giving its
-     * format and its length (e.g. "^[0-9]{8}$" for WPS_PIN).
+     * format and its length (e.g. "^[0-9]{8}$" for WPS_PIN). It keeps to the
+     * subset that std::regex and Python's re read alike: no named groups,
+     * lookbehind, inline flags or possessive quantifiers
+     * (scripts/validate_hfp.py checks this).
      */
     @utf8InCpp String regex;
 }
