@@ -157,7 +157,7 @@ def workbench(path):
 def dev_feed(path):
     o = list(HEAD)
     title(o, "Your changed brick, on to the target",
-          "Install from the target, or copy from the build host. Either way the target needs a writable root.")
+          "You pull from the target, or push from the build host. Each arrow starts where the command is typed.")
     o.append(panel(60, 192, 760, 760, PALE))
     o.append(text(100, 254, "Build host", 32, weight="bold"))
     o.append(text(100, 292, "any one of these; the steps are the same", 23, MUTED))
@@ -173,12 +173,16 @@ def dev_feed(path):
     for k, line in enumerate(steps):
         o.append(text(100, 740 + k * 44, line, 25, INK, "bold" if k == 2 else "normal"))
     o += one_brick(1000, 400, 24, "my brick", 19, col="yellow")
-    for y, hue, head_, sub in ((540, BLUE, "Pull", "the target installs from your feed"),
-                               (700, PURPLE, "Push", "the build host copies and installs")):
-        o.append('<path d="M840,%d H1150" stroke="%s" stroke-width="6"/>' % (y, hue))
-        o.append('<path d="M1150,%d l34,18 l-34,18 z" fill="%s"/>' % (y - 18, hue))
+    for y, hue, head_, sub, left in ((540, BLUE, "Pull, from the target", "typed on the target: it fetches the brick", True),
+                                     (700, PURPLE, "Push, from the host", "typed on the host: it copies and installs", False)):
+        if left:
+            o.append('<path d="M854,%d H1164" stroke="%s" stroke-width="6"/>' % (y, hue))
+            o.append('<path d="M854,%d l-34,18 l34,18 z" fill="%s"/>' % (y - 18, hue))
+        else:
+            o.append('<path d="M840,%d H1150" stroke="%s" stroke-width="6"/>' % (y, hue))
+            o.append('<path d="M1150,%d l34,18 l-34,18 z" fill="%s"/>' % (y - 18, hue))
         o.append(text(1000, y + 44, head_, 26, hue, "bold", anchor="middle"))
-        o.append(text(1000, y + 76, sub, 19, MUTED, anchor="middle"))
+        o.append(text(1000, y + 76, sub, 17, MUTED, anchor="middle"))
     o.append(panel(1180, 192, 760, 760, PALE))
     o.append(text(1220, 254, "Target", 32, weight="bold"))
     o.append(text(1220, 292, "a real device or a vDevice; the steps are the same", 23, MUTED))
@@ -188,7 +192,7 @@ def dev_feed(path):
     for k, (line, col) in enumerate((("target:~# opkg update", "#e6e9ee"),
                                      ("target:~# opkg install hdmi-cec", "#e6e9ee"),
                                      ("Installing hdmi-cec (1.4.1-r0) on root", "#9aa5b5"),
-                                     ("4. Install, then restart what changed", "#6cc891"))):
+                                     ("4. Install, then restart what you changed", "#6cc891"))):
         o.append(mono(1250, 752 + k * 42, line, 22, col))
     o.append(text(1000, 1030, "Your changed brick carries no gate result: "
                               "it is for development, never for a wall.", 26, INK, "bold", anchor="middle"))
