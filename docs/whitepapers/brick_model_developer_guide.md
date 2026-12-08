@@ -98,7 +98,14 @@ A target is needed only once the brick passes in its jig. The aim is a running t
 
 Once connected, the target is a Linux box. Everything below is typed on the build host or in that terminal, and is the same for every target.
 
-Taking a finished image from a shelf is planned. Today an image is built from its manifest. For the vDevice:
+The intended way for a vDevice is to choose the image in the editor, which starts it and connects ([Where vDevice runs](brick_model_vdevice.md#3-where-vdevice-runs)):
+
+| Image to load | When to use it |
+| --- | --- |
+| The vDevice image for the RDK release (default) | Most work: a released stack to install one brick on |
+| An image from your build folder | When the change is to the image itself |
+
+That choice, and taking a finished image from a shelf, are planned. Today an image is built from its manifest. For the vDevice:
 
 | Step | Command |
 | --- | --- |
