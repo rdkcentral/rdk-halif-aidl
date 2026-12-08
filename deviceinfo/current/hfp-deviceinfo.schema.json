@@ -19,9 +19,9 @@
       "additionalProperties": false,
       "properties": {
         "schema_version": {
-          "description": "Version of this schema the profile follows (Semantic Versioning 2.0.0).",
+          "description": "Version of this schema the profile follows (Semantic Versioning 2.0.0). This schema is 1.0.0, so only major version 1 is accepted: a minor or patch release stays compatible, a new major needs a new schema.",
           "type": "string",
-          "pattern": "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)([.](0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?([+][0-9a-zA-Z-]+([.][0-9a-zA-Z-]+)*)?$"
+          "pattern": "^1[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$"
         },
         "interfaceVersion": {
           "description": "AIDL interface version the profile describes.",

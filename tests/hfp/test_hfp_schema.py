@@ -102,10 +102,18 @@ class DeviceInfo(unittest.TestCase):
             jsonschema.validate(bad, self.schema)
 
     def test_a_bad_schema_version_fails(self):
-        bad = copy.deepcopy(self.hfp)
-        bad["deviceinfo"]["schema_version"] = "1.0"
-        with self.assertRaises(jsonschema.ValidationError):
-            jsonschema.validate(bad, self.schema)
+        for version in ("1.0", "2.0.0", "0.9.0", "1.0.0-rc.1"):
+            bad = copy.deepcopy(self.hfp)
+            bad["deviceinfo"]["schema_version"] = version
+            with self.subTest(version=version), self.assertRaises(jsonschema.ValidationError):
+                jsonschema.validate(bad, self.schema)
+
+    def test_a_compatible_schema_version_passes(self):
+        for version in ("1.0.0", "1.2.0", "1.0.3"):
+            good = copy.deepcopy(self.hfp)
+            good["deviceinfo"]["schema_version"] = version
+            with self.subTest(version=version):
+                jsonschema.validate(good, self.schema)
 
 
 if __name__ == "__main__":
