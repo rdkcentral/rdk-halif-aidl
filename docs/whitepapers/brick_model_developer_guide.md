@@ -15,7 +15,7 @@ A developer changes one brick, proves it in a jig on the build host, proves it a
 | 1. Build one brick | Clone it at a tag, change it, build it on your build host | Yes |
 | 2. Test it in a jig | Run the brick's own tests on the build host. No target is needed | Yes, where the brick has a jig |
 | 3. Take a working stack | Bring up a target running released walls, and note its address | In part: an image is built, not taken from a shelf |
-| 4. Install it on the target | Pull it from your own feed, or push it from the build host. The target needs a writable root: overlayfs or an NFS mount | Yes, by hand. One sync command is planned |
+| 4. Install it on the target | Pull your changed brick from your own feed, or push it from the build host, then restart what changed. The target needs a writable root: overlayfs or an NFS mount | Yes, by hand. One sync command is planned |
 | 5. Test it with the stack | Run the layer test on the target | In part: test packages are not yet published |
 | 6. Release it | Tag, pass the brick gate, store the brick and its tests | In part: there is no shared store yet |
 | 7. Ask for it to be picked | Tell the Layer Release Manager the new version | Yes |
@@ -118,7 +118,7 @@ A vDevice started on your own machine with a forwarded SSH port is reached at `1
 
 ## 4. Install it on the target
 
-![From your build to the target](images/brick-model/p44-developer-install.png)
+![Your changed brick, on to the target](images/brick-model/p44-developer-install.png)
 
 There are two ways: install from the target, or copy from the build host. Use whichever suits the change. Both need the writable root described above.
 
@@ -146,9 +146,21 @@ There are two ways: install from the target, or copy from the build host. Use wh
 
 A single sync command that copies everything a build needs and installs it is planned.
 
+### Making the target run it
+
+Installing a package does not change what is already running. What is installed is your changed brick, not an image: the rest of the stack stays as released, and only the part that uses the brick is started again.
+
+| What changed | What to do | Needs |
+| --- | --- | --- |
+| One service's program, or a library only it loads | Restart that service: `systemctl restart <service>` | Nothing more |
+| A library several services load, or you are not sure what loads it | Restart the stack: the services of the wall the brick is in, and those above it | Nothing more |
+| Something loaded at start-up: a kernel module, or a service the others wait for | Reboot the target with your packages installed | A writable root that survives a reboot: an overlayfs layer kept on storage and not in memory, or an NFS mount |
+
+Use the smallest restart that is certain to load the change. If a test result is in doubt, reboot and run it again. A brick's own notes say which of the three it needs.
+
 ### Putting the target back
 
-Remove the overlayfs layer, reinstall the released version of the brick, or start the target again from its image. A target that holds a build of your own is not a released stack, and its test results count for nothing at a gate.
+Remove the overlayfs layer, reinstall the released version of the brick, or start the target again from its image. A target that holds a changed brick of yours is not a released stack, and its test results count for nothing at a gate.
 
 ## 5. Test it with the stack
 
@@ -180,9 +192,9 @@ There is no shared store yet: the address of the release feed is not set. Until 
 
 A new brick version reaches a product only when a wall picks it. Tell the Layer Release Manager the brick, its new version and what changed. The wall's pick list names the version, the wall passes its gate, and the wall goes on the shelf.
 
-## What a build of your own is for
+## What your changed brick is for
 
-| | A build of your own | A released brick |
+| | Your changed brick | A released brick |
 | --- | --- | --- |
 | Built by | You, on your build host | The team's release job, from a tag |
 | Gate result | None | Passed the brick gate |

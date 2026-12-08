@@ -32,9 +32,9 @@ from p38_p41_vdevice import tower, LILAC, PALE, PURPLE  # noqa: E402
 from p42_p43_vdevice_hosts import box  # noqa: E402
 
 WALLS = (("green", "v3"), ("blue", "v7"), ("red", "v5"))
-STEPS = (("Build", "One brick", ("your change, from source,", "on your build host")),
+STEPS = (("Build", "Your changed brick", ("one brick, from source,", "on your build host")),
          ("Test in a jig", "On the build host", ("the brick's own tests;", "no target needed")),
-         ("Install", "On a working stack", ("pulled from your feed,", "or pushed from the host")),
+         ("Install", "On a working stack", ("pull or push your brick,", "then restart what changed")),
          ("Test again", "With the stack", ("the layer test: do the", "bricks work together?")),
          ("Release", "Tag, gate, store", ("the brick and its tests", "get a version")))
 
@@ -52,17 +52,17 @@ def loop(path):
         if n < 4:
             o.append(arrow(x + 362, 572, x + 376, 572))
         if n == 0:
-            o += one_brick(cx, 560, 24, "my build", 19, col="yellow")
+            o += one_brick(cx, 560, 24, "my brick", 19, col="yellow")
         elif n == 1:
             o.append(box(cx - 150, 400, 300, 300, "#ffffff"))
             o.append(text(cx, 440, "jig", 22, PURPLE, "bold", anchor="middle"))
-            o += one_brick(cx, 600, 22, "my build", 17, col="yellow")
+            o += one_brick(cx, 600, 22, "my brick", 17, col="yellow")
             o += lone_plate(cx, 510, 22)
             o.append(tick(cx + 120, 440))
         elif n == 2:
             out, _ = tower(cx - 30, 620, 22, WALLS)
             o += out
-            o += one_brick(cx, 380, 17, "my build", 14, col="yellow")
+            o += one_brick(cx, 380, 17, "my brick", 14, col="yellow")
             o.append(arrow(cx, 420, cx, 462))
         elif n == 3:
             o += stack(cx - 20, 600, 22, lift=0.9, new=True)
@@ -71,7 +71,7 @@ def loop(path):
             o += one_brick(cx, 560, 24, "v1.4.1", 19, col="blue")
             o.append(tick(cx + 130, 470))
         caption(o, cx, 790, what, *lines)
-    o.append(text(1000, 1030, "A build of your own is for development. "
+    o.append(text(1000, 1030, "Your changed brick is for development. "
                               "Only a released brick is picked into a wall.", 26, INK, "bold", anchor="middle"))
     write(path, o)
 
