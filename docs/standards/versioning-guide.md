@@ -80,7 +80,7 @@ minor therefore forces a minor bump.
 
 ## Client Compatibility Checks
 
-Clients use the `halcompat` helpers (`halcompat/current/halcompat.h`, installed
+Clients use the `halcompat` helpers (`halcompat/current/include/halcompat.h`, installed
 by the `halcompat` component) — the same calls in every era, with the encoding
 and the era rules internal to the helper:
 
