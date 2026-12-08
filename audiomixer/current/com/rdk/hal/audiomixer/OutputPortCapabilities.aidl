@@ -100,6 +100,17 @@ parcelable OutputPortCapabilities {
     boolean supportsAudioCapture;
 
     /**
+     * @brief   True when this port can carry or render Dolby Atmos with a
+     *          capable sink connected.
+     *
+     * @details Fixed for the port's lifetime; declared in the HFP under
+     *          outputPorts[].supportsDolbyAtmos. Whether Atmos is possible
+     *          with the device connected now is
+     *          OutputPortProperty.DOLBY_ATMOS_SUPPORT.
+     */
+    boolean supportsDolbyAtmos;
+
+    /**
      * The metrics this resource instance serves through getMetrics(), as
      * listed under metrics.supported in the HAL Feature Profile. getMetric()
      * throws EX_UNSUPPORTED_OPERATION for any other member.
@@ -112,15 +123,4 @@ parcelable OutputPortCapabilities {
      * metrics.supportedEpisodes in the HAL Feature Profile. No other member is raised.
      */
     Episode[] supportedEpisodes;
-
-    /**
-     * @brief   True when this port can carry or render Dolby Atmos with a
-     *          capable sink connected.
-     *
-     * @details Fixed for the port's lifetime; declared in the HFP under
-     *          outputPorts[].supportsDolbyAtmos. Whether Atmos is possible
-     *          with the device connected now is
-     *          OutputPortProperty.DOLBY_ATMOS_SUPPORT.
-     */
-    boolean supportsDolbyAtmos;
 }

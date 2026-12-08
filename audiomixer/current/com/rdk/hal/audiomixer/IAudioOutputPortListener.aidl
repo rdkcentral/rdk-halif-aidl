@@ -74,6 +74,19 @@ oneway interface IAudioOutputPortListener {
     void onPropertyChanged(in OutputPortProperty property, in PropertyValue newValue);
 
     /**
+     * @brief     Called when the audio this port is emitting changes.
+     * @details   Fires once per change, with every field of the new state:
+     *            a codec change at the source, a reconnect to a sink with a
+     *            different capability set, an OUTPUT_FORMAT write, or Atmos
+     *            starting or stopping in the content. Fires with null when
+     *            the port stops emitting (see
+     *            IAudioOutputPort.getActiveOutputFormat()).
+     *
+     * @param[in] activeOutputFormat  The new active format, or null.
+     */
+    void onActiveOutputFormatChanged(in @nullable ActiveOutputFormat activeOutputFormat);
+
+    /**
      * Raised once when an episode starts. onMetricEpisodeResolved() follows,
      * with the same Episode, when it ends.
      *
@@ -95,17 +108,4 @@ oneway interface IAudioOutputPortListener {
      * @see Episode, EpisodeResolved
      */
     void onMetricEpisodeResolved(in EpisodeResolved event);
-
-    /**
-     * @brief     Called when the audio this port is emitting changes.
-     * @details   Fires once per change, with every field of the new state:
-     *            a codec change at the source, a reconnect to a sink with a
-     *            different capability set, an OUTPUT_FORMAT write, or Atmos
-     *            starting or stopping in the content. Fires with null when
-     *            the port stops emitting (see
-     *            IAudioOutputPort.getActiveOutputFormat()).
-     *
-     * @param[in] activeOutputFormat  The new active format, or null.
-     */
-    void onActiveOutputFormatChanged(in @nullable ActiveOutputFormat activeOutputFormat);
 }
