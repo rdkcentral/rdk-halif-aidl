@@ -61,38 +61,16 @@ The intended way of working is an editor (VS Code) connected to the vDevice, wit
 
 The picture is a mock-up of that way of working, not a tool that exists today.
 
-### Installing your own build
+### Developing on vDevice
 
-![From your build to the vDevice](images/brick-model/p44-vdevice-dev-feed.png)
+A vDevice is one more target. The development environment is the same as for a real device: the same build host, the same build, the same way of installing and the same tests. Only two things differ.
 
-A developer clones the code, builds it, and installs the packages on the vDevice. The build host serves its package folder as an opkg feed, and the vDevice is set up once with the address of that feed.
-
-| Build host | Feed address the vDevice is given |
-| --- | --- |
-| The same machine as the vDevice | The host's address as the virtual machine sees it |
-| Another virtual machine | That machine's address |
-| Another machine on the network | That machine's address |
-
-The steps are the same for all three. An opkg feed is a folder of packages with an index, served over HTTP, so no special server is needed.
-
-| Step | Where | Command |
+| | A real device | A vDevice |
 | --- | --- | --- |
-| 1. Build | Build host | The brick's own build; the packages land in one folder |
-| 2. Index the folder | Build host | `opkg-make-index . > Packages && gzip -kf Packages` |
-| 3. Serve the folder | Build host | `python3 -m http.server 8000` |
-| 4. Point the vDevice at it, once | vDevice | A line in `/etc/opkg/developer.conf`: `src/gz developer http://<build host>:8000` |
-| 5. Install | vDevice | `opkg update && opkg install <package>` |
+| Image it runs | That platform's developer image | The vDevice image |
+| Address | The device's address on the network | The virtual machine's address |
 
-A Yocto build does steps 1 and 2 itself: the packages are under `tmp/deploy/ipk`, and `bitbake package-index` writes the index.
-
-There are two ways to get a build on to the target. Both are needed, and both need a writable root on the target: overlayfs, or an NFS mount.
-
-| Way | Started from | What happens | Status |
-| --- | --- | --- | --- |
-| Pull | The vDevice | The target installs packages from the developer feed, as above | Standard opkg |
-| Push (sync) | The build host | One command copies everything the build needs to the target and installs it. The developer does not open the target first | Planned |
-
-A build of your own carries no gate result. It is for development on a vDevice, and is never picked into a wall. The full procedure is in the [developer guide](brick_model_developer_guide.md).
+Like every target a developer uses, a vDevice provides a writable root: overlayfs, or an NFS mount. The procedure is in the [developer guide](brick_model_developer_guide.md), and has no steps of its own for vDevice beyond starting the image.
 
 ## 4. Three uses
 

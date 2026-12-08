@@ -31,7 +31,7 @@ from p30_p33_test_strategy import title, write, caption, one_brick, lone_plate, 
 from p38_p41_vdevice import tower, LILAC, PALE, PURPLE  # noqa: E402
 from p42_p43_vdevice_hosts import box  # noqa: E402
 
-WALLS = (("purple", "vD"), ("blue", "v7"), ("red", "v5"))
+WALLS = (("green", "v3"), ("blue", "v7"), ("red", "v5"))
 STEPS = (("Build", "One brick", ("your change, from source,", "on your build host")),
          ("Test in a jig", "On the build host", ("the brick's own tests;", "no target needed")),
          ("Install", "On a working stack", ("pulled from your feed,", "or pushed from the host")),
