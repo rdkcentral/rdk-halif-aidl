@@ -77,8 +77,10 @@ def loop(path):
             o += one_brick(cx, 560, 22, "v1.4.1", 17, col="blue")
             o.append(tick(cx + 110, 470))
         caption(o, cx, 790, what, *lines)
-    o.append(text(1000, 1030, "L1 to L4 are engineering testing suites: code testing code. "
-                              "Only a released brick is picked into a wall.", 26, INK, "bold", anchor="middle"))
+    o.append(text(1000, 1008, "You run steps 2 to 5 many times, before any commit.", 26, INK, "bold",
+                  anchor="middle"))
+    o.append(text(1000, 1048, "L1 to L4 are engineering testing suites: code testing code. "
+                              "Only a released brick is picked into a wall.", 24, INK, anchor="middle"))
     write(path, o)
 
 

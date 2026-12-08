@@ -10,6 +10,8 @@
 
 A developer changes a brick, or several bricks together, proves each in a jig on the build host and again on a target, proves it with its layer and then the full stack, and releases it. Nothing else is rebuilt.
 
+Steps 2 to 5 are the developer's own testing. You run them many times, on your own build host and target, before any commit. A commit holds work that has already passed them.
+
 | Step | What you do | Works today |
 | --- | --- | --- |
 | 1. Build your bricks | Clone each at a tag, change it, build it on your build host. One brick or several, in one layer or across layers, with one clone for each layer | Yes |
@@ -135,7 +137,7 @@ A brick is tested on its own before it goes near a target. Its tests run in a **
 | Add a test first | For a fault, write the test that fails in the same way before you fix it. For a feature, write the test with it |
 | Extend the jig when it cannot show the fault | If the fault needs something the jig lacks, such as a neighbour's behaviour or a timing, add that to the jig, then write the test |
 
-Most of a developer's day is this loop: build, run in the jig, change, build again. It needs no target, no image and no network.
+Most of a developer's day is this loop: build, run in the jig, change, build again. It needs no target, no image and no network. Run it on every change, many times a day, and before any commit.
 
 The brick's tests are a package of their own, at the same version as the brick ([Test strategy in the Brick Model](brick_model_test_strategy.md)).
 
@@ -238,6 +240,8 @@ Reset the file system, remove the overlayfs layer, or reinstall the released ver
 
 The suites that ran in the jig run again on the target, and then the brick is tested with more and more around it. Each rung assumes the one before it passed.
 
+This ladder is run by the developer, many times, before any commit. It is not something that waits for a pull request or a gate.
+
 | Rung | Level | Where | What it shows |
 | --- | --- | --- | --- |
 | 1 | L1 to L3 | The jig, on the build host (step 2) | The brick works on its own |
@@ -247,6 +251,14 @@ The suites that ran in the jig run again on the target, and then the brick is te
 | 5 | L5 | The target, with the full stack | The end-to-end suite passes: the product does what its user expects |
 
 The jig rungs are the standard way to work. Nothing forces them on a developer, but putting a changed brick straight into a full stack without either is a waste of your time: a fault there is far harder to find, and the brick cannot be driven to its limits with a stack around it.
+
+| When | What you run |
+| --- | --- |
+| On every change | The jig on the build host (rung 1) |
+| When the change builds and passes there | The jig on the target (rung 2) |
+| Before any commit | Every rung the change can affect, as far up as the full stack |
+
+The gates run the same suites again after the commit. A gate confirms what the developer has already seen pass; it is not where a fault should first be found.
 
 A failure on any rung goes back to the jig. Reproduce it as a brick test before fixing it, so that it is checked for ever.
 
@@ -274,6 +286,7 @@ L5 is the end-to-end suite, run on a target with the full stack.
 
 | Step | Who | Done when |
 | --- | --- | --- |
+| Commit, once the tests in steps 2 to 5 pass for you | You | The commit holds tested work |
 | Open a pull request from your branch | You | Reviewed and merged |
 | Tag the source | The brick's team | The tag exists |
 | Build the brick and its tests from that tag, for each architecture | The team's release job | One brick package and one test package per architecture |
