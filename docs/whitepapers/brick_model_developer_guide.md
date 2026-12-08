@@ -62,10 +62,11 @@ Both ways of installing in section 4 need the writable file system. This is a re
 | --- | --- |
 | Clone at a tag | `git clone` the brick's repository and check out the released tag you are changing. Never start from an untagged commit |
 | Branch | `feature/<issue>-<synopsis>`, from an issue |
-| Build | The brick's own build. In a Yocto workspace: `bitbake <recipe>`; the packages are written under `tmp/deploy/ipk` |
+| Build | The brick's own build. In a Yocto workspace, point the recipe at your clone first, with `devtool modify <recipe> <path to your clone>` or `externalsrc`. A plain `bitbake <recipe>` builds the source the recipe names, not your clone. Then `bitbake <recipe>`; the packages are written under `tmp/deploy/ipk`, one folder per architecture |
+| Package version | Give each rebuild a new, higher package revision, for example by raising `PR` in the recipe. The target treats a package with the installed version as up to date (see step 4) |
 | Architectures | Build for the architecture of your target. A released brick is built for 32-bit Arm, 64-bit Arm and x86-64 |
 
-The HAL interface brick in this repository builds on its own:
+The HAL interface brick in this repository builds on its own. This is host-native development: it needs a toolchain for the build host, and it stages shared libraries and headers, not `.ipk` packages. To get a package for the target, build the brick's Yocto recipe as above.
 
 ```
 ./build_binder.sh
@@ -128,10 +129,10 @@ There are two ways: you pull from the target, or you push from the build host. U
 
 | Step | Where | Command |
 | --- | --- | --- |
-| Index the package folder | Build host | `opkg-make-index . > Packages && gzip -kf Packages` (a Yocto build: `bitbake package-index`) |
-| Serve the folder | Build host | `python3 -m http.server 8000` |
-| Point the target at it, once | Target | A line in `/etc/opkg/developer.conf`: `src/gz developer http://<build host>:8000` |
-| Install | Target | `opkg update && opkg install <package>` |
+| Index the package folders | Build host | A Yocto build: `bitbake package-index`. It writes a `Packages.gz` in each architecture folder under `tmp/deploy/ipk`. Elsewhere, run `opkg-make-index . > Packages && gzip -kf Packages` in each folder |
+| Serve the feed | Build host | `python3 -m http.server 8000`, run in `tmp/deploy/ipk` (the folder that holds the architecture folders) |
+| Point the target at it, once | Target | One line for each architecture folder the target needs, in `/etc/opkg/developer.conf`: `src/gz developer-<arch> http://<build host>:8000/<arch>` |
+| Install | Target | `opkg update && opkg install --force-reinstall <package>` |
 
 | Build host | Address to give the target |
 | --- | --- |
@@ -144,9 +145,9 @@ There are two ways: you pull from the target, or you push from the build host. U
 | Step | Command, on the build host |
 | --- | --- |
 | Copy the package | `scp <package>.ipk root@<target>:/tmp/` |
-| Install it | `ssh root@<target> opkg install /tmp/<package>.ipk` |
+| Install it | `ssh root@<target> opkg install --force-reinstall /tmp/<package>.ipk` |
 
-A single sync command that copies everything a build needs and installs it is planned.
+`--force-reinstall` is needed because a package with the installed version counts as up to date, and a plain install leaves the old files in place. It installs exactly the file or feed package you name. A new package revision (step 1) also makes it clear which build is on the target. A single sync command that copies everything a build needs and installs it is planned.
 
 ### Making the target run it
 
