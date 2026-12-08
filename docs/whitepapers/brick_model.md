@@ -27,7 +27,7 @@ The base and the gold section follow the RDK release cycle: RDK10, RDK11, RDK12.
 
 ![One middleware layer, one app layer, every product](images/brick-model/p8-reuse.png)
 
-Only the vendor wall differs between products. Middleware and app are the same release on all of them, down to the last byte.
+Only the vendor wall differs between products. Middleware and app are the same release on all of them. Where generic builds share an architecture and binary interface, they are the same binaries, down to the last byte. A 32-bit Arm, a 64-bit Arm and an x86-64 product each need their own build.
 
 One binary for every platform is a choice with a cost: it is built for the least capable chip in the range. Which parts of the stack are built once, and which are built for the SoC, is set out with both cases in [One binary or one per SoC](brick_model_build_choice.md).
 
@@ -111,7 +111,7 @@ The goal is to replace one feature, say HDMI-CEC, without a whole new release: i
 | --- | --- |
 | Is it ready? | Only bricks that passed their test have a version and reach the store. |
 | Will it work together? | Every wall passes its test before release; the product passes its test before it ships. |
-| One build for many devices? | Yes. One middleware wall and one app wall, reused on every product. Only the vendor wall differs. |
+| One build for many devices? | Yes, for generic builds that share an architecture and binary interface: one middleware wall and one app wall, reused on those products. Only the vendor wall differs. Each architecture needs its own build, and a brick may be built per SoC where a measured gain justifies it ([One binary or one per SoC](brick_model_build_choice.md)). |
 | Must we take the latest? | No. You can choose the previous, current or next version of each wall. |
 | What if the latest fails? | Fall back to the last working version. Something working always ships. |
 | Can we release on a fixed date? | A date is a target. The release goes when it passes, not because the date arrived. |
