@@ -21,7 +21,7 @@ Both cases are right about something. The choice is where each one applies.
 
 ## Options
 
-**A. Generic: one binary per architecture.** Every brick in the middleware and application walls is built once for each architecture (32-bit and 64-bit Arm) with common switches set to the least capable chip the RDK release supports. The same package is used on every platform.
+**A. Generic: one binary per architecture.** Every brick in the middleware and application walls is built once for each architecture (32-bit Arm, 64-bit Arm, and x86-64 for [vDevice](brick_model_vdevice.md)) with common switches set to the least capable chip the RDK release supports. The same package is used on every platform.
 
 **B. Bespoke: a build per SoC.** Every brick is built for each SoC with switches chosen for that chip. Each platform has its own packages and its own test results.
 
