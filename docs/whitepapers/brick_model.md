@@ -97,6 +97,8 @@ There is always a known-good fallback, so a failure never means choosing between
 
 A failure found at the wall gate or the product gate goes back to the brick's own tests before it is fixed: [Test strategy in the Brick Model](brick_model_test_strategy.md).
 
+The test suites themselves are proved on a vendor wall that runs on virtual hardware: [vDevice in the Brick Model](brick_model_vdevice.md).
+
 ## 6. Swapping one feature
 
 ![Transforming a legacy feature into a vertical](images/brick-model/p4-verticals.png)

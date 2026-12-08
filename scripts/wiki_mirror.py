@@ -53,6 +53,8 @@ PAGES = {
         "Whitepaper:-Test-strategy-in-the-Brick-Model-—-a-failure-becomes-a-brick-test",
     "docs/whitepapers/brick_model_build_choice.md":
         "Whitepaper:-One-binary-or-one-per-SoC-—-the-build-choice-in-the-Brick-Model",
+    "docs/whitepapers/brick_model_vdevice.md":
+        "Whitepaper:-vDevice-in-the-Brick-Model-—-a-vendor-wall-on-virtual-hardware",
 }
 
 # source folder, relative to the repository root -> folder in the wiki
