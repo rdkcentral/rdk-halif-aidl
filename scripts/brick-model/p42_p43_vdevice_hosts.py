@@ -89,7 +89,7 @@ def hosts(path):
 def workbench(path):
     o = list(HEAD)
     title(o, "Working on vDevice",
-          "A mock-up: the editor is connected to the vDevice, with a view of the target beside the code.")
+          "A mock-up: choose the image to load, and the editor connects to it with a view of the target beside the code.")
     x, y, w, h = 60, 192, 1880, 760
     o.append(box(x, y, w, h, "#ffffff", "#8a9099", rx=20, width=3))
     o.append('<path d="M%d,%d h%d" stroke="%s" stroke-width="2"/>' % (x, y + 56, w, EDGE))
@@ -121,17 +121,29 @@ def workbench(path):
 
     px = split + 40
     o.append(text(px, y + 100, "Target view: vDevice", 24, PURPLE, "bold"))
-    o.append(box(px, y + 124, 710, 400, DARK, "#11151d", rx=12))
+    o.append(box(px, y + 124, 710, 290, DARK, "#11151d", rx=12))
     for k, col in enumerate(("#4a8fe6", "#e8566b", "#4fb878", "#e0aa0e")):
-        o.append('<rect x="%d" y="%d" width="140" height="150" rx="10" fill="%s"/>'
-                 % (px + 40 + k * 160, y + 250, col))
-    o.append(text(px + 40, y + 200, "Home", 34, "#ffffff", "bold"))
-    o.append(text(px + 40, y + 460, "what the customer would see on the screen", 20, "#9aa5b5"))
-    rows = (("Vendor wall", "vDevice"), ("Middleware wall", "v7"), ("Application wall", "v5"),
+        o.append('<rect x="%d" y="%d" width="140" height="110" rx="10" fill="%s"/>'
+                 % (px + 40 + k * 160, y + 220, col))
+    o.append(text(px + 40, y + 190, "Home", 34, "#ffffff", "bold"))
+    o.append(text(px + 40, y + 384, "what the customer would see on the screen", 20, "#9aa5b5"))
+    o.append(text(px, y + 462, "Image to load", 23, MUTED, "bold"))
+    picks = (("vDevice image for the RDK release", "default", True),
+             ("An image from my build folder", "your own build", False))
+    for k, (name, note, on) in enumerate(picks):
+        by = y + 480 + k * 66
+        o.append(box(px, by, 710, 56, LILAC if on else "#ffffff", PURPLE if on else EDGE, rx=10))
+        o.append('<circle cx="%d" cy="%d" r="11" fill="#ffffff" stroke="%s" stroke-width="3"/>'
+                 % (px + 30, by + 28, PURPLE if on else "#8a9099"))
+        if on:
+            o.append('<circle cx="%d" cy="%d" r="5" fill="%s"/>' % (px + 30, by + 28, PURPLE))
+        o.append(text(px + 56, by + 36, name, 22, INK, "bold" if on else "normal"))
+        o.append(text(px + 690, by + 36, note, 19, MUTED, anchor="end"))
+    rows = (("Walls", "vendor vDevice, middleware v7, app v5"),
             ("Host", "local, or a shared ARM server"))
     for k, (a, b) in enumerate(rows):
-        o.append(text(px, y + 574 + k * 42, a, 23, MUTED))
-        o.append(text(px + 250, y + 574 + k * 42, b, 23, INK, "bold"))
+        o.append(text(px, y + 660 + k * 42, a, 23, MUTED))
+        o.append(text(px + 130, y + 660 + k * 42, b, 23, INK, "bold"))
     o.append(text(1000, 1030, "The same view whether the vDevice is local or remote. "
                               "A local one is faster.", 26, INK, "bold", anchor="middle"))
     write(path, o)
