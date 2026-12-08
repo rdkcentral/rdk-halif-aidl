@@ -8,11 +8,11 @@
 
 ![A developer's day with bricks](images/brick-model/p45-developer-loop.png)
 
-A developer changes one brick, proves it in a jig on the build host and again on a target, proves it with its layer and then the full stack, and releases it. Nothing else is rebuilt.
+A developer changes a brick, or several bricks together, proves each in a jig on the build host and again on a target, proves it with its layer and then the full stack, and releases it. Nothing else is rebuilt.
 
 | Step | What you do | Works today |
 | --- | --- | --- |
-| 1. Build one brick | Clone it at a tag, change it, build it on your build host | Yes |
+| 1. Build your bricks | Clone each at a tag, change it, build it on your build host. One brick or several, in one layer or across layers | Yes |
 | 2. Test it in a jig | Run the brick's own tests (L1 to L3) on the build host. No target is needed | Yes, where the brick has a jig |
 | 3. Take a working stack | Bring up a target running released walls, and note its address | In part: an image is built, not taken from a shelf |
 | 4. Install it on the target | Pull your changed brick from your own feed, or push it from the build host, then restart what you changed; a reboot is not normally needed. The target needs a writable file system | Yes, by hand. One sync command is planned |
@@ -56,7 +56,17 @@ A product's root file system is read-only, so a package cannot be installed on i
 
 Both ways of installing in section 4 need the writable file system. This is a requirement on every target a developer uses: real platforms and the vDevice alike. A developer image provides it; the image that ships to customers does not.
 
-## 1. Build one brick
+## 1. Build your bricks
+
+A change may be to one brick, or to several bricks together. Either is fine, and the bricks may be in different layers.
+
+| What you change | Example | What differs |
+| --- | --- | --- |
+| One brick | A fix inside one component | Nothing: this is the simplest case |
+| Several bricks in one layer | Two middleware components that change together | Build and install each. Test each in its own jig, then the group together (L4) |
+| Bricks across layers | A feature through the vendor, middleware and application layers: a column | Build and install each. Test each in its own jig, then the column from the top |
+
+The rest of this guide says "the brick". With several, do each step for each brick. They stay separate bricks: each has its own tests, its own version and its own release.
 
 | Step | Detail |
 | --- | --- |
