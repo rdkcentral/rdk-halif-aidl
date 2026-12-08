@@ -85,14 +85,14 @@ The steps are the same for all three. An opkg feed is a folder of packages with 
 
 A Yocto build does steps 1 and 2 itself: the packages are under `tmp/deploy/ipk`, and `bitbake package-index` writes the index.
 
-There are two ways to get a build on to the target. Both are needed.
+There are two ways to get a build on to the target. Both are needed, and both need a writable root on the target: overlayfs, or an NFS mount.
 
 | Way | Started from | What happens | Status |
 | --- | --- | --- | --- |
 | Pull | The vDevice | The target installs packages from the developer feed, as above | Standard opkg |
 | Push (sync) | The build host | One command copies everything the build needs to the target and installs it. The developer does not open the target first | Planned |
 
-A build of your own carries no gate result. It is for development on a vDevice, and is never picked into a wall.
+A build of your own carries no gate result. It is for development on a vDevice, and is never picked into a wall. The full procedure is in the [developer guide](brick_model_developer_guide.md).
 
 ## 4. Three uses
 

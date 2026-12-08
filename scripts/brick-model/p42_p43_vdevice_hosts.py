@@ -139,7 +139,7 @@ def workbench(path):
 def dev_feed(path):
     o = list(HEAD)
     title(o, "From your build to the vDevice",
-          "The build host serves its package folder as an opkg feed. The target already knows where it is.")
+          "Install from the target, or copy from the build host. Either way the target needs a writable root.")
     o.append(panel(60, 192, 760, 760, PALE))
     o.append(text(100, 254, "Build host", 32, weight="bold"))
     o.append(text(100, 292, "any one of these; the steps are the same", 23, MUTED))
@@ -154,21 +154,23 @@ def dev_feed(path):
     steps = ("1. Clone the code", "2. Build it: packages land in one folder", "3. Index the folder and serve it")
     for k, line in enumerate(steps):
         o.append(text(100, 740 + k * 44, line, 25, INK, "bold" if k == 2 else "normal"))
-    o += one_brick(1000, 470, 24, "my build", 19, col="yellow")
-    o.append('<path d="M840,572 H1150" stroke="%s" stroke-width="6"/>' % BLUE)
-    o.append('<path d="M1150,554 l34,18 l-34,18 z" fill="%s"/>' % BLUE)
-    o.append(text(1000, 622, "developer feed", 26, BLUE, "bold", anchor="middle"))
-    o.append(text(1000, 656, "opkg, over HTTP", 22, MUTED, anchor="middle"))
+    o += one_brick(1000, 400, 24, "my build", 19, col="yellow")
+    for y, hue, head_, sub in ((540, BLUE, "Pull", "the target installs from your feed"),
+                               (700, PURPLE, "Push", "the build host copies and installs")):
+        o.append('<path d="M840,%d H1150" stroke="%s" stroke-width="6"/>' % (y, hue))
+        o.append('<path d="M1150,%d l34,18 l-34,18 z" fill="%s"/>' % (y - 18, hue))
+        o.append(text(1000, y + 44, head_, 26, hue, "bold", anchor="middle"))
+        o.append(text(1000, y + 76, sub, 19, MUTED, anchor="middle"))
     o.append(panel(1180, 192, 760, 760, LILAC))
     o.append(text(1220, 254, "vDevice target", 32, weight="bold"))
-    o.append(text(1220, 292, "set up once with the address of your feed", 23, MUTED))
+    o.append(text(1220, 292, "needs a writable root: overlayfs, or an NFS mount", 23, MUTED))
     out, _ = tower(1500, 520, 26, WALLS)
     o += out
     o.append(box(1220, 700, 680, 210, DARK, "#11151d", rx=12))
     for k, (line, col) in enumerate((("vdevice:~# opkg update", "#e6e9ee"),
                                      ("vdevice:~# opkg install hdmi-cec", "#e6e9ee"),
                                      ("Installing hdmi-cec (1.4.1-r0) on root", "#9aa5b5"),
-                                     ("4. Open the target and install", "#6cc891"))):
+                                     ("4. Install: pull or push", "#6cc891"))):
         o.append(mono(1250, 752 + k * 42, line, 22, col))
     o.append(text(1000, 1030, "A build of your own carries no gate result: "
                               "it is for development, never for a wall.", 26, INK, "bold", anchor="middle"))

@@ -55,6 +55,8 @@ PAGES = {
         "Whitepaper:-One-binary-or-one-per-SoC-—-the-build-choice-in-the-Brick-Model",
     "docs/whitepapers/brick_model_vdevice.md":
         "Whitepaper:-vDevice-in-the-Brick-Model-—-a-vendor-wall-on-virtual-hardware",
+    "docs/whitepapers/brick_model_developer_guide.md":
+        "Developer-guide:-working-with-bricks",
 }
 
 # source folder, relative to the repository root -> folder in the wiki
