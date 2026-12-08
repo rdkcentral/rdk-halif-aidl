@@ -6,10 +6,12 @@ name: "Change class — label the PR"
 # the class in an artifact and this workflow, run on its completion with a
 # token that can label, applies it.
 #
-# Nothing from the pull request is checked out or run here. The artifact is
-# treated as untrusted: the PR number must be a number, the head it was
-# computed for must still be the PR's head, and only the change-class labels
-# can be added or removed.
+# Nothing from the pull request is checked out or run here; the script comes
+# from the default branch. The artifact is treated as untrusted and stale: the
+# PR number must be a number, the head it was computed for must still be the
+# PR's head, only change-class labels can be added or removed, and the live
+# labels are re-read before the edit so a Change Class Override or a higher
+# class set since the check always stands (scripts/apply_change_class.py).
 #
 # A label set with this token starts no other workflow, so the check does not
 # re-run; it already passed, saying which label it would apply. The heatmap is
@@ -31,6 +33,14 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
     steps:
+      # The default branch, never the pull request: only the trusted script.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts/apply_change_class.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: "Download the class"
         id: download
         continue-on-error: true
@@ -49,44 +59,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_HEAD: ${{ github.event.workflow_run.head_sha }}
           RESULT: ${{ runner.temp }}/change-class/result.json
-        run: |
-          python3 - <<'PY'
-          import json, os, re, subprocess, sys
-
-          ADD = {"Major Change", "Minor Change", "New Interface", "documentation", "scope:infrastructure"}
-          REMOVE = {"Major Change", "Breaking Change", "Minor Change"}
-
-          r = json.load(open(os.environ["RESULT"]))
-          pr, head, add = r.get("pr"), r.get("head"), r.get("add")
-          remove = r.get("remove") or []
-          if not isinstance(pr, int) or not re.fullmatch(r"[0-9a-f]{40}", str(head)):
-              sys.exit("malformed artifact")
-          if head != os.environ["RUN_HEAD"]:
-              sys.exit("artifact head %s is not the run's head" % head)
-          if not add:
-              print("#%d already carries its class" % pr)
-              sys.exit(0)
-          if add not in ADD or not set(remove) <= REMOVE or add in remove:
-              sys.exit("refusing labels: add %r remove %r" % (add, remove))
-
-          def gh(*args):
-              return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
-
-          now = json.loads(gh("pr", "view", str(pr), "--json", "headRefOid,labels,state"))
-          if now["state"] != "OPEN" or now["headRefOid"] != head:
-              print("#%d moved on since the check; its next run labels it" % pr)
-              sys.exit(0)
-          have = {l["name"] for l in now["labels"]}
-          if add in have:
-              sys.exit(0)
-          args = ["pr", "edit", str(pr), "--add-label", add]
-          for l in remove:
-              if l in have:
-                  args += ["--remove-label", l]
-          gh(*args)
-          print("#%d labelled %s%s" % (pr, add, (", replacing " + ", ".join(remove)) if remove else ""))
-          open(os.environ["GITHUB_OUTPUT"], "a").write("labelled=1\n")
-          PY
+        run: python3 scripts/apply_change_class.py
 
       - name: "Refresh the release heatmap"
         if: steps.label.outputs.labelled == '1'

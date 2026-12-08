@@ -42,6 +42,7 @@ def _load(name):
 
 pie = _load("project_interface_effect")
 pcc = _load("pr_change_class")
+acc = _load("apply_change_class")
 
 
 class ProjectInterfaceEffect(unittest.TestCase):
@@ -95,6 +96,25 @@ class PrChangeClass(unittest.TestCase):
     def test_override_is_not_a_change_class(self):
         self.assertEqual(pcc.label_class("Change Class Override,Minor Change"), ("minor", True))
         self.assertEqual(pcc.label_class(pcc.OVERRIDE), ("minor", False))
+
+
+class ApplyLive(unittest.TestCase):
+    """The labeller re-reads the live labels before it edits (#1105)."""
+
+    def test_override_added_since_the_check_stands(self):
+        self.assertEqual(acc.decide("Major Change", ["Minor Change"], {"Minor Change", acc.OVERRIDE})[0], [])
+        self.assertTrue(acc.decide("Major Change", [], {acc.OVERRIDE})[1])
+
+    def test_a_request_cannot_lower_a_maintainers_class(self):
+        self.assertTrue(acc.decide("documentation", ["Major Change"], {"Major Change"})[1])
+        self.assertTrue(acc.decide("Minor Change", [], {"Major Change"})[1])
+
+    def test_a_raise_replaces_only_live_lower_labels(self):
+        self.assertEqual(acc.decide("Major Change", ["Minor Change"], {"Minor Change"}), (["Minor Change"], None))
+        self.assertEqual(acc.decide("Major Change", ["Minor Change"], {"bug"}), ([], None))
+
+    def test_already_labelled_is_left_alone(self):
+        self.assertTrue(acc.decide("documentation", [], {"documentation"})[1])
 
 
 if __name__ == "__main__":
