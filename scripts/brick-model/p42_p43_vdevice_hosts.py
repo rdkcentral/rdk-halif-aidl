@@ -19,8 +19,9 @@
 # */
 
 """Draw the mock-ups of where vDevice runs, for the vDevice page of the Brick
-Model: p42-vdevice-hosts, p43-vdevice-workbench and p44-vdevice-dev-feed. Writes SVGs into the
-directory given; render each at 2000 x 1120."""
+Model (p42-vdevice-hosts, p43-vdevice-workbench), and the install picture of
+the developer guide (p44-developer-install). Writes SVGs into the directory
+given; render each at 2000 x 1120."""
 import os
 import sys
 
@@ -138,13 +139,13 @@ def workbench(path):
 
 def dev_feed(path):
     o = list(HEAD)
-    title(o, "From your build to the vDevice",
+    title(o, "From your build to the target",
           "Install from the target, or copy from the build host. Either way the target needs a writable root.")
     o.append(panel(60, 192, 760, 760, PALE))
     o.append(text(100, 254, "Build host", 32, weight="bold"))
     o.append(text(100, 292, "any one of these; the steps are the same", 23, MUTED))
-    hosts_ = (("The same machine as the vDevice", "a folder on your own machine"),
-              ("Another virtual machine", "a build machine beside the vDevice"),
+    hosts_ = (("Your own machine", "a folder on the machine you work at"),
+              ("Another virtual machine", "a build machine of your own"),
               ("Another machine on the network", "a build server, or a colleague's machine"))
     for k, (head_, sub) in enumerate(hosts_):
         y = 330 + k * 120
@@ -161,14 +162,14 @@ def dev_feed(path):
         o.append('<path d="M1150,%d l34,18 l-34,18 z" fill="%s"/>' % (y - 18, hue))
         o.append(text(1000, y + 44, head_, 26, hue, "bold", anchor="middle"))
         o.append(text(1000, y + 76, sub, 19, MUTED, anchor="middle"))
-    o.append(panel(1180, 192, 760, 760, LILAC))
-    o.append(text(1220, 254, "vDevice target", 32, weight="bold"))
-    o.append(text(1220, 292, "needs a writable root: overlayfs, or an NFS mount", 23, MUTED))
-    out, _ = tower(1500, 520, 26, WALLS)
+    o.append(panel(1180, 192, 760, 760, PALE))
+    o.append(text(1220, 254, "Target", 32, weight="bold"))
+    o.append(text(1220, 292, "a real device or a vDevice; the steps are the same", 23, MUTED))
+    out, _ = tower(1500, 520, 26, (("green", "v3"), ("blue", "v7"), ("red", "v5")))
     o += out
     o.append(box(1220, 700, 680, 210, DARK, "#11151d", rx=12))
-    for k, (line, col) in enumerate((("vdevice:~# opkg update", "#e6e9ee"),
-                                     ("vdevice:~# opkg install hdmi-cec", "#e6e9ee"),
+    for k, (line, col) in enumerate((("target:~# opkg update", "#e6e9ee"),
+                                     ("target:~# opkg install hdmi-cec", "#e6e9ee"),
                                      ("Installing hdmi-cec (1.4.1-r0) on root", "#9aa5b5"),
                                      ("4. Install: pull or push", "#6cc891"))):
         o.append(mono(1250, 752 + k * 42, line, 22, col))
@@ -181,4 +182,4 @@ if __name__ == "__main__":
     out = sys.argv[1]
     hosts(os.path.join(out, "p42-vdevice-hosts.svg"))
     workbench(os.path.join(out, "p43-vdevice-workbench.svg"))
-    dev_feed(os.path.join(out, "p44-vdevice-dev-feed.svg"))
+    dev_feed(os.path.join(out, "p44-developer-install.svg"))

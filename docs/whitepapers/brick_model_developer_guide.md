@@ -2,7 +2,7 @@
 
 *What a developer does, day to day, in the Brick Model.*
 
-*It uses the words of [The Brick Model](brick_model.md): brick, wall, gate, store, shelf and pick list. The target in every example is a [vDevice](brick_model_vdevice.md); a real device is used in the same way.*
+*It uses the words of [The Brick Model](brick_model.md): brick, wall, gate, store, shelf and pick list. The target is any device that runs the stack: a real device, or a [vDevice](brick_model_vdevice.md). The way of working is the same on all of them.*
 
 ## Summary
 
@@ -14,22 +14,34 @@ A developer changes one brick, proves it in a jig on the build host, proves it a
 | --- | --- | --- |
 | 1. Build one brick | Clone it at a tag, change it, build it on your build host | Yes |
 | 2. Test it in a jig | Run the brick's own tests on the build host. No target is needed | Yes, where the brick has a jig |
-| 3. Take a working stack | Start a vDevice built from released walls | In part: the vDevice image is built, not taken from a shelf |
+| 3. Take a working stack | Bring up a target running released walls, and note its address | In part: an image is built, not taken from a shelf |
 | 4. Install it on the target | Pull it from your own feed, or push it from the build host. The target needs a writable root: overlayfs or an NFS mount | Yes, by hand. One sync command is planned |
 | 5. Test it with the stack | Run the layer test on the target | In part: test packages are not yet published |
 | 6. Release it | Tag, pass the brick gate, store the brick and its tests | In part: there is no shared store yet |
 | 7. Ask for it to be picked | Tell the Layer Release Manager the new version | Yes |
 
-The commands in this guide are standard for the tools they use. They have not yet been run end to end on a vDevice; where a step is planned and not built, the guide says so.
+The commands in this guide are standard for the tools they use. They have not yet been run end to end on a target; where a step is planned and not built, the guide says so.
 
 ## What you need
 
 | Thing | Detail |
 | --- | --- |
 | A build host | A Linux machine: your own, another virtual machine, or a machine on the network |
-| A target, from step 3 | A vDevice, or a real device. Either is a Linux box you connect to with SSH. Steps 1 and 2 need none |
+| A target, from step 3 | A real device, or a vDevice. Each is a Linux box you connect to with SSH. Steps 1 and 2 need none |
 | A writable root on the target | overlayfs over the read-only root, or the root mounted over NFS. See below |
-| Access | The brick's repository, and the vDevice manifest repository (members of `rdkcentral`) |
+| Access | The brick's repository, and the manifest repository for your target's image |
+
+### One way of working, whatever the target
+
+A vDevice is one more target. The development environment does not change with the target: the build host, the build, the jig, the feed, the install commands and the tests are the same.
+
+| | A real device | A vDevice |
+| --- | --- | --- |
+| Image it runs | That platform's developer image | The vDevice image |
+| Address | The device's address on the network | The virtual machine's address |
+| Everything else in this guide | The same | The same |
+
+In the commands below, `<target>` is that address. Nothing else in a command depends on which target it is.
 
 ### What the target must provide
 
@@ -40,7 +52,7 @@ A product's root file system is read-only, so a package cannot be installed on i
 | overlayfs | A writable layer is laid over the read-only root. Installed packages go into the layer; the root underneath is untouched, and removing the layer puts the target back | A target that stands alone |
 | NFS mount | The target mounts its root, or the folders being worked on, from the build host over the network. A build is on the target as soon as it is written | A target on the same network as the build host |
 
-Both ways of installing in section 4 need one of them. This is a requirement on every target a developer uses: the vDevice, and real platforms too. A real platform's developer image is to support overlayfs or an NFS mount; the image that ships to customers does not.
+Both ways of installing in section 4 need one of them. This is a requirement on every target a developer uses: real platforms and the vDevice alike. A developer image is to support overlayfs or an NFS mount; the image that ships to customers does not.
 
 ## 1. Build one brick
 
@@ -49,7 +61,7 @@ Both ways of installing in section 4 need one of them. This is a requirement on 
 | Clone at a tag | `git clone` the brick's repository and check out the released tag you are changing. Never start from an untagged commit |
 | Branch | `feature/<issue>-<synopsis>`, from an issue |
 | Build | The brick's own build. In a Yocto workspace: `bitbake <recipe>`; the packages are written under `tmp/deploy/ipk` |
-| Architectures | Build for the architecture of your target: x86-64 for a vDevice today. A released brick is built for 32-bit Arm, 64-bit Arm and x86-64 |
+| Architectures | Build for the architecture of your target. A released brick is built for 32-bit Arm, 64-bit Arm and x86-64 |
 
 The HAL interface brick in this repository builds on its own:
 
@@ -75,21 +87,31 @@ The brick's tests are a package of their own, at the same version as the brick (
 
 ## 3. Take a working stack
 
-A target is needed only once the brick passes in its jig. The aim is a running target that you did not have to build. Today the vDevice vendor wall is built from its manifest; taking finished walls from a shelf is planned.
+A target is needed only once the brick passes in its jig. The aim is a running target that you did not have to build: an image of released walls, started, at an address you can reach.
+
+| Step | A real device | A vDevice |
+| --- | --- | --- |
+| Get the image | The platform's developer image | The vDevice image |
+| Start it | Write the image to the device and start the device | Start the image in a virtual machine |
+| Note its address | The device's address on the network | The virtual machine's address |
+| Connect | `ssh root@<target>` | `ssh root@<target>` |
+
+Once connected, the target is a Linux box. Everything below is typed on the build host or in that terminal, and is the same for every target.
+
+Taking a finished image from a shelf is planned. Today an image is built from its manifest. For the vDevice:
 
 | Step | Command |
 | --- | --- |
 | Fetch the layers at their pinned versions | `repo init -b develop -m vdevice.xml -u <vDevice manifest repository>` then `repo sync` |
 | Set up the build | `MACHINE=vdevice_x86-64 source scripts/setup-environment` |
 | Build the image | `bitbake vdevice-vendor-image` |
-| Start the vDevice | Start the image in QEMU, as the manifest's README describes, with an SSH port forwarded |
-| Connect | `ssh root@127.0.0.1 -p 5522` |
+| Start it | Start the image in QEMU, as the manifest's README describes |
 
-Once connected, the vDevice is a Linux box. Everything below is typed on the build host or in that terminal.
+A vDevice started on your own machine with a forwarded SSH port is reached at `127.0.0.1` on that port: add `-p <port>` to `ssh` and `-P <port>` to `scp`.
 
 ## 4. Install it on the target
 
-![From your build to the vDevice](images/brick-model/p44-vdevice-dev-feed.png)
+![From your build to the target](images/brick-model/p44-developer-install.png)
 
 There are two ways: install from the target, or copy from the build host. Use whichever suits the change. Both need the writable root described above.
 
@@ -104,22 +126,22 @@ There are two ways: install from the target, or copy from the build host. Use wh
 
 | Build host | Address to give the target |
 | --- | --- |
-| The same machine as the vDevice | The gateway address of the virtual machine's network. With QEMU user networking it ends in `.2`, for example `10.0.2.2` |
-| Another virtual machine | That machine's address |
 | Another machine on the network | That machine's address |
+| Another virtual machine | That machine's address |
+| The machine a vDevice runs on | The gateway address of the virtual machine's network. With QEMU user networking it ends in `.2`, for example `10.0.2.2` |
 
 ### Push: the build host installs on the target
 
 | Step | Command, on the build host |
 | --- | --- |
-| Copy the package | `scp -P 5522 <package>.ipk root@127.0.0.1:/tmp/` |
-| Install it | `ssh -p 5522 root@127.0.0.1 opkg install /tmp/<package>.ipk` |
+| Copy the package | `scp <package>.ipk root@<target>:/tmp/` |
+| Install it | `ssh root@<target> opkg install /tmp/<package>.ipk` |
 
 A single sync command that copies everything a build needs and installs it is planned.
 
 ### Putting the target back
 
-Remove the overlayfs layer, reinstall the released version of the brick, or start the vDevice again from its image. A target that holds a build of your own is not a released stack, and its test results count for nothing at a gate.
+Remove the overlayfs layer, reinstall the released version of the brick, or start the target again from its image. A target that holds a build of your own is not a released stack, and its test results count for nothing at a gate.
 
 ## 5. Test it with the stack
 
@@ -145,7 +167,7 @@ Test packages are not yet published to a shared feed. Until they are, build the 
 
 A released brick is never rebuilt. A further change is a new version.
 
-There is no shared store yet: the vDevice feed address is not set. Until it is, a release ends at the tag.
+There is no shared store yet: the address of the release feed is not set. Until it is, a release ends at the tag.
 
 ## 7. Ask for it to be picked
 
