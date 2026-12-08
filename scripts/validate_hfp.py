@@ -26,7 +26,7 @@ one, fills in its own values, and runs this to check the result:
     python3 scripts/validate_hfp.py my-platform/hfp-deviceinfo.yaml
 
 The component is read from the file's top-level key, and its schema is
-<component>/current/hfp-<component>.schema.json in this repository unless
+<component>/current/hfp-<component>.schema.yaml in this repository unless
 --schema names another. For deviceinfo, each value must also match its own
 pattern and the general regex its PropertyType gives in PropertyType.aidl.
 
@@ -34,7 +34,6 @@ Exit status: 0 valid, 1 invalid, 2 the file or its schema cannot be read.
 Needs PyYAML and jsonschema (apt: python3-yaml python3-jsonschema).
 """
 import argparse
-import json
 import os
 import re
 import sys
@@ -56,7 +55,7 @@ def property_type_regexes(root=ROOT):
 
 
 def schema_for(component, root=ROOT):
-    return os.path.join(root, component, "current", "hfp-%s.schema.json" % component)
+    return os.path.join(root, component, "current", "hfp-%s.schema.yaml" % component)
 
 
 def problems(hfp, schema, root=ROOT):
@@ -94,7 +93,7 @@ def main(argv=None):
                 hfp = yaml.safe_load(f)
             component = next(iter(hfp))
             with open(args.schema or schema_for(component), encoding="utf-8") as f:
-                schema = json.load(f)
+                schema = yaml.safe_load(f)
         except (OSError, ValueError, yaml.YAMLError, StopIteration, TypeError) as e:
             print("%s: cannot read: %s" % (path, e), file=sys.stderr)
             status = max(status, 2)

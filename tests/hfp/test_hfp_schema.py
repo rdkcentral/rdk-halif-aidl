@@ -19,7 +19,7 @@
 
 Every HAL Feature Profile with a schema beside it is valid against it.
 
-For each */current/hfp-<name>.schema.json, the hfp-<name>.yaml next to it is
+For each */current/hfp-<name>.schema.yaml, the hfp-<name>.yaml next to it is
 validated. For deviceinfo, each example value must also match its own
 pattern and the general regex its PropertyType gives in PropertyType.aidl,
 so the profile, the AIDL and VTS share one rule.
@@ -43,7 +43,7 @@ DEVICEINFO = os.path.join(ROOT, "deviceinfo", "current")
 
 def _load(path):
     with open(path, encoding="utf-8") as f:
-        return yaml.safe_load(f) if path.endswith(".yaml") else __import__("json").load(f)
+        return yaml.safe_load(f)
 
 
 def _type_regexes():
@@ -52,10 +52,10 @@ def _type_regexes():
 
 class EveryProfileMatchesItsSchema(unittest.TestCase):
     def test_profiles(self):
-        schemas = glob.glob(os.path.join(ROOT, "*", "current", "hfp-*.schema.json"))
+        schemas = glob.glob(os.path.join(ROOT, "*", "current", "hfp-*.schema.yaml"))
         self.assertTrue(schemas, "no HFP schema found")
         for schema_path in schemas:
-            hfp = schema_path.replace(".schema.json", ".yaml")
+            hfp = schema_path.replace(".schema.yaml", ".yaml")
             with self.subTest(hfp=os.path.relpath(hfp, ROOT)):
                 schema = _load(schema_path)
                 jsonschema.Draft202012Validator.check_schema(schema)
@@ -65,7 +65,7 @@ class EveryProfileMatchesItsSchema(unittest.TestCase):
 
 class DeviceInfo(unittest.TestCase):
     def setUp(self):
-        self.schema = _load(os.path.join(DEVICEINFO, "hfp-deviceinfo.schema.json"))
+        self.schema = _load(os.path.join(DEVICEINFO, "hfp-deviceinfo.schema.yaml"))
         self.hfp = _load(os.path.join(DEVICEINFO, "hfp-deviceinfo.yaml"))
         self.types = _type_regexes()
 
