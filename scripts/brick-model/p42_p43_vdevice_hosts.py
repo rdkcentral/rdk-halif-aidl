@@ -89,7 +89,7 @@ def hosts(path):
 def workbench(path):
     o = list(HEAD)
     title(o, "Working on vDevice",
-          "A mock-up: choose the image to load, and the editor connects to it with a view of the target beside the code.")
+          "A mock-up: choose the base kernel image, and the editor connects to it with a view of the target beside the code.")
     x, y, w, h = 60, 192, 1880, 760
     o.append(box(x, y, w, h, "#ffffff", "#8a9099", rx=20, width=3))
     o.append('<path d="M%d,%d h%d" stroke="%s" stroke-width="2"/>' % (x, y + 56, w, EDGE))
@@ -127,9 +127,9 @@ def workbench(path):
                  % (px + 40 + k * 160, y + 220, col))
     o.append(text(px + 40, y + 190, "Home", 34, "#ffffff", "bold"))
     o.append(text(px + 40, y + 384, "what the customer would see on the screen", 20, "#9aa5b5"))
-    o.append(text(px, y + 462, "Image to load", 23, MUTED, "bold"))
-    picks = (("vDevice image for the RDK release", "default", True),
-             ("An image from my build folder", "your own build", False))
+    o.append(text(px, y + 462, "Base kernel image", 23, MUTED, "bold"))
+    picks = (("vDevice, for RDK release", "", True),
+             ("From my build folder", "your own build", False))
     for k, (name, note, on) in enumerate(picks):
         by = y + 480 + k * 66
         o.append(box(px, by, 710, 56, LILAC if on else "#ffffff", PURPLE if on else EDGE, rx=10))
@@ -138,7 +138,12 @@ def workbench(path):
         if on:
             o.append('<circle cx="%d" cy="%d" r="5" fill="%s"/>' % (px + 30, by + 28, PURPLE))
         o.append(text(px + 56, by + 36, name, 22, INK, "bold" if on else "normal"))
-        o.append(text(px + 690, by + 36, note, 19, MUTED, anchor="end"))
+        if on:
+            o.append(box(px + 400, by + 9, 290, 38, "#ffffff", PURPLE, rx=8, width=2))
+            o.append(text(px + 416, by + 35, "current (default)", 20, INK))
+            o.append('<path d="M%d,%d l16,0 l-8,10 z" fill="%s"/>' % (px + 660, by + 23, PURPLE))
+        else:
+            o.append(text(px + 690, by + 36, note, 19, MUTED, anchor="end"))
     rows = (("Walls", "vendor vDevice, middleware v7, app v5"),
             ("Host", "local, or a shared ARM server"))
     for k, (a, b) in enumerate(rows):
