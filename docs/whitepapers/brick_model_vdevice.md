@@ -24,17 +24,21 @@ Driven by a hardware profile, vDevice **emulates a specific platform**. The midd
 
 Only the bottom wall changes. The HAL contract, and every wall above it, stays the same.
 
-## 2. x86 today, ARM as the target
+## 2. x86 is one more architecture
 
-![On ARM, only the vendor wall changes](images/brick-model/p39-vdevice-x86-arm.png)
+![x86 is one more architecture](images/brick-model/p39-vdevice-architectures.png)
 
-| Wall | Today (x86) | Target (ARM) |
+vDevice runs on x86-64. That is not a special case: a brick is built once for each architecture it is needed on, and x86-64 is one of them.
+
+| Architecture | Used by | Where the packages come from |
 | --- | --- | --- |
-| Application | Rebuilt for x86 from the same source | The same shelved wall a real device uses |
-| Middleware | Rebuilt for x86 from the same source | The same shelved wall a real device uses |
-| Vendor | vDevice | vDevice, the only wall that changes |
+| 32-bit Arm | Real products | The store, built once from the brick's tag |
+| 64-bit Arm | Real products | The store, built once from the brick's tag |
+| x86-64 | vDevice | The store, built once from the brick's tag |
 
-On x86 the Brick Model's build-once rule cannot hold for the walls above, because they are built again for a different architecture. ARM restores it: the middleware and application walls come off the shelf as they are.
+vDevice works in the same way as every other build. Its middleware and application walls are taken from the store and the shelf at a fixed version; nothing is rebuilt for it. Building every brick for all three architectures also means every brick can be tested on all of them.
+
+A developer may still build for x86-64 locally. As with any local build, it carries no gate result.
 
 ## 3. Three uses
 

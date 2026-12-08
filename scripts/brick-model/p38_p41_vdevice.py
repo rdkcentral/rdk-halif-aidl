@@ -19,7 +19,7 @@
 # */
 
 """Draw the pictures for the vDevice page of the Brick Model:
-p38-vdevice-vendor-wall, p39-vdevice-x86-arm, p40-vdevice-column and
+p38-vdevice-vendor-wall, p39-vdevice-architectures, p40-vdevice-column and
 p41-vdevice-three-uses. Writes SVGs into the directory given; render each at
 2000 x 1120."""
 import os
@@ -101,35 +101,29 @@ def vendor_wall(path):
     write(path, o)
 
 
-def x86_arm(path):
+def architectures(path):
     o = list(HEAD)
-    title(o, "On ARM, only the vendor wall changes",
-          "On x86 today every wall is rebuilt. On ARM the walls above come straight off the shelf.")
-    sides = ((60, 1, "Today: x86 virtual hardware", CREAM, GOLD,
-              (("rebuilt for x86",), ("rebuilt for x86",), ("the virtual vendor wall",)),
-              "Same source, separate builds:", "the build-once rule cannot hold yet", False),
-             (1040, 2, "Target: ARM virtual hardware", "#f1f5fc", BLUE,
-              (("the shelved wall", "real devices use"), ("the shelved wall", "real devices use"),
-               ("the only wall that changes",)),
-              "Packed, not rebuilt:", "the build-once rule holds", True))
-    names = (("Application wall v5", RED), ("Middleware wall v7", BLUE), ("vDevice vendor wall", PURPLE))
-    for x, n, big, fill, hue, notes, foot, foot2, ok in sides:
-        o.append(panel(x, 192, 900, 760, fill))
-        head(o, x, n, None, big, hue)
-        out, _ = tower(x + 215, 560, 30, (("purple", "vD"), ("blue", "v7"), ("red", "v5")))
+    title(o, "x86 is one more architecture",
+          "A brick is built once for each architecture. vDevice takes the x86-64 packages, like any other product.")
+    cols = (("Product A", "32-bit Arm", "arm 32", "green", "v3", PALE),
+            ("Product B", "64-bit Arm", "arm 64", "green", "v4", PALE),
+            ("vDevice", "x86-64", "x86-64", "purple", "vD", LILAC))
+    for x, (name, arch, label, col, wall, fill) in zip(X3, cols):
+        cx = x + 300
+        o.append(panel(x, 192, 600, 760, fill))
+        o.append(text(cx, 256, name, 36, weight="bold", anchor="middle"))
+        o.append(text(cx, 296, arch, 23, MUTED, anchor="middle"))
+        g = Iso(cx - 1.73 * 26 - 40, 350, 26)
+        g.brick(0, 0, 0, 6, 2, 1.0, "blue")
+        g.face_text(0.3, 2, 0.3, label, 20)
+        o += g.out
+        o.append(tick(cx + 150, 372))
+        o.append(arrow(cx - 40, 500, cx - 40, 548))
+        out, _ = tower(cx - 40, 690, 26, ((col, wall), ("blue", "v7"), ("red", "v5")))
         o += out
-        for m, ((name, ink), lines) in enumerate(zip(names, notes)):
-            y = 360 + m * 130
-            o.append(text(x + 450, y, name, 27, ink, "bold"))
-            for k, s in enumerate(lines):
-                o.append(text(x + 450, y + 36 + k * 30, s, 23, MUTED))
-        if ok:
-            o.append(tick(x + 78, 862))
-        o.append(text(x + 110 if ok else x + 60, 858, foot, 27, weight="bold"))
-        o.append(text(x + 110 if ok else x + 60, 894, foot2, 24, MUTED))
-    o.append(arrow(968, 572, 1030, 572))
-    o.append(text(1000, 1030, "vDevice is the same vendor wall in both. Moving to ARM hosts "
-                              "lets the walls above come off the shelf.", 26, INK, "bold", anchor="middle"))
+        caption(o, cx, 880, "Middleware v7 for " + arch, "built once, taken from the store", col=BLUE)
+    o.append(text(1000, 1030, "One source tag, one build for each architecture. "
+                              "Nothing is rebuilt for vDevice.", 26, INK, "bold", anchor="middle"))
     write(path, o)
 
 
@@ -203,6 +197,6 @@ def three_uses(path):
 if __name__ == "__main__":
     out = sys.argv[1]
     vendor_wall(os.path.join(out, "p38-vdevice-vendor-wall.svg"))
-    x86_arm(os.path.join(out, "p39-vdevice-x86-arm.svg"))
+    architectures(os.path.join(out, "p39-vdevice-architectures.svg"))
     column(os.path.join(out, "p40-vdevice-column.svg"))
     three_uses(os.path.join(out, "p41-vdevice-three-uses.svg"))
