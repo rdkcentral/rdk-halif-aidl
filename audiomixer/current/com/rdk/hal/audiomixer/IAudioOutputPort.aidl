@@ -197,6 +197,8 @@ interface IAudioOutputPort {
      */
     @nullable ActiveOutputFormat getActiveOutputFormat();
 
+
+    /**
      * Reads metrics, latched at one instant.
      *
      * Callable in any state. The values returned are those of this resource

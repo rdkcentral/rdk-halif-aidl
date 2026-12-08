@@ -110,6 +110,8 @@ parcelable OutputPortCapabilities {
      */
     boolean supportsDolbyAtmos;
 
+
+    /**
      * The metrics this resource instance serves through getMetrics(), as
      * listed under metrics.supported in the HAL Feature Profile. getMetric()
      * throws EX_UNSUPPORTED_OPERATION for any other member.
