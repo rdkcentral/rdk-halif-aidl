@@ -258,7 +258,7 @@ sequenceDiagram
 |-----------|------|----------|
 |`VSI.<COMPONENT>.1`|L4 system interface test / manual procedure / inspection|Test name or location|
 
-## Product Customization
+## Product Customisation
 
 > What a product may legitimately vary — device counts, supported modes, tunables — and how a consumer discovers the variation at runtime rather than assuming it.
 
