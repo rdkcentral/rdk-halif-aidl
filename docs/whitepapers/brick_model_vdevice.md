@@ -12,6 +12,7 @@ vDevice is a vendor wall. It is not a way to bring up the middleware wall, and t
 | --- | --- |
 | Middleware wall bring-up and vDevice are separate things | They meet only when vDevice is used to test a column during the middleware transformation |
 | The old middleware wall cannot be run on vDevice and then turned into the new one | vDevice carries no legacy bricks |
+| vDevice is a Linux box a developer connects to | It runs on x86-64 today; shared ARM servers and Apple silicon are planned |
 | vDevice has three uses | Proving the VTS now, clean columns during transformation, and testing new walls without hardware afterwards |
 
 ## 1. What vDevice is
@@ -40,7 +41,21 @@ vDevice works in the same way as every other build. Its middleware and applicati
 
 A developer may still build for x86-64 locally. As with any local build, it carries no gate result.
 
-## 3. Three uses
+## 3. Where vDevice runs
+
+vDevice is a Linux box. A developer connects to it, opens a terminal and types commands, as on a real device.
+
+| Host | Architecture | Status | What runs on it |
+| --- | --- | --- | --- |
+| A developer's x86-64 machine | x86-64 | Today | The x86-64 packages |
+| A shared ARM virtual machine server | Arm | Planned | The Arm packages a real device uses. Each developer builds and runs a virtual machine of their own |
+| A developer's Apple silicon machine | Arm | Planned | The same Arm packages, in a local virtual machine |
+
+On an ARM host the code under test is the real code: the same packages that go into a product. A local host is faster than a remote one; the way of working is the same on both.
+
+The intended way of working is an editor (VS Code) connected to the vDevice, with a view of the target beside the code, whether the vDevice is local or remote.
+
+## 4. Three uses
 
 ![One vendor wall, three uses](images/brick-model/p41-vdevice-three-uses.png)
 
