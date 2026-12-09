@@ -41,8 +41,7 @@ import com.rdk.hal.hdmioutput.VIC;
  *  @author    Gerald Weatherup
  */
 @VintfStability
-parcelable ActiveOutputFormat
-{
+parcelable ActiveOutputFormat {
     /** Video mode on the wire. Never VIC0_UNAVAILABLE. */
     VIC vic;
 
