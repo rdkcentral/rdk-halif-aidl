@@ -31,8 +31,7 @@ import com.rdk.hal.audiomixer.PropertyValue;
  * @brief Audio Mixer HAL interface.
  *
  * Exposes all mixer functions for the identified resource,
- * including audio routing, output port enumeration, and audio
- * quality (AQ) processor management. Supports both secure and
+ * including audio routing and output port enumeration. Supports both secure and
  * non-secure audio paths. Each instance represents a single mixer.
  *
  * @author    Luc Kennedy-Lamb
@@ -45,21 +44,24 @@ interface IAudioMixer {
     /**
      * @brief Mixer resource IDs.
      *
-     * MIXER_SYSTEM is always present; additional IDs are vendor/platform defined.
+     * MIXER_SYSTEM (mixer 0) is the system mixer and is always present: it
+     * mixes the audio the device presents on its main outputs. Each further
+     * mixer serves a separate output, such as associated audio on
+     * headphones; which further IDs exist is vendor/platform defined.
      */
     @Backing(type = "int")
     enum Id {
-        /** The system mixer. Always present. */
+        /** The system mixer (mixer 0). Always present. */
         MIXER_SYSTEM = 0,
-        /** Mixer 1. Vendor/platform defined. */
+        /** Mixer 1. Serves an output separate from the system mixer's. Vendor/platform defined. */
         MIX1 = 1,
-        /** Mixer 2. Vendor/platform defined. */
+        /** Mixer 2. Serves an output separate from the system mixer's. Vendor/platform defined. */
         MIX2 = 2,
-        /** Mixer 3. Vendor/platform defined. */
+        /** Mixer 3. Serves an output separate from the system mixer's. Vendor/platform defined. */
         MIX3 = 3,
-        /** Mixer 4. Vendor/platform defined. */
+        /** Mixer 4. Serves an output separate from the system mixer's. Vendor/platform defined. */
         MIX4 = 4,
-        /** Mixer 5. Vendor/platform defined. */
+        /** Mixer 5. Serves an output separate from the system mixer's. Vendor/platform defined. */
         MIX5 = 5
     }
 
@@ -209,7 +211,9 @@ interface IAudioMixer {
      * @brief     Gets the current audio source routing for all mixer inputs.
      *
      *            Returns an array with one element for each mixer input (as
-     *            declared in `Capabilities.inputs`). If a mixer input has no
+     *            declared in `Capabilities.inputs`), holding the source and the
+     *            mix weight last set by setInputRouting(). The weight is the
+     *            target of any ramp in progress. If a mixer input has no
      *            source connected, `AudioSourceType.NONE` is indicated.
      *
      *            Callable independent of open()/close(), like
