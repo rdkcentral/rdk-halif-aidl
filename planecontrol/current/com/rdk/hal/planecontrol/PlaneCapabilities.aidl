@@ -54,7 +54,7 @@ parcelable PlaneCapabilities {
     SourceType[] sourceTypes;
 
     /**
-     * The maximum width and height in pixels the plane can be set to.
+     * The maximum width and height in reference-frame pixels the plane can be set to.
      * `maxWidth` must be <= `frameWidth` and `maxHeight` must be <= `frameHeight`.
      */
     int maxWidth;
