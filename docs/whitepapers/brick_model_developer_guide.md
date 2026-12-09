@@ -138,6 +138,8 @@ A brick is tested on its own before it goes near a target. Its tests run in a **
 | Build the tests with the brick | The brick's tests come from the same source and are built in the same build |
 | Run them in the jig | These are the L1 to L3 tests: one component, on its own, with an external stimulus where a test needs one. The suite is built with ut-core, for the build host here and for the target in step 5 |
 | Add a test first | For a fault, write the test that fails in the same way before you fix it. For a feature, write the test with it |
+| Cover what you added | New functionality and new code paths need tests in the same change. Every test report carries gcov coverage, so code no test reached shows in the report (planned: the pull request check reads it) |
+| Upgrade the interface first | If the change needs a new or changed interface, the interface is upgraded to a new version and its tests updated before the code can merge |
 | Extend the jig when it cannot show the fault | If the fault needs something the jig lacks, such as a neighbour's behaviour or a timing, add that to the jig, then write the test |
 
 Most of a developer's day is this loop: build, run in the jig, change, build again. It needs no target, no image and no network. Run it on every change, many times a day, and before any commit.
@@ -303,7 +305,7 @@ A developer can still run the end-to-end suite on a full stack. It is optional, 
 | Step | Who | Done when |
 | --- | --- | --- |
 | Commit, once L1 to L4 pass for you on the lead platform | You | The commit holds tested work |
-| Open a pull request from your branch, with its test record | You | Reviewed and merged. Planned: a required check rejects a pull request whose test record is missing, stale or failing |
+| Open a pull request from your branch, with its test record | You | Reviewed and merged. Planned: a required check rejects a pull request whose test record is missing, stale or failing, or whose new code no test reached |
 | Tag the source | The brick's team | The tag exists |
 | Build the brick and its tests from that tag, for each architecture | The team's release job | One brick package and one test package per architecture |
 | Pass the brick gate | The team's release job | Every brick test passes |
@@ -315,7 +317,7 @@ A released brick is never rebuilt. A further change is a new version.
 
 *Planned: not built yet.*
 
-You have already run the tests, so CI does not run them all again. The test runner writes a **test record** when a run ends: the suites, the results, the platform, the time, and the hash of the exact source and packages tested. ut-core writes it for L1 to L3; python_raft collects it where the host drives the run.
+You have already run the tests, so CI does not run them all again. The test runner writes a **test record** when a run ends: the suites, the results, the gcov coverage, the platform, the time, and the hash of the exact source and packages tested. ut-core writes it for L1 to L3; python_raft collects it where the host drives the run.
 
 | What you do | Why |
 | --- | --- |

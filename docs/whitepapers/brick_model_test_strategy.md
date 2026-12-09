@@ -47,6 +47,19 @@ A brick is built once and then only copied, so its L1 to L3 result stays true in
 
 L1 to L4 are engineering testing suites: code testing code, written and controlled by the engineers who write the components and test the layers, with requirements set by how each interface is to be tested. A developer runs them many times before any commit. L5 is the end-to-end suite: it belongs to image assembly, and the Layer Release Manager runs it at the wall gate's integration test. How a developer runs L1 to L4, on the build host and on a target, is in the [developer guide](brick_model_developer_guide.md#5-test-it-on-the-target).
 
+### Who writes the tests, and from what
+
+| Rule | Detail |
+| --- | --- |
+| Engineering writes the tests | The engineers who write a component write its tests, as code. The engineers who test a layer write the layer's tests |
+| Tests are written from the architecture specification | The specification says what an interface must do. A test checks that, not what the code happens to do |
+| Engineering writes the interface update and its test requirements | A change to an interface is written by engineering, together with the requirement for how the change is tested |
+| The interface is upgraded first | A change that needs a new or changed interface cannot merge until the interface is upgraded to a new version and its tests are updated |
+| Every test report carries coverage | gcov statistics are generated with every test report: lines, functions and branches, for each source file |
+| New code brings new coverage | New functionality and new code paths are covered by tests in the same change. A change that adds code and no test for it cannot merge |
+
+Coverage is a measure of what the tests reached, not of whether the tests are right. It shows the code no test ran; the specification still decides what a test must check.
+
 L1 to L3 test one component and assume nothing about any other. L4 is the first level that assumes components are together. It has several kinds of test.
 
 | Kind of L4 test | What it measures |
@@ -171,7 +184,7 @@ The rules in the table above this one protect a claim about an image: that what 
 
 ## 6. The gates, step by step
 
-The brick gate runs the test package it has just built. The wall gate and the product gate take their suites from the test feed. Each gate writes a **result sheet**: every test, its result, and the versions of the suite and of everything under test.
+The brick gate runs the test package it has just built. The wall gate and the product gate take their suites from the test feed. Each gate writes a **result sheet**: every test, its result, and the versions of the suite and of everything under test. The brick gate's result sheet carries the gcov coverage of the run.
 
 ### Pull request check
 
@@ -187,6 +200,7 @@ The **lead platform** is the platform a brick is developed and first tested on. 
 | The hash of each package that was tested | It ties the result to a binary |
 | Each suite, its version and its level | What was run |
 | Every test and its result | What passed |
+| The gcov coverage of the run: lines, functions and branches, for each source file | What the tests reached, and that new code is covered |
 | The platform and its architecture | That it was the lead platform |
 | The time of the run, beside the time of the commit | For the reader; the tree hash is what the check uses |
 
@@ -194,10 +208,12 @@ The **lead platform** is the platform a brick is developed and first tested on. 
 | --- | --- | --- |
 | 1. Run L1 to L4 on the lead platform, from a clean tree | The developer | The runner writes a test record. It refuses a tree with uncommitted changes |
 | 2. Push the record with the pull request | The developer | The record is on the pull request |
-| 3. Check the record | CI, as a required check | The record is for this tree, on the lead platform, with every required suite present and passed. The check builds nothing and takes seconds |
+| 3. Check the record | CI, as a required check | The record is for this tree, on the lead platform, with every required suite present and passed, and every line the pull request adds or changes reached by a test. The check builds nothing and takes seconds |
 | 4. Run a sample again in full | CI, on a small random share of pull requests | The result matches the record. A record that does not match is a false record |
 
-A pull request with no record, a stale record or a failing record cannot merge.
+A pull request with no record, a stale record, a failing record or new code that no test reached cannot merge.
+
+gcov counts only in a build made with coverage switched on, and that is a different binary from the one that ships. The coverage run is therefore a second local build of the same tree: the tests pass on the package that will be released, and run once more on the coverage build to produce the statistics. Both results go into the one record.
 
 | Who writes the record | For |
 | --- | --- |
