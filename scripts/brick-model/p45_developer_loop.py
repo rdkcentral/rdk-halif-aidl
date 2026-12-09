@@ -32,7 +32,7 @@ from p38_p41_vdevice import tower, LILAC, PALE, PURPLE  # noqa: E402
 from p42_p43_vdevice_hosts import box  # noqa: E402
 
 WALLS = (("green", "v3"), ("blue", "v7"), ("red", "v5"))
-STEPS = (("Build", "Your bricks", ("one, or several together,", "on your build host")),
+STEPS = (("Local build", "Your bricks", ("edited and built by you;", "no CI, no build system")),
          ("Host jig", "L1 to L3", ("the brick's own tests;", "no target needed")),
          ("Target jig", "L1 to L3, again", ("installed on a target;", "the brick on its own")),
          ("Layer", "L4", ("with its group, then", "the whole layer")),

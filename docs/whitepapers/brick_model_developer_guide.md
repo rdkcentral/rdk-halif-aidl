@@ -8,13 +8,13 @@
 
 ![A developer's day with bricks](images/brick-model/p45-developer-loop.png)
 
-A developer changes a brick, or several bricks together, proves each in a jig on the build host and again on a target, proves it with its group and its layer, and releases it. Nothing else is rebuilt.
+A developer changes a brick, or several bricks together, builds it locally, proves each in a jig on the build host and again on a target, proves it with its group and its layer, and releases it. Nothing else is rebuilt.
 
 Steps 2 to 5 are the developer's own testing. You run L1 to L4 many times, on your own build host and target, before any commit. A commit holds work that has already passed them. L5, the end-to-end suite, is not part of this: it belongs to image assembly, and the Layer Release Manager runs it at integration test.
 
 | Step | What you do | Works today |
 | --- | --- | --- |
-| 1. Build your bricks | Clone each at a tag, change it, build it on your build host. One brick or several, in one layer or across layers, with one clone for each layer | Yes |
+| 1. Build your bricks, locally | Clone each at a tag, change it, and build it yourself on the build host allocated to you: a local machine, a network machine or a virtual machine. One brick or several, in one layer or across layers, with one clone for each layer | Yes |
 | 2. Test it in a jig | Run the brick's own tests (L1 to L3) on the build host. No target is needed | Yes, where the brick has a jig |
 | 3. Take a working stack | Bring up a target running released walls, and note its address | In part: an image is built, not taken from a shelf |
 | 4. Install it on the target | Pull your changed brick from your own feed, push it from the build host, or copy the built files across, then restart what you changed; a reboot is not normally needed. The target needs a writable file system | Yes, by hand. One sync command is planned |
@@ -26,9 +26,11 @@ The commands in this guide are standard for the tools they use. They have not ye
 
 ## What you need
 
+This guide is about local editing and local building. Every build in it is a **local build**: one you start yourself, by hand, on the build host allocated to you, from your own clone, as often as you like. It is not CI/CD, and it is not Jenkins or any other build system: no job is queued and nothing waits on a pipeline. It is not the release job's build either, and nothing it produces is a released brick.
+
 | Thing | Detail |
 | --- | --- |
-| A build host | A Linux machine: your own, another virtual machine, or a machine on the network |
+| A build host, allocated to you | The Linux machine you edit and build on: a local machine, a network machine you log in to, or a virtual machine. It is yours to use, not a shared build system |
 | A target, from step 3 | A real device, or a vDevice. Each is a Linux box you connect to with SSH. Steps 1 and 2 need none |
 | A writable file system on the target | One that can be reset, with overlayfs for the files that need it. See below |
 | Clones | One for each layer you are working in. See step 1 |
@@ -61,7 +63,7 @@ Both ways of installing in section 4 need the writable file system. This is a re
 
 ## 1. Build your bricks
 
-A change may be to one brick, or to several bricks together. Either is fine, and the bricks may be in different layers.
+This is a local build, on your build host. A change may be to one brick, or to several bricks together. Either is fine, and the bricks may be in different layers.
 
 | What you change | Example | What differs |
 | --- | --- | --- |
@@ -197,8 +199,9 @@ Use whichever suits the change. All three need the writable file system describe
 
 | Build host | Address to give the target |
 | --- | --- |
-| Another machine on the network | That machine's address |
-| Another virtual machine | That machine's address |
+| A network machine | That machine's address |
+| A virtual machine | That machine's address |
+| A local machine | That machine's address on the network the target is on |
 | The machine a vDevice runs on | The gateway address of the virtual machine's network. With QEMU user networking it ends in `.2`, for example `10.0.2.2` |
 
 ### Push: the build host installs on the target
@@ -331,7 +334,7 @@ A new brick version reaches a product only when a wall picks it. Tell the Layer 
 
 | | Your changed brick | A released brick |
 | --- | --- | --- |
-| Built by | You, on your build host | The team's release job, from a tag |
+| Built by | You, as a local build on your build host | The team's release job, from a tag |
 | Gate result | None | Passed the brick gate |
 | May be installed on | Your own target | Any target |
 | May be picked into a wall | Never | Yes |

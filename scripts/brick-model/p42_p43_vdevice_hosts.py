@@ -160,16 +160,16 @@ def dev_feed(path):
           "You pull from the target, or push from the build host. Each arrow starts where the command is typed.")
     o.append(panel(60, 192, 760, 760, PALE))
     o.append(text(100, 254, "Build host", 32, weight="bold"))
-    o.append(text(100, 292, "any one of these; the steps are the same", 23, MUTED))
-    hosts_ = (("Your own machine", "a folder on the machine you work at"),
-              ("Another virtual machine", "a build machine of your own"),
-              ("Another machine on the network", "a build server, or a colleague's machine"))
+    o.append(text(100, 292, "allocated to you: you edit and build here, by hand", 23, MUTED))
+    hosts_ = (("A local machine", "the machine you work at"),
+              ("A network machine", "a machine you log in to over the network"),
+              ("A virtual machine", "a build machine of your own"))
     for k, (head_, sub) in enumerate(hosts_):
         y = 330 + k * 120
         o.append(box(100, y, 680, 96, "#ffffff"))
         o.append(text(128, y + 42, head_, 25, INK, "bold"))
         o.append(text(128, y + 74, sub, 21, MUTED))
-    steps = ("1. Clone the code", "2. Build your brick: packages land in one folder", "3. Index the folder and serve it")
+    steps = ("1. Clone the code", "2. Local build: packages land in one folder", "3. Index the folder and serve it")
     for k, line in enumerate(steps):
         o.append(text(100, 740 + k * 44, line, 25, INK, "bold" if k == 2 else "normal"))
     o += one_brick(1000, 400, 24, "my brick", 19, col="yellow")
