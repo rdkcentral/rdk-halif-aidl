@@ -103,6 +103,14 @@ class DeviceInfo(unittest.TestCase):
         for bad in ("AA:AA:AA:AA:AA", "AA:AA:AA:AA:AA:AA:AA", "aa:bb:cc:dd:ee:ff"):
             self.assertFalse(re.fullmatch(rx, bad), bad)
 
+    def test_an_empty_value_needs_a_pattern_that_allows_it(self):
+        hfp = copy.deepcopy(self.hfp)
+        model = next(p for p in hfp["deviceinfo"]["properties"] if p["name"] == "MODEL_NAME")
+        model["value"] = ""
+        self.assertTrue(validate_hfp.problems(hfp, self.schema, ROOT))
+        model["pattern"] = r"^([\x20-\x7E]{1,64})?$"
+        self.assertEqual(validate_hfp.problems(hfp, self.schema, ROOT), [])
+
     def test_names_are_unique(self):
         names = [p["name"] for p in self.hfp["deviceinfo"]["properties"]]
         self.assertEqual(len(names), len(set(names)))

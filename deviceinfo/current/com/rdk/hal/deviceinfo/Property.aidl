@@ -20,17 +20,16 @@ package com.rdk.hal.deviceinfo;
 import com.rdk.hal.deviceinfo.PropertyType;
 
 /**
- * @brief A DeviceInfo property's value, its type and the rule it matches.
+ * @brief A DeviceInfo property's value and its type.
  * Returned by IDeviceInfo.getProperty() for the key the caller asked for.
  *
  * `value` is a string. On the C++ side it is a std::string, so it is always
  * zero-terminated and carries its own length; the HAL never pads it and never
  * puts a zero byte inside it.
  *
- * `regex` lets any client, and VTS, check `value` without a table of rules:
- * `value` shall match `regex` in full. For every key in the HAL Feature
- * Profile (hfp-deviceinfo.yaml), `regex` shall equal that key's `pattern`
- * there, so a HAL cannot loosen its own rule; VTS checks both.
+ * The rule a key's value matches is not carried here: it is the key's
+ * `pattern` in the product's HAL Feature Profile (hfp-deviceinfo.yaml),
+ * which VTS reads to check `value`.
  */
 @VintfStability
 parcelable Property {
@@ -41,12 +40,4 @@ parcelable Property {
     @utf8InCpp String value;
     /** Format of `value` (see PropertyType.aidl). */
     PropertyType type;
-    /**
-     * ECMAScript regular expression that `value` matches in full, giving its
-     * format and its length (e.g. "^[0-9]{8}$" for WPS_PIN). It keeps to the
-     * subset that std::regex and Python's re read alike: no named groups,
-     * lookbehind, inline flags or possessive quantifiers
-     * (scripts/validate_hfp.py checks this).
-     */
-    @utf8InCpp String regex;
 }

@@ -26,12 +26,19 @@
 #   mandatory   - every device provisions it; getProperty() never returns null
 #   conditional - mandatory when the device has the hardware named
 #   optional    - provisioned when the product needs it
-# schema_version: version of hfp-deviceinfo.schema.json this file follows.
+# schema_version: version of hfp-deviceinfo.schema.yaml this file follows.
 # pattern: ECMAScript regex the value matches in full, giving its format and
-#   its length. getProperty() returns it unchanged in Property.regex.
+#   its length. VTS checks each value getProperty() returns against it.
+#   Patterns keep to the subset std::regex and Python's re read alike: no named
+#   groups, lookbehind, inline flags or possessive quantifiers.
+#
+# This file is the reference default. Each product copies it and sets its own
+# values and patterns: a product may narrow a pattern to its own syntax, give
+# it another length, or allow an empty value (e.g. '^([\x20-\x7E]{1,64})?$').
+# Check a product's copy with scripts/validate_hfp.py.
 
 deviceinfo:
-  schema_version: "1.0.0"            # hfp-deviceinfo.schema.json version (semver)
+  schema_version: "1.0.0"            # hfp-deviceinfo.schema.yaml version (semver)
   interfaceVersion: current
   properties:
     - name: MANUFACTURER         # Device manufacturer name

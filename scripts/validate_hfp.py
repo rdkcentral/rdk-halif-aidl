@@ -56,8 +56,10 @@ def property_type_regexes(root=ROOT):
                         "deviceinfo", "PropertyType.aidl")
     with open(path, encoding="utf-8") as f:
         text = f.read()
-    found = re.findall(r"\* Regex: (\S+)\n(?:\s*\*[^\n]*\n)*?\s*\*/\s*\n\s*([A-Z0-9_]+)", text)
-    return {name: rx for rx, name in found}
+    # A long regex continues on lines indented to line up under it
+    # (" *        <more>"); the parts join with no spaces.
+    found = re.findall(r"\* Regex: (\S+(?:\n\s*\*\s{8}\S+)*)\n(?:\s*\*[^\n]*\n)*?\s*\*/\s*\n\s*([A-Z0-9_]+)", text)
+    return {name: re.sub(r"\n\s*\*\s+", "", rx) for rx, name in found}
 
 
 # Escapes Python reads but ECMAScript std::regex does not.
@@ -123,7 +125,9 @@ def problems(hfp, schema, root=ROOT):
             out.append("%s: pattern %s: %s" % (where, p["pattern"], why))
         if not re.fullmatch(p["pattern"], p["value"]):
             out.append("%s: value %r does not match its pattern %s" % (where, p["value"], p["pattern"]))
-        if not re.fullmatch(types[p["format"]], p["value"]):
+        # The type's regex covers a non-empty value; an empty one is allowed
+        # only where the pattern allows it, which the check above has done.
+        if p["value"] and not re.fullmatch(types[p["format"]], p["value"]):
             out.append("%s: value %r is not a valid %s" % (where, p["value"], p["format"]))
     return out
 

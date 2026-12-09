@@ -21,9 +21,10 @@ package com.rdk.hal.deviceinfo;
 /**
  * @brief The format of a DeviceInfo property's value.
  *
- * Every value is a string. Each type gives the general rule as an ECMAScript
- * regular expression; each key's `pattern` in the HAL Feature Profile narrows
- * it, adding the key's length (see Property.regex).
+ * Every value is a string. Each type gives the general rule for a non-empty
+ * value as an ECMAScript regular expression. Each key's `pattern` in the
+ * product's HAL Feature Profile narrows it, sets the key's length, and says
+ * whether the value may be empty.
  */
 @VintfStability
 enum PropertyType {
@@ -73,7 +74,10 @@ enum PropertyType {
      * Semantic version, MAJOR.MINOR.PATCH with optional pre-release and
      * build parts, as Semantic Versioning 2.0.0 defines.
      * https://semver.org/spec/v2.0.0.html
-     * Regex: ^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)([.](0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?([+][0-9a-zA-Z-]+([.][0-9a-zA-Z-]+)*)?$
+     * The regex runs over three lines; join them with no spaces.
+     * Regex: ^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)
+     *        (-((0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)([.](0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?
+     *        ([+][0-9a-zA-Z-]+([.][0-9a-zA-Z-]+)*)?$
      * Examples: "1.0.0", "2.13.4", "1.0.0-rc.1", "3.2.0+build.57".
      */
     SEMANTIC_VERSION

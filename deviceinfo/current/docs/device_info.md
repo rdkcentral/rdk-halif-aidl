@@ -43,7 +43,7 @@ All property accesses are string-based, and property keys are pre-defined by the
 | **HAL.DeviceInfo.2** | The service shall support the properties listed in `supportedProperties` | Validated via `getCapabilities()`  |
 | **HAL.DeviceInfo.3** | All properties are read-only; formatting is enforced according to PropertyType and Property definitions. | Enforced via [`PropertyType`](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/com/rdk/hal/deviceinfo/PropertyType.aidl) and [`Property`](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/com/rdk/hal/deviceinfo/Property.aidl) |
 | **HAL.DeviceInfo.4** | Every key marked `mandatory` in the HAL Feature Profile shall be in `supportedProperties` and `getProperty()` shall never return null for it | See [Mandatory properties](#mandatory-properties) |
-| **HAL.DeviceInfo.5** | Each `value` shall match its `regex` in full, and for every key in the HAL Feature Profile `regex` shall equal that key's `pattern` | Tested by VTS; see [Validation](#validation) |
+| **HAL.DeviceInfo.5** | Each `value` shall match, in full, the key's `pattern` in the product's HAL Feature Profile, and its `type` shall equal the key's `format` | Tested by VTS; see [Validation](#validation) |
 | **HAL.DeviceInfo.6** | Property types are defined in the HAL as `PropertyType` enum             | See [PropertyType.aidl](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/com/rdk/hal/deviceinfo/PropertyType.aidl)|
 | **HAL.DeviceInfo.7** | Keys marked `conditional` shall be supported when the device has the hardware named | e.g. `WIFI_MAC` on a device with Wi-Fi |
 
@@ -55,7 +55,7 @@ All property accesses are string-based, and property keys are pre-defined by the
 | ------------------------ | --------------------------------------------------- |
 | `IDeviceInfo.aidl`       | Main HAL Binder interface for property access |
 | `Capabilities.aidl`      | Defines the list of supported property keys for the platform (used by getCapabilities) |
-| `Property.aidl`          | Parcelable holding a property's value, its type and the regex it matches |
+| `Property.aidl`          | Parcelable holding a property's value and its type |
 | `PropertyType.aidl`      | Enum of supported property types (STRING, MAC, DECIMAL_DIGITS, ISO3166, ISO639, UPPERCASE_HEX, SEMANTIC_VERSION) |
 
 ---
@@ -107,7 +107,7 @@ No resource handles are needed. The HAL is stateless between calls. The interfac
 * `getCapabilities()`
     Returns a `Capabilities` parcelable listing all supported property keys for the platform.
 * `getProperty(String propertyKey)`  
-    Retrieves a persisted device property by key. Returns a `Property` parcelable with the value, its type and the regex it matches, or `null` if the key is not supported.
+    Retrieves a persisted device property by key. Returns a `Property` parcelable with the value and its type, or `null` if the key is not supported.
 
 ---
 
@@ -131,7 +131,7 @@ This HAL does not manage internal state or resource handles. Each method call is
 
 ## Data Format / Protocol Support
 
-Every value is a string. On the C++ side it is a `std::string`, so it is always zero-terminated and carries its own length; the HAL never pads it and never puts a zero byte inside it. The type gives the general rule; each key's regex narrows it and adds the key's length. All regexes are ECMAScript, the default for `std::regex`, and match the whole value.
+Every value is a string. On the C++ side it is a `std::string`, so it is always zero-terminated and carries its own length; the HAL never pads it and never puts a zero byte inside it. The type gives the general rule for a non-empty value. Each key's `pattern` in the product's HAL Feature Profile narrows it, sets the key's length, and says whether the value may be empty. All regexes are ECMAScript, the default for `std::regex`, and match the whole value.
 
 | PropertyType     | Format | Regex | Examples | Standard |
 |------------------|--------|-------|----------|----------|
@@ -155,11 +155,30 @@ See `PropertyType.aidl` for the authoritative list of supported property types a
 
 ## Mandatory properties
 
-The middleware needs these values on every device; a device is not provisioned until it holds a valid value for each `mandatory` key. The list, with each key's type and `pattern`, is held in the HAL Feature Profile, [`hfp-deviceinfo.yaml`](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/hfp-deviceinfo.yaml). `getProperty()` returns the `pattern` unchanged in `Property.regex`. Max length is in characters, read from the pattern.
+The middleware needs these keys on every device; a device is not provisioned until it holds a value for each `mandatory` key that matches its `pattern`.
 
-The profile's structure is defined by [`hfp-deviceinfo.schema.yaml`](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/hfp-deviceinfo.schema.yaml), a YAML file using the JSON Schema 2020-12 rules. The profile names the schema version it follows in `schema_version`, which follows [semantic versioning](https://semver.org/spec/v2.0.0.html) as the [HAL Feature Profile](../key_concepts/hal/hal_feature_profiles.md) page sets out. The schema requires every mandatory key above, so a platform profile that leaves one out fails validation.
+| Key | Type | Requirement | Example |
+|-----|------|-------------|---------|
+| `MANUFACTURER` | STRING | mandatory | `"RDK Inc."` |
+| `MANUFACTURER_OUI` | UPPERCASE_HEX | mandatory | `"A0B1C2"` |
+| `MODEL_NAME` | STRING | mandatory | `"RDK-STB-200"` |
+| `PRODUCT_CLASS` | STRING | mandatory | `"STB"` |
+| `SERIAL_NUMBER` | STRING | mandatory | `"RDK123456789"` |
+| `DEVICE_TYPE` | STRING | mandatory | `"STB"` |
+| `CHIPSET_ID` | STRING | mandatory | `"SAMPLE_CHIPSET_ID"` |
+| `COUNTRY_CODE` | ISO3166 | mandatory | `"GB"` |
+| `LANGUAGE_CODE` | ISO639 | mandatory | `"en"` |
+| `ETHERNET_MAC` | MAC | conditional: has Ethernet | `"AA:BB:CC:DD:EE:FF"` |
+| `WIFI_MAC` | MAC | conditional: has Wi-Fi | `"00:11:22:33:44:55"` |
+| `BLUETOOTH_MAC` | MAC | conditional: has Bluetooth | `"11:22:33:44:55:66"` |
+| `RF4CE_MAC` | MAC | optional | `"00:12:4B:00:01:02:03:04"` |
+| `WPS_PIN` | DECIMAL_DIGITS | optional | `"01234565"` |
 
-The profile in this repository is the reference default. A platform team copies it, sets its own values, and checks the result:
+### The HAL Feature Profile holds the patterns
+
+Each key's `pattern`, its length included, lives in the HAL Feature Profile, not in this page, because it varies by product: a `MODEL_NAME` may follow an operator's own syntax and length, while a MAC always has the same format. The profile in this repository, [`hfp-deviceinfo.yaml`](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/hfp-deviceinfo.yaml), is the reference default. A product copies it and sets its own values and patterns. A pattern that matches the empty string, such as `^([\x20-\x7E]{1,64})?$`, lets that key be empty on that product; a mandatory key still returns a `Property`, never null.
+
+The profile's structure is defined by [`hfp-deviceinfo.schema.yaml`](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/hfp-deviceinfo.schema.yaml), a YAML file using the JSON Schema 2020-12 rules. The profile names the schema version it follows in `schema_version`, which follows [semantic versioning](https://semver.org/spec/v2.0.0.html) as the [HAL Feature Profile](../key_concepts/hal/hal_feature_profiles.md) page sets out. The schema requires every mandatory key above, so a product profile that leaves one out fails validation. Check a product's profile with:
 
 ```bash
 python3 scripts/validate_hfp.py my-platform/hfp-deviceinfo.yaml
@@ -167,26 +186,9 @@ python3 scripts/validate_hfp.py my-platform/hfp-deviceinfo.yaml
 
 It reports every problem with the file: a missing mandatory key, an unknown field, a `schema_version` this schema does not support, or a value that does not match its pattern or its type. It exits 0 when the profile is valid. It needs PyYAML and jsonschema (`apt install python3-yaml python3-jsonschema`).
 
-| Key | Type | Max length | Requirement | Pattern | Example |
-|-----|------|------------|-------------|---------|---------|
-| `MANUFACTURER` | STRING | 32 | mandatory | `^[\x20-\x7E]{1,32}$` | `"RDK Inc."` |
-| `MANUFACTURER_OUI` | UPPERCASE_HEX | 6 | mandatory | `^[0-9A-F]{6}$` | `"A0B1C2"` |
-| `MODEL_NAME` | STRING | 32 | mandatory | `^[\x20-\x7E]{1,32}$` | `"RDK-STB-200"` |
-| `PRODUCT_CLASS` | STRING | 16 | mandatory | `^[\x20-\x7E]{1,16}$` | `"STB"` |
-| `SERIAL_NUMBER` | STRING | 32 | mandatory | `^[\x20-\x7E]{1,32}$` | `"RDK123456789"` |
-| `DEVICE_TYPE` | STRING | 3 | mandatory | `^(STB\|OTT\|TV)$` | `"STB"` |
-| `CHIPSET_ID` | STRING | 32 | mandatory | `^[\x20-\x7E]{1,32}$` | `"SAMPLE_CHIPSET_ID"` |
-| `COUNTRY_CODE` | ISO3166 | 2 | mandatory | `^[A-Z]{2}$` | `"GB"` |
-| `LANGUAGE_CODE` | ISO639 | 2 | mandatory | `^[a-z]{2}$` | `"en"` |
-| `ETHERNET_MAC` | MAC | 17 | conditional: has Ethernet | `^([0-9A-F]{2}:){5}[0-9A-F]{2}$` | `"AA:BB:CC:DD:EE:FF"` |
-| `WIFI_MAC` | MAC | 17 | conditional: has Wi-Fi | `^([0-9A-F]{2}:){5}[0-9A-F]{2}$` | `"00:11:22:33:44:55"` |
-| `BLUETOOTH_MAC` | MAC | 17 | conditional: has Bluetooth | `^([0-9A-F]{2}:){5}[0-9A-F]{2}$` | `"11:22:33:44:55:66"` |
-| `RF4CE_MAC` | MAC | 23 | optional | `^([0-9A-F]{2}:){7}[0-9A-F]{2}$` | `"00:12:4B:00:01:02:03:04"` |
-| `WPS_PIN` | DECIMAL_DIGITS | 8 | optional | `^[0-9]{8}$` | `"01234565"` |
-
 ## Validation
 
-Each `Property` carries its own `regex`, so VTS checks every key with one loop and no code per property. `profile` is the parsed `hfp-deviceinfo.yaml`:
+VTS checks every key against the product's HAL Feature Profile with one loop and no code per property. `profile` is the parsed `hfp-deviceinfo.yaml` for the product under test:
 
 ```cpp
 Capabilities caps;
@@ -197,23 +199,18 @@ for (const auto& key : caps.supportedProperties) {
     ASSERT_TRUE(hal->getProperty(key, &p).isOk());
     ASSERT_TRUE(p.has_value()) << key << " is listed as supported but returned null";
 
-    // Every value matches the regex it came with, vendor keys included.
-    EXPECT_TRUE(std::regex_match(p->value, std::regex(p->regex))) << key;
-
-    // A key in the profile must also agree with it, so a HAL cannot loosen its rule.
+    // A key in the profile must match its pattern and format there.
     if (auto hfp = profile.find(key); hfp != profile.end()) {
         EXPECT_EQ(p->type, hfp->format) << key;
-        EXPECT_EQ(p->regex, hfp->pattern) << key;
+        EXPECT_TRUE(std::regex_match(p->value, std::regex(hfp->pattern))) << key;
     }
 }
 
-// Every mandatory key is listed, so the loop above has checked its value,
-// type and regex; a key left out of the list would have skipped them.
+// Every mandatory key is listed, so the loop above has checked its value
+// and type; a key left out of the list would have skipped them.
 const auto& listed = caps.supportedProperties;
 for (const auto& key : profile.mandatoryKeys()) {
     EXPECT_NE(std::find(listed.begin(), listed.end(), key), listed.end())
         << key << " is mandatory but not in supportedProperties";
 }
 ```
-
-A vendor key not in the profile is still checked against the `regex` it returns.

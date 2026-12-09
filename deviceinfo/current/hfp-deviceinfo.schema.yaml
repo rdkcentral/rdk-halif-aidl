@@ -171,7 +171,7 @@ $defs:
         - UPPERCASE_HEX
         - SEMANTIC_VERSION
       pattern:
-        description: ECMAScript regex the value matches in full; returned unchanged in Property.regex.
+        description: ECMAScript regex the value matches in full; VTS checks getProperty() values against it. Matching the empty string allows an empty value.
         type: string
         format: regex
         pattern: ^\^.*\$$
