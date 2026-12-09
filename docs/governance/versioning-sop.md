@@ -816,7 +816,7 @@ The [RAG Status Report](https://github.com/rdkcentral/rdk-halif-aidl/blob/develo
 It provides:
 
 - Overall progress summary (GREEN/AMBER/RED counts)
-- Per-team review status columns for GREEN components
+- Owning teams per component, and which reviewer teams cover which components
 - Lifecycle deadline tracking for AMBER components
 - Priority-ordered action items for AMBER and RED components
 
