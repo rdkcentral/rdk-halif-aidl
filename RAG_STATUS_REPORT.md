@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Generated** | 2026-12-07 |
+| **Generated** | 2026-12-02 |
 | **Components** | 32 |
 | 🟢 **GREEN** | 21 |
 | 🟡 **AMBER** | 7 |
@@ -46,7 +46,7 @@
 | 🟢 | broadcast | 0.1.0.0 | Broadcast Frontend, Lnb, Demux interfaces | 2/2 | Broadcast_Team |
 | 🟢 | compositeinput | 0.3.0.0 | Composite video input capture and control | 4/4 | Architecture + AV_Architecture |
 | 🟢 | deepsleep | 0.1.1.0 | Deep sleep and low-power state management | 4/4 | Architecture |
-| 🟢 | deviceinfo | 0.2.0.0 | Device information and platform capability reporting | 0/4 | Architecture + Kernel_Architecture |
+| 🟢 | deviceinfo | 0.2.0.0 | Device information and platform capability reporting | 4/4 | Architecture + Kernel_Architecture |
 | 🟢 | firmwareupdate | 0.2.0.1 | Update lifecycle for multiple firmware types at multiple locations across the system | 1/4 | Architecture + Kernel_Architecture |
 | 🟢 | indicator | 0.2.0.0 | LED and visual indicator state management | 4/4 | Architecture + Graphics_Architecture |
 | 🟢 | panel | 0.2.0.1 | Front panel display and button control | 2/4 | Architecture + Graphics_Architecture |
@@ -143,7 +143,7 @@
 | 🟢 | broadcast | 2/2 | ✅ | N/A | N/A | ✅ | N/A | N/A | N/A | N/A | N/A |
 | 🟢 | compositeinput | 4/4 | ✅ | ✅ | ✅ | N/A | N/A | N/A | N/A | N/A | ✅ |
 | 🟢 | deepsleep | 4/4 | ✅ | ✅ | N/A | N/A | N/A | N/A | N/A | ✅ | ✅ |
-| 🟢 | deviceinfo | 0/4 | 🔄 | 🔄 | N/A | N/A | N/A | N/A | N/A | 🔄 | 🔄 |
+| 🟢 | deviceinfo | 4/4 | ✅ | ✅ | N/A | N/A | N/A | N/A | N/A | ✅ | ✅ |
 | 🟢 | firmwareupdate | 1/4 | ☐ | ☐ | N/A | N/A | N/A | N/A | N/A | ☐ | ✅ |
 | 🟢 | indicator | 4/4 | ✅ | ✅ | N/A | N/A | N/A | ✅ | N/A | N/A | ✅ |
 | 🟢 | panel | 2/4 | ✅ | ✅ | N/A | N/A | N/A | ☐ | N/A | N/A | ☐ |
