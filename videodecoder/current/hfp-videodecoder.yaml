@@ -39,8 +39,13 @@
 #     four independent axes `range`, `matrix`, `transfer`, `primaries`.
 #   - HDR10 and HLG share BT.2020 primaries and matrix; only `transfer`
 #     (SMPTE2084_PQ vs ARIB_STD_B67_HLG) tells them apart.
-#   - Every entry in `supportedDynamicRanges[]` other than SDR needs a
-#     matching colorimetry entry.
+#   - Every non-SDR entry in a codec's `supportedDynamicRanges[]` needs a
+#     matching entry in the resource's `supportedColorimetries[]`.
+#
+# Dynamic range semantics:
+#   - `supportedDynamicRanges[]` is listed per codec in `CodecCapabilities`,
+#     because HDR support depends on the codec block and its profiles
+#     (e.g. H.265 MAIN_10, VP9 PROFILE_2, AV1 MAIN at 10-bit).
 
 videodecoder:                   # Component object begins
   interfaceVersion: current
@@ -57,6 +62,8 @@ videodecoder:                   # Component object begins
             maxFrameHeight: 1080
             supportedOutputPixelFormats:
               - YCBCR420
+            supportedDynamicRanges:
+              - SDR
         - H264_AVC:
             profiles:
               - profile: H264_BASELINE
@@ -73,6 +80,8 @@ videodecoder:                   # Component object begins
             maxFrameHeight: 1080
             supportedOutputPixelFormats:
               - YCBCR420
+            supportedDynamicRanges:
+              - SDR
         - H265_HEVC:
             profiles:
               - profile: H265_MAIN
@@ -89,6 +98,12 @@ videodecoder:                   # Component object begins
             maxFrameHeight: 2160
             supportedOutputPixelFormats:
               - YCBCR420
+            supportedDynamicRanges:
+              - SDR
+              - HLG
+              - HDR10
+              - HDR10_PLUS
+              - DOLBY_VISION
         - VP9:
             profiles:
               - profile: VP9_PROFILE_0
@@ -102,6 +117,11 @@ videodecoder:                   # Component object begins
             maxFrameHeight: 2160
             supportedOutputPixelFormats:
               - YCBCR420
+            supportedDynamicRanges:
+              - SDR
+              - HLG
+              - HDR10
+              - HDR10_PLUS
         - AV1:
             profiles:
               - profile: AV1_MAIN
@@ -112,12 +132,12 @@ videodecoder:                   # Component object begins
             maxFrameHeight: 2160
             supportedOutputPixelFormats:
               - YCBCR420
-      supportedDynamicRanges:
-        - SDR
-        - HLG
-        - HDR10
-        - HDR10_PLUS
-        - DOLBY_VISION
+            supportedDynamicRanges:
+              - SDR
+              - HLG
+              - HDR10
+              - HDR10_PLUS
+              - DOLBY_VISION
       supportedColorimetries:
         - range: LIMITED        # SDR BT.601 (525-line / NTSC)
           matrix: BT601_525
@@ -152,6 +172,8 @@ videodecoder:                   # Component object begins
             maxFrameHeight: 1080
             supportedOutputPixelFormats:
               - YCBCR420
+            supportedDynamicRanges:
+              - SDR
         - H264_AVC:
             profiles:
               - profile: H264_BASELINE
@@ -168,6 +190,8 @@ videodecoder:                   # Component object begins
             maxFrameHeight: 1080
             supportedOutputPixelFormats:
               - YCBCR420
+            supportedDynamicRanges:
+              - SDR
         - H265_HEVC:
             profiles:
               - profile: H265_MAIN
@@ -181,6 +205,8 @@ videodecoder:                   # Component object begins
             maxFrameHeight: 1080
             supportedOutputPixelFormats:
               - YCBCR420
+            supportedDynamicRanges:
+              - SDR
         - VP9:
             profiles:
               - profile: VP9_PROFILE_0
@@ -191,6 +217,8 @@ videodecoder:                   # Component object begins
             maxFrameHeight: 1080
             supportedOutputPixelFormats:
               - YCBCR420
+            supportedDynamicRanges:
+              - SDR
         - AV1:
             profiles:
               - profile: AV1_MAIN
@@ -201,8 +229,8 @@ videodecoder:                   # Component object begins
             maxFrameHeight: 1080
             supportedOutputPixelFormats:
               - YCBCR420
-      supportedDynamicRanges:
-        - SDR
+            supportedDynamicRanges:
+              - SDR
       supportedColorimetries:
         - range: LIMITED        # SDR BT.601 (525-line / NTSC)
           matrix: BT601_525
