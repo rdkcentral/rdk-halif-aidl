@@ -55,7 +55,7 @@ vDevice is a Linux box. A developer connects to it, opens a terminal and types c
 
 On an ARM host the code under test is the real code: the same packages that go into a product. A local host is faster than a remote one; the way of working is the same on both.
 
-The intended way of working is an editor (VS Code) connected to the vDevice, with a view of the target beside the code, whether the vDevice is local or remote.
+The intended way of working is VS Code connected to the vDevice, in an environment similar to Android Studio: the code, a terminal on the target, and the set-top box in an **STB panel** that opens as a pop-up when it is wanted, as the emulator does there. It is the same whether the vDevice is local or remote. This is planned; the picture is a mock-up.
 
 ![Working on vDevice](images/brick-model/p43-vdevice-workbench.png)
 
