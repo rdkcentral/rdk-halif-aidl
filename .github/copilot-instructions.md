@@ -407,6 +407,37 @@ State getState();
 
 ## Testing & Validation
 
+### What runs automatically
+
+These run on their own when something changes in the repository. Required checks block a merge into `develop`; the rest report only.
+
+| Check | Runs on | What it does | Required |
+| ----- | ------- | ------------ | -------- |
+| `blackduck` (CMF Jenkins) | every PR | licence and component scan; copyright parties in the source must be credited in `NOTICE` | yes |
+| `copyright` (CMF Jenkins) | every PR | copyright header scan of the changed files | yes |
+| Commit email check (`commit-email-check.yml`) | PRs into `develop` or `main` | every commit's author and committer use a GitHub noreply address | yes |
+| CLA (`cla.yml`) | PRs, and comments on them | the contributor has signed the CLA | no |
+| Fossid diff scan (`fossid_integration_stateless_diffscan_target_repo.yml`) | every PR | licence scan of the diff, annotated on the PR | no |
+| Change class (`pr-change-class.yml`) | PRs touching `**/current/**`, `scripts/aidl_compat.py`, `scripts/pr_change_class.py`, `build_binder.sh`, `binder_sdk.version` or the workflow; re-runs on label edits | builds the `aidl` compiler, classifies the PR's AIDL changes against the base, and fails if the change-class label is below that class | no |
+| Release heatmap (`release-heatmap.yml`) | issue and pull request events (opened, edited, closed, reopened, labels, milestone), milestone and release events | regenerates the wiki's Release-Heatmap and backlog pages; a project board edit sends no event, so run it by hand to pick one up | not a check |
+| Copilot review | every PR | review comments | no |
+
+Nothing automatic builds the interfaces or runs `tests/test.sh` or `tests/scripts/`.
+
+### Which tests to run
+
+Run the tests for what the pull request changes, by hand, before asking for review. CI runs the tools themselves on their own triggers, not these tests.
+
+| The pull request changes | Run |
+| ------------------------ | --- |
+| AIDL in `<component>/current/` | `./build_interfaces.sh <component>`, and label the PR with its change class (CI's change-class check compares the label with the compiler) |
+| `<component>/metadata.yaml` | Nothing more: commit `metadata.yaml` only. Never edit or regenerate `RAG_STATUS_REPORT.md` in a pull request; only `release.sh` regenerates it, at a release |
+| The build: `CMakeLists.txt`, `CMakeModules/`, `contrib/`, `build_modules.sh`, `build_interfaces.sh`, `build_binder.sh`, `binder_sdk.version` | `./tests/test.sh` (Test 11 needs `sc` for the ARM cross-compile) |
+| The change-class tooling: `scripts/aidl_compat.py`, `scripts/pr_change_class.py`, `scripts/project_interface_effect.py`, `.github/workflows/pr-change-class.yml` | `tests/scripts/run_tests.sh change-class` (needs `./build_binder.sh`) |
+| Other tooling: `release.sh`, `scripts/release.sh`, `scripts/release_heatmap.py`, `scripts/setup_labels.sh`, `docs/scripts/docs_hooks.py` | `tests/scripts/run_tests.sh tools` |
+
+A change to a tool adds or updates its tests in the same pull request. A new test file under `tests/scripts/` is listed in a group in `run_tests.sh`.
+
 ### Testing Levels (L1-L4)
 
 - **Level 1 (L1)**: Component Function Testing - API function testing of individual components
