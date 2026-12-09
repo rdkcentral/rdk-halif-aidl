@@ -30,6 +30,7 @@ This guide is about local editing and local building. Every build in it is a **l
 
 | Thing | Detail |
 | --- | --- |
+| An editor | VS Code is the expected one, in an environment similar to Android Studio: the code, a terminal on the target, and the set-top box in an STB panel that opens as a pop-up. Planned: see [Where vDevice runs](brick_model_vdevice.md#3-where-vdevice-runs). Until then, any editor and an SSH terminal |
 | A build host, allocated to you | The Linux machine you edit and build on: a local machine, a network machine you log in to, or a virtual machine. It is yours to use, not a shared build system |
 | A target, from step 3 | A real device, or a vDevice. Each is a Linux box you connect to with SSH. Steps 1 and 2 need none |
 | A writable file system on the target | One that can be reset, with overlayfs for the files that need it. See below |
