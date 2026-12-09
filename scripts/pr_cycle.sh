@@ -15,7 +15,8 @@
 #   --clear         Clear lifecycle dates on ALL components (mass reset)
 #   --help          Show this help message
 #
-# Only updates lifecycle dates. Does NOT change RAG status or reviewers.
+# Only updates lifecycle dates. Does NOT change RAG status or reviewers, and
+# does not touch RAG_STATUS_REPORT.md: only release.sh regenerates it.
 # =============================================================================
 
 set -euo pipefail
@@ -54,7 +55,8 @@ Actions:
 
 Notes:
   Only lifecycle dates are changed. RAG status and reviewer states
-  are managed separately.
+  are managed separately. RAG_STATUS_REPORT.md is left alone: only
+  release.sh regenerates it, at a release.
 
 EOF
     echo "Available components:"
@@ -98,10 +100,6 @@ clear_dates() {
         "$file"
 }
 
-regen_report() {
-    "${REPO_ROOT}/scripts/generate_rag_report.sh" >/dev/null
-}
-
 # ---------------------------------------------------------------------------
 # Argument parsing
 # ---------------------------------------------------------------------------
@@ -125,9 +123,6 @@ case "$1" in
             rel="${f#$REPO_ROOT/}"
             echo "  Cleared: ${rel%/metadata.yaml}"
         done
-        regen_report
-        echo ""
-        echo "  Updated: RAG_STATUS_REPORT.md"
         echo ""
         exit 0
         ;;
@@ -157,29 +152,24 @@ case "$ACTION" in
             -e "s/^\(  target_green_date:\).*/\1 ${TARGET_GREEN}/" \
             "$METADATA"
 
-        regen_report
-
         echo ""
         echo "Release cycle started for: ${COMPONENT}"
         echo "  Review window:  ${START_DATE} -> ${REVIEW_DEADLINE}  (14 days)"
         echo "  Resolution by:  ${TARGET_GREEN}  (5 business days)"
         echo ""
         echo "  Updated: ${COMPONENT}/metadata.yaml"
-        echo "  Updated: RAG_STATUS_REPORT.md"
         echo ""
         ;;
 
     --stop)
         METADATA=$(resolve_metadata "$COMPONENT")
         clear_dates "$METADATA"
-        regen_report
 
         echo ""
         echo "Release cycle stopped for: ${COMPONENT}"
         echo "  Lifecycle dates cleared."
         echo ""
         echo "  Updated: ${COMPONENT}/metadata.yaml"
-        echo "  Updated: RAG_STATUS_REPORT.md"
         echo ""
         ;;
 

@@ -431,7 +431,7 @@ Run the tests for what the pull request changes, by hand, before asking for revi
 | The pull request changes | Run |
 | ------------------------ | --- |
 | AIDL in `<component>/current/` | `./build_interfaces.sh <component>`, and label the PR with its change class (CI's change-class check compares the label with the compiler) |
-| `<component>/metadata.yaml` | `./release.sh --refresh-metadata`, and commit the regenerated `RAG_STATUS_REPORT.md` (a release cut also regenerates it) |
+| `<component>/metadata.yaml` | Nothing more: commit `metadata.yaml` only. Never edit or regenerate `RAG_STATUS_REPORT.md` in a pull request; only `release.sh` regenerates it, at a release |
 | The build: `CMakeLists.txt`, `CMakeModules/`, `contrib/`, `build_modules.sh`, `build_interfaces.sh`, `build_binder.sh`, `binder_sdk.version` | `./tests/test.sh` (Test 11 needs `sc` for the ARM cross-compile) |
 | The change-class tooling: `scripts/aidl_compat.py`, `scripts/pr_change_class.py`, `scripts/project_interface_effect.py`, `.github/workflows/pr-change-class.yml` | `tests/scripts/run_tests.sh change-class` (needs `./build_binder.sh`) |
 | Other tooling: `release.sh`, `scripts/release.sh`, `scripts/release_heatmap.py`, `scripts/setup_labels.sh`, `docs/scripts/docs_hooks.py` | `tests/scripts/run_tests.sh tools` |

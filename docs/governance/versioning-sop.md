@@ -799,12 +799,9 @@ Every component directory contains a `metadata.yaml` that captures:
 
 ### RAG Status Report
 
-The [RAG Status Report](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/RAG_STATUS_REPORT.md) is auto-generated from all
-`metadata.yaml` files:
-
-```bash
-./scripts/generate_rag_report.sh
-```
+The [RAG Status Report](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/RAG_STATUS_REPORT.md) is generated from all
+`metadata.yaml` files by `release.sh`, at a release, and only there. A pull
+request changes `metadata.yaml` and never edits or regenerates the report.
 
 It provides:
 
