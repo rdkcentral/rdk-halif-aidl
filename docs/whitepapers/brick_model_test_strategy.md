@@ -11,7 +11,7 @@
 | **A test suite is a brick.** It has a name and a version, is built once, and passes a gate before it is stored. | What a test result was produced with |
 | **Suites live in the store.** Each is an opkg package in the package repository, in a test feed beside the release feed. | Where a suite comes from, at any gate, years later |
 | **The pick list names the suites.** A wall's pick list names the version of every suite it is tested with. | Which tests a wall passed |
-| **Suites clip on and come off.** They are installed on the image that ships, and removed before it ships. | That the thing tested is the thing shipped |
+| **Suites clip on and come off.** At a wall or product gate they are installed on the image that ships, and removed before it ships. A developer installs them beside a changed brick, with no image generated. | That the thing tested is the thing shipped |
 | **A test runs again only when what it tests is rebuilt.** A brick that has not been rebuilt has not changed, so its own tests are not repeated. | Which tests each gate runs |
 | **A failure becomes a brick test.** A failure found above the brick gate is reproduced in the brick's own tests before it is fixed. | That a fault found once is checked for ever |
 
@@ -136,6 +136,10 @@ A new suite version runs against the last released wall before it runs against a
 
 ## 5. Clipping a suite on to the stack
 
+A suite is clipped on in two places, and they are not the same. At the wall gate and the product gate the thing under test is an assembled image. On a developer's target it is a changed brick, and no image is generated to test it.
+
+### At the wall gate and the product gate
+
 ![A suite clips on, proves one thing, and comes off](images/brick-model/p32-test-clip-on.png)
 
 | Rule | Reason |
@@ -148,6 +152,22 @@ A new suite version runs against the last released wall before it runs against a
 | Test packages are removed, or the device is flashed again, before any other use | A suite is never left on a device that leaves the lab |
 
 The device under test needs opkg and a writable area for test packages. Both are part of the wall, so that every wall can be tested in the same way.
+
+### On a developer's target
+
+A developer does not generate an image. The target already runs an image of released walls, which the developer did not build. The changed brick and its tests are built locally and installed on that running target. The [developer guide](brick_model_developer_guide.md) gives the steps.
+
+| | At the wall gate and the product gate | On a developer's target |
+| --- | --- | --- |
+| Under test | An assembled image, as it will ship | A changed brick, on a running image of released walls |
+| Is an image generated | Yes, by the Layer Release Manager, from the release feed | No. The developer builds bricks and their tests, nothing else |
+| The bricks come from | The release feed, inside the image | The developer's own feed, installed with opkg |
+| The suite comes from | The test feed, by the exact file name in the pick list | The developer's own feed, built with the brick from the same source |
+| May a brick be replaced | Never | Yes: replacing the released brick with the changed one is the purpose |
+| The result | A result sheet for the wall or the product | A test record for the brick (planned) |
+| Run by | The Layer Release Manager, or the Release Manager at the product gate | The developer, many times before any commit |
+
+The rules in the table above this one protect a claim about an image: that what ships is what was tested. A developer's target makes no such claim. It is never shipped, and its result says only that the changed brick works, at L1 to L4, on the lead platform.
 
 ## 6. The gates, step by step
 
