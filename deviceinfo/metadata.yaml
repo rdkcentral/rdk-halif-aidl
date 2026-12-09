@@ -68,16 +68,3 @@ reviewers:
     Product_Architecture: recheck
     Kernel_Architecture: recheck
     Vendor_Layer_Team: recheck
-
-# rereviews - Re-reviews opened by a change to a reviewed interface       [manual]
-#   date      - Day the re-review opened (YYYY-MM-DD)
-#   pr        - Pull request that needs it
-#   reviewers - GitHub logins asked to review, per reviewer team above
-rereviews:
-  - date: 2026-12-07
-    pr: 979
-    reviewers:
-      Architecture: [lucienkennedylamb, outdooruseonly]
-      Product_Architecture: [Ulrond]
-      Kernel_Architecture: [lucienkennedylamb, outdooruseonly]
-      Vendor_Layer_Team: [kirthikarams]   # VTS team
