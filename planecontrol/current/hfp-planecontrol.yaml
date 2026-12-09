@@ -85,8 +85,8 @@ planecontrol:                   # Component object begins
         vsyncDisplayLatency: 1
         graphicsFbCapabilities:
           maxGraphicsFrameBuffers: 3
-          maxGraphicsFrameBufferWidth: 1920
-          maxGraphicsFrameBufferHeight: 1080
+          maxGraphicsFbWidth: 1920
+          maxGraphicsFbHeight: 1080
           format: 0x34325258
           modifier: 0x0000000000000000
 
