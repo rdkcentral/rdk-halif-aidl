@@ -577,6 +577,16 @@ When no cycle is active, all dates are set to `~` (null). The
 Only lifecycle dates are changed — RAG status and reviewer states are managed
 separately through the PR and merge process.
 
+`--stop` clears the lifecycle dates, so the `last_review` section keeps the
+record of the most recent review once a cycle ends. It is set by hand when a
+review is held:
+
+```yaml
+last_review:
+  date: 2026-12-07                # Day the component was last reviewed
+  reviewers: [lucienkennedylamb, outdooruseonly, Ulrond, kirthikarams]
+```
+
 ---
 
 ## 7. Pre-Baseline: The Path to AIDL Baseline 1.0
