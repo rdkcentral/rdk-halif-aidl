@@ -184,7 +184,17 @@ The rules in the table above this one protect a claim about an image: that what 
 
 ## 6. The gates, step by step
 
-The brick gate runs the test package it has just built. The wall gate and the product gate take their suites from the test feed. Each gate writes a **result sheet**: every test, its result, and the versions of the suite and of everything under test. The brick gate's result sheet carries the gcov coverage of the run.
+The brick gate runs the test package it has just built. The wall gate and the product gate take their suites from the test feed. Each gate writes a **result sheet**: every test, its result, and the versions of the suite and of everything under test.
+
+Every result sheet carries coverage, so that every test report has it.
+
+| Gate | Coverage on its result sheet | Where it comes from |
+| --- | --- | --- |
+| Brick gate | The gcov coverage of the brick: lines, functions and branches, for each source file | Measured in the run, on a coverage build of the same tag |
+| Wall gate | The coverage of every brick in the pick list, with each brick's version | Copied forward from each brick's result sheet in the store. Nothing is measured again |
+| Product gate | The coverage of every brick in every wall of the product | Copied forward from each wall's result sheet |
+
+The wall gate and the product gate test the image that ships, and nothing in it is rebuilt, so gcov cannot count there. The figures on their sheets say how well each brick was tested on its own. They do not say how much of a brick the wall's suite reached.
 
 ### Pull request check
 
@@ -257,7 +267,7 @@ A group passes the same gate with its group tests, with every brick of the group
 | 2. Build the wall from the release feed | Layer Release Manager | A wall image exists; no brick was rebuilt |
 | 3. Run the wall's suite | Layer Release Manager | The wall passes on its own |
 | 4. Integration test: run the wall's suite on a released version of the wall below | Layer Release Manager | The wall passes on the wall it will stand on. Once the stack is complete this is the L5 run |
-| 5. Put the wall on the shelf with its version, pick list and result sheet | Layer Release Manager | The wall can be chosen for a product |
+| 5. Put the wall on the shelf with its version, pick list and result sheet | Layer Release Manager | The wall can be chosen for a product. The sheet carries each brick's coverage, copied forward |
 
 The wall gate does not repeat brick tests or group tests. Every brick and group in the pick list passed its own gate, and none has been rebuilt. It does check each brick's dependencies again, against what the wall holds now: a brick may have been released months before it is picked.
 
@@ -332,5 +342,5 @@ A result sheet is kept for as long as the version it belongs to. Any result can 
 | Test rig | The equipment that flashes a device, installs suites, runs them and collects results |
 | Release feed | The part of the opkg package repository that holds brick packages |
 | Test feed | The part of the opkg package repository that holds test packages; read by test rigs only |
-| Result sheet | Every test and its result, with the versions of the suite and of everything under test |
+| Result sheet | Every test and its result, with the versions of the suite and of everything under test, and the coverage of every brick under test |
 | Known good, known bad | The two versions a new suite is run against before it is stamped |
