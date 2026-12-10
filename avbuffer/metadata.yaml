@@ -71,9 +71,3 @@ reviewers:
     AV_Architecture: reviewed
     Vendor_Layer_Team: reviewed
 
-# last_review - The most recent review, kept when a cycle ends            [manual]
-#   date      - Day the component was last reviewed (YYYY-MM-DD); ~ if not yet recorded
-#   reviewers - GitHub logins of the people who reviewed it
-last_review:
-  date: ~
-  reviewers: []
