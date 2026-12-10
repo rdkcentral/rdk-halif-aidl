@@ -38,75 +38,76 @@ import com.rdk.hal.drm.DecryptArgs;
 @VintfStability
 interface ICryptoPlugin {
     /**
-     * Decrypt an array of subsamples from the source memory buffer to the
-     * destination memory buffer.
+     * Decrypts an array of subsamples from the source memory buffer to the destination memory buffer.
      *
-     * Decrypt is a synchronous call.
-     * After decryption the source AVBuffer must be recycled/freed by the caller.
-     * This approach is the same as Android and is unlike other RDK-E AIDL HALs where the HAL component consumes and
-     * frees buffers.
+     * Decrypt is a synchronous call. After decryption the source AVBuffer must be recycled/freed by the caller.
+     * This approach is the same as Android and is unlike other RDK-E AIDL HALs where the HAL component consumes
+     * and frees buffers.
      *
-     * @param[in] args The decrypt arguments: key, initialisation vector, crypto mode and pattern, subsamples, and the
-     *     source and destination AVBuffer handles.
+     * @param[in] args The decrypt arguments: key, initialisation vector, crypto mode and pattern, subsamples, and
+     *     the source and destination AVBuffer handles.
      *
-     * @returns Number of decrypted bytes.
+     * @returns The number of decrypted bytes.
      *
-     * Error codes are returned via binder::status EX_SERVICE_SPECIFIC error codes
-     *     Implicit error codes:
-     *       + ERROR_DRM_CANNOT_HANDLE in other failure cases
-     *       + ERROR_DRM_DECRYPT if the decrypt operation fails
-     *       + ERROR_DRM_FRAME_TOO_LARGE if the frame being decrypted into
-     *             the secure output buffer exceeds the size of the buffer
-     *       + ERROR_DRM_INSUFFICIENT_OUTPUT_PROTECTION if required output
-     *             protections are not active
-     *       + ERROR_DRM_INSUFFICIENT_SECURITY if the security level of the
-     *             device is not sufficient to meet the requirements in
-     *             the license policy
-     *       + ERROR_DRM_INVALID_STATE if the device is in a state where it
-     *             is not able to perform decryption
-     *       + ERROR_DRM_LICENSE_EXPIRED if the license keys have expired
-     *       + ERROR_DRM_NO_LICENSE if no license keys have been loaded
-     *       + ERROR_DRM_RESOURCE_BUSY if the resources required to perform
-     *             the decryption are not available
-     *       + ERROR_DRM_SESSION_NOT_OPENED if the decrypt session is not
-     *             opened
+     * @exception binder::Status::Exception::EX_SERVICE_SPECIFIC Carries a `Status` value:
+     *     ERROR_DRM_SESSION_NOT_OPENED if the decrypt session is not open.
+     *     ERROR_DRM_NO_LICENSE if no licence keys have been loaded.
+     *     ERROR_DRM_LICENSE_EXPIRED if the licence keys have expired.
+     *     ERROR_DRM_INSUFFICIENT_SECURITY if the security level of the device is not sufficient for the licence policy.
+     *     ERROR_DRM_INSUFFICIENT_OUTPUT_PROTECTION if required output protections are not active.
+     *     ERROR_DRM_FRAME_TOO_LARGE if the frame exceeds the size of the secure output buffer.
+     *     ERROR_DRM_RESOURCE_BUSY if the resources required to perform the decryption are not available.
+     *     ERROR_DRM_INVALID_STATE if the device cannot perform decryption.
+     *     ERROR_DRM_DECRYPT if the decrypt operation fails.
+     *     ERROR_DRM_CANNOT_HANDLE in other failure cases.
+     *
+     * @pre For encrypted data, an open session must be associated with this crypto plugin, either at creation or by
+     *     calling setMediaDrmSession().
+     * @pre For encrypted data, the key for the key ID must have been loaded with IDrmPlugin::provideKeyResponse().
+     *
+     * @see setMediaDrmSession()
      */
     int decrypt(in DecryptArgs args);
 
     /**
-     * Notify a plugin of the currently configured resolution.
+     * Notifies a plugin of the currently configured resolution.
      *
-     * @param width - the display resolution's width
-     * @param height - the display resolution's height
+     * @param[in] width The display resolution's width.
+     * @param[in] height The display resolution's height.
      */
     void notifyResolution(in int width, in int height);
 
     /**
-     * Check if the specified mime-type requires a secure decoder
-     * component.
+     * Checks whether the specified mime type requires a secure decoder component.
      *
-     * Video:	video/avc (H.264), video/hevc (H.265), video/x-vnd.on2.vp9, video/av1, video/mp4v-es
-     * Audio:	audio/mp4a-latm (AAC), audio/ac3, audio/eac3, audio/vnd.dts, audio/opus
+     * Video: video/avc (H.264), video/hevc (H.265), video/x-vnd.on2.vp9, video/av1, video/mp4v-es
+     * Audio: audio/mp4a-latm (AAC), audio/ac3, audio/eac3, audio/vnd.dts, audio/opus
      *
-     * @param mime The content mime-type
-     * @return must be true only if a secure decoder is required
-     * for the specified mime-type
+     * @param[in] mime The content mime type.
+     *
+     * @returns true only if a secure decoder is required for the mime type. An unknown mime type returns false.
+     *
+     * This call does not fail with EX_SERVICE_SPECIFIC.
      */
     boolean requiresSecureDecoderComponent(in @utf8InCpp String mime);
 
     /**
-     * Associate a mediadrm session with this crypto session.
+     * Associates a mediadrm session with this crypto session.
      *
-     * The session (if known) can be passed in at creation, or this call can be used.
-     * Potentially the sessionID can change if there is a key change.
+     * The session (if known) can be passed in at creation, or this call can be used. The sessionId can change if
+     * there is a key change.
      *
-     * @param sessionId the MediaDrm session ID to associate with
-     *     this crypto session
+     * An empty sessionId clears the session association.
      *
-     * Errors are reported via binder::status EX_SERVICE_SPECIFIC:
-     *     ERROR_DRM_SESSION_NOT_OPENED if the session is not opened, or
-     *     ERROR_DRM_CANNOT_HANDLE if the operation is not supported by
-     *         the drm scheme
+     * @param[in] sessionId The MediaDrm session ID to associate with this crypto session.
+     *
+     * @exception binder::Status::Exception::EX_SERVICE_SPECIFIC Carries a `Status` value:
+     *     ERROR_DRM_SESSION_NOT_OPENED if the session is not open.
+     *     ERROR_DRM_CANNOT_HANDLE if the operation is not supported by the drm scheme.
+     *
+     * @pre If sessionId is not empty, it must identify an open session on the IDrmPlugin of the same scheme.
+     *
+     * @see decrypt()
      */
     void setMediaDrmSession(in byte[] sessionId);
 }

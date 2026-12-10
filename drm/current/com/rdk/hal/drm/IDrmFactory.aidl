@@ -41,41 +41,55 @@ import com.rdk.hal.drm.Uuid;
 @VintfStability
 interface IDrmFactory {
     /**
-     * Create a drm plugin instance for the specified uuid and
-     * scheme-specific initialization data.
+     * Creates a drm plugin instance for the specified uuid.
      *
-     * @param uuid uniquely identifies the drm scheme. See
-     *     http://dashif.org/identifiers/protection for uuid assignments
-     * @param appPackageName identifies the package name of the calling
-     *     application.
+     * @param[in] uuid Uniquely identifies the drm scheme. Must be one of the uuids returned by
+     *     getSupportedCryptoSchemes(). See http://dashif.org/identifiers/protection for uuid assignments.
+     * @param[in] appPackageName Identifies the package name of the calling application.
      *
-     * @return A DRM plugin instance if successful, or null if not created.
-     *     Implicit error codes:
-     *       + ERROR_DRM_CANNOT_HANDLE if the plugin cannot be created.
+     * @returns A DRM plugin instance if successful, or null if not created.
+     *
+     * @exception binder::Status::Exception::EX_SERVICE_SPECIFIC Carries a `Status` value:
+     *     BAD_VALUE if the uuid is not supported by this factory.
+     *     ERROR_DRM_CANNOT_HANDLE if the plugin cannot be created.
+     *
+     * @see getSupportedCryptoSchemes()
      */
     @nullable com.rdk.hal.drm.IDrmPlugin createDrmPlugin(in Uuid uuid, in @utf8InCpp String appPackageName);
 
     /**
-     * Create a crypto plugin for the specified uuid and scheme-specific
-     * initialization data.
+     * Creates a crypto plugin for the specified uuid and scheme-specific initialisation data.
      *
-     * @param uuid uniquely identifies the drm scheme. See
-     *     http://dashif.org/identifiers/protection for uuid assignments
+     * If initData is empty, no session is linked; one can be linked later with ICryptoPlugin::setMediaDrmSession().
      *
-     * @param initData scheme-specific init data.
-     *        The initData can (if known) contain the SessionId created by DRMPlugin::openSession(), else a byte array
-     * of zero length.
+     * @param[in] uuid Uniquely identifies the drm scheme. Must be one of the uuids returned by
+     *     getSupportedCryptoSchemes(). See http://dashif.org/identifiers/protection for uuid assignments.
+     * @param[in] initData Scheme-specific init data. It can (if known) contain the SessionId created by
+     *     IDrmPlugin::openSession(), otherwise a byte array of zero length.
      *
-     * @return A crypto plugin instance if successful, or null if not created.
+     * @returns A crypto plugin instance if successful, or null if not created.
+     *
+     * @exception binder::Status::Exception::EX_SERVICE_SPECIFIC Carries a `Status` value:
+     *     BAD_VALUE if the uuid is not supported by this factory.
+     *     ERROR_DRM_SESSION_NOT_OPENED if initData contains a SessionId that is not open.
+     *     ERROR_DRM_CANNOT_HANDLE if the plugin cannot be created.
+     *
+     * @pre If initData is not empty, the session it identifies must be open (see IDrmPlugin::openSession()).
+     *
+     * @see createDrmPlugin(), getSupportedCryptoSchemes(), IDrmPlugin::openSession(),
+     *     ICryptoPlugin::setMediaDrmSession()
      */
     @nullable com.rdk.hal.drm.ICryptoPlugin createCryptoPlugin(in Uuid uuid, in byte[] initData);
 
     /**
-     * Return vector of uuids identifying crypto schemes supported by
-     * this HAL.
+     * Returns the crypto schemes supported by this HAL.
      *
-     * @return List of uuids for which isCryptoSchemeSupported is true;
-     *      each uuid can be used as input to createPlugin.
+     * @returns The uuids (as listed for the scheme in the HAL Feature Profile) and supported content types. Each
+     *     uuid can be used as input to createDrmPlugin() and createCryptoPlugin(). An empty list is valid and means no
+     *     scheme is supported.
+     *
+     * This call does not fail with EX_SERVICE_SPECIFIC. If the Binder status is not OK (for example
+     * EX_TRANSACTION_FAILED or STATUS_DEAD_OBJECT) the returned value is not valid and shall be ignored by the client.
      */
     CryptoSchemes getSupportedCryptoSchemes();
 }
