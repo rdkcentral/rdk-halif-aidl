@@ -34,6 +34,8 @@ A test suite is made, versioned, stored and picked in the same way as the code i
 
 The suites sit on five test levels.
 
+![The test ladder: more around the brick at every rung](images/brick-model/p52-test-ladder.png)
+
 | Level | Scope | Suites | Gate | Runs again when |
 | --- | --- | --- | --- | --- |
 | L1 | One component: each function of its interface | Brick tests | Brick gate | The brick is rebuilt |
@@ -48,6 +50,8 @@ A brick is built once and then only copied, so its L1 to L3 result stays true in
 L1 to L4 are engineering testing suites: code testing code, written and controlled by the engineers who write the components and test the layers, with requirements set by how each interface is to be tested. A developer runs them many times before any commit. L5 is the end-to-end suite: it belongs to image assembly, and the Layer Release Manager runs it at the wall gate's integration test. How a developer runs L1 to L4, on the build host and on a target, is in the [developer guide](brick_model_developer_guide.md#5-test-it-on-the-target).
 
 ### Who writes the tests, and from what
+
+![Engineering writes the tests, from the specification](images/brick-model/p55-who-writes-tests.png)
 
 | Rule | Detail |
 | --- | --- |
@@ -142,6 +146,8 @@ In opkg, a list is a package with no files, whose control file depends on each t
 
 Every dependency is pinned with `=`. A looser pin would let opkg take the newest package in the feed, and the pick list would no longer decide.
 
+![A wall's pick list is two lists](images/brick-model/p59-wall-lists.png)
+
 | Suite | How the pick list names it |
 | --- | --- |
 | Brick tests and group tests | By the brick or group version already in the pick list |
@@ -179,6 +185,8 @@ The device under test needs opkg and a writable area for test packages. Both are
 
 ### On a developer's target
 
+![A suite clips on in two places, and they differ](images/brick-model/p56-gate-or-developer.png)
+
 A developer does not generate an image. The target already runs an image of released walls, which the developer did not build. The changed brick and its tests are built locally and installed on that running target. The [developer guide](brick_model_developer_guide.md) gives the steps.
 
 | | At the wall gate and the product gate | On a developer's target |
@@ -197,6 +205,8 @@ The rules in the table above this one protect a claim about an image: that what 
 
 The brick gate runs the test package it has just built. The wall gate and the product gate take their suites from the test feed. Each gate writes a **result sheet**: every test, its result, and the versions of the suite and of everything under test.
 
+![Three gates, each proving one thing](images/brick-model/p58-three-gates.png)
+
 Every result sheet carries coverage, so that every test report has it.
 
 | Gate | Coverage on its result sheet | Where it comes from |
@@ -210,6 +220,8 @@ The wall gate and the product gate test the image that ships, and nothing in it 
 ### Pull request check
 
 *Planned: the test record and this check are not built yet.*
+
+![The test record: proof that you ran the tests](images/brick-model/p54-test-record.png)
 
 A developer has already run L1 to L4 on the lead platform, many times, before the commit. Running them all again for every pull request repeats work that is done and spends machines and power for no new information. The pull request carries proof that the tests were run, and the check reads the proof.
 
@@ -244,6 +256,8 @@ gcov counts only in a build made with coverage switched on, and that is a differ
 A record written on a developer's machine can be falsified. The clean tree, the package hashes and the sample run in step 4 are what make that hard to do and likely to be caught. The sample is the one part that repeats a run on purpose.
 
 ### What runs again, and what does not
+
+![What runs again, and what does not](images/brick-model/p57-what-runs-again.png)
 
 A test result belongs to a binary, on what that binary stands on. L1 to L3 test one component and assume nothing about any other, so their result holds wherever the same binary goes. L4 and above depend on what is around the brick, and that changes with each platform.
 
