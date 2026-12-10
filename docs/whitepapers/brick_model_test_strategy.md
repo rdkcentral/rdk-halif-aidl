@@ -58,6 +58,8 @@ L1 to L4 are engineering testing suites: code testing code, written and controll
 | Every test report carries coverage | gcov statistics are generated with every test report: lines, functions and branches, for each source file |
 | New code brings new coverage | New functionality and new code paths are covered by tests in the same change. A change that adds code and no test for it cannot merge |
 
+This holds for every layer. The VTS, MTS, TTS and FTS are engineering testing suites of the same kind: component tests and group tests, released as packages. None is CI automation. An engineer runs any of them locally by pulling the test packages for a component, or for a group of components, from the test feed and running them on the box.
+
 Coverage is a measure of what the tests reached, not of whether the tests are right. It shows the code no test ran; the specification still decides what a test must check.
 
 L1 to L3 test one component and assume nothing about any other. L4 is the first level that assumes components are together. It has several kinds of test.
