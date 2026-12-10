@@ -188,7 +188,7 @@ It reports every problem with the file: a missing mandatory key, an unknown fiel
 
 ## Validation
 
-VTS checks every key against the product's HAL Feature Profile with one loop and no code per property. `profile` is the parsed `hfp-deviceinfo.yaml` for the product under test:
+VTS checks every key against the product's HAL Feature Profile with one loop and no code per property. `profile` is the parsed `hfp-deviceinfo.yaml` for the product under test, and `typeRegex()` returns the general regex `PropertyType.aidl` gives for a type:
 
 ```cpp
 Capabilities caps;
@@ -198,6 +198,12 @@ for (const auto& key : caps.supportedProperties) {
     std::optional<Property> p;
     ASSERT_TRUE(hal->getProperty(key, &p).isOk());
     ASSERT_TRUE(p.has_value()) << key << " is listed as supported but returned null";
+
+    // A non-empty value always meets its type's general rule, whatever the
+    // product's pattern allows; only the pattern can allow an empty value.
+    if (!p->value.empty()) {
+        EXPECT_TRUE(std::regex_match(p->value, typeRegex(p->type))) << key;
+    }
 
     // A key in the profile must match its pattern and format there.
     if (auto hfp = profile.find(key); hfp != profile.end()) {

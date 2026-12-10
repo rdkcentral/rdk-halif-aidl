@@ -115,6 +115,12 @@ class DeviceInfo(unittest.TestCase):
         names = [p["name"] for p in self.hfp["deviceinfo"]["properties"]]
         self.assertEqual(len(names), len(set(names)))
 
+    def test_a_standard_key_keeps_its_type(self):
+        bad = copy.deepcopy(self.hfp)
+        country = next(p for p in bad["deviceinfo"]["properties"] if p["name"] == "COUNTRY_CODE")
+        country.update(format="STRING", value="not a country", pattern=r"^[\x20-\x7E]{1,32}$")
+        self.assertTrue(any("ISO3166" in e for e in validate_hfp.problems(bad, self.schema, ROOT)))
+
     def test_a_missing_mandatory_key_fails(self):
         bad = copy.deepcopy(self.hfp)
         bad["deviceinfo"]["properties"] = [

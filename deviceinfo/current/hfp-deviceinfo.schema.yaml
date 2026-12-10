@@ -181,3 +181,118 @@ $defs:
         - mandatory
         - conditional
         - optional
+    # A standard key always has its documented PropertyType; a product sets
+    # only its pattern (syntax, length, whether it may be empty) and value.
+    allOf:
+    - if:
+        properties:
+          name:
+            const: MANUFACTURER
+      then:
+        properties:
+          format:
+            const: STRING
+    - if:
+        properties:
+          name:
+            const: MANUFACTURER_OUI
+      then:
+        properties:
+          format:
+            const: UPPERCASE_HEX
+    - if:
+        properties:
+          name:
+            const: MODEL_NAME
+      then:
+        properties:
+          format:
+            const: STRING
+    - if:
+        properties:
+          name:
+            const: PRODUCT_CLASS
+      then:
+        properties:
+          format:
+            const: STRING
+    - if:
+        properties:
+          name:
+            const: SERIAL_NUMBER
+      then:
+        properties:
+          format:
+            const: STRING
+    - if:
+        properties:
+          name:
+            const: DEVICE_TYPE
+      then:
+        properties:
+          format:
+            const: STRING
+    - if:
+        properties:
+          name:
+            const: CHIPSET_ID
+      then:
+        properties:
+          format:
+            const: STRING
+    - if:
+        properties:
+          name:
+            const: COUNTRY_CODE
+      then:
+        properties:
+          format:
+            const: ISO3166
+    - if:
+        properties:
+          name:
+            const: LANGUAGE_CODE
+      then:
+        properties:
+          format:
+            const: ISO639
+    - if:
+        properties:
+          name:
+            const: ETHERNET_MAC
+      then:
+        properties:
+          format:
+            const: MAC
+    - if:
+        properties:
+          name:
+            const: WIFI_MAC
+      then:
+        properties:
+          format:
+            const: MAC
+    - if:
+        properties:
+          name:
+            const: BLUETOOTH_MAC
+      then:
+        properties:
+          format:
+            const: MAC
+    - if:
+        properties:
+          name:
+            const: RF4CE_MAC
+      then:
+        properties:
+          format:
+            const: MAC
+    - if:
+        properties:
+          name:
+            const: WPS_PIN
+      then:
+        properties:
+          format:
+            const: DECIMAL_DIGITS
