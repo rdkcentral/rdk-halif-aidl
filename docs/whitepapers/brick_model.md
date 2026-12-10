@@ -107,6 +107,23 @@ What a developer does day to day is in the [developer guide](brick_model_develop
 
 The goal is to replace one feature, say HDMI-CEC, without a whole new release: its bricks across the walls swapped as one column. That is only safe when the feature has its own test that runs from the top down through every brick it owns. Much of today's stack is older than this model, so features are being turned into swappable columns one at a time.
 
+## 7. Bricks all the way up
+
+![Bricks all the way up: an image, a wall and a group are lists](images/brick-model/p46-bricks-all-the-way-up.png)
+
+A group, a wall and an image are each a list. None of them is a new binary. The only binaries in a product are its bricks, and every list above them names the same brick binaries at fixed versions.
+
+| Thing | What it is | What it names |
+| --- | --- | --- |
+| Brick | A component binary: built once, tested, versioned | Nothing. It is the binary |
+| Group | A versioned list | Bricks, each at an exact version |
+| Wall | A versioned list: the pick list | Groups and bricks, each at an exact version |
+| Image | A versioned list | One wall for each layer, on a base |
+
+Read from the top, an image names its walls, each wall names its groups and bricks, and each group names its bricks. Followed to the bottom, an image is a set of brick binaries at fixed versions and nothing else.
+
+So bricks still matter at every level. A fault in an image is a fault in a named brick at a named version. Two images differ only where their lists differ. A change to a product is always a change to which brick versions its lists name, never a change to a binary.
+
 ## What this means for product
 
 | You ask | The model answers |
@@ -120,6 +137,7 @@ The goal is to replace one feature, say HDMI-CEC, without a whole new release: i
 | How fast can a new wall reach customers? | Never faster than one full pass: lab, then trial homes, then everyone. A failure adds a fix-and-retest loop. |
 | What will an upgrade change? | The same tests are run on old and new; the difference is the answer. |
 | Does assembly rebuild anything? | No. The brick that ships is the brick that was tested. |
+| What is an image, exactly? | A list of walls, which are lists of bricks. In the end it is a set of brick binaries at fixed versions. |
 | Can we replace one feature only? | Where that feature has its own top-down test, yes. |
 | Must every wall be rebuilt when the build tools are upgraded? | No. A wall built with an older release of the tools still fits, within one generation. |
 | Who decides which open-source versions we ship? | One group, the OSS Group; anyone can ask. Engineering detail is in [Open source in the Brick Model](brick_model_open_source.md). |
@@ -134,7 +152,8 @@ The goal is to replace one feature, say HDMI-CEC, without a whole new release: i
 | --- | --- |
 | Brick | A software component with a name and a version |
 | Group | A versioned list of bricks that must be used at matching versions. It holds no binary of its own; each brick stays a separate binary |
-| Wall | A layer: vendor, middleware or application, with its own version number |
+| Wall | A layer: vendor, middleware or application, with its own version number. It is a list of groups and bricks at exact versions, not a binary |
+| Image | What goes on a product: a list of one wall for each layer, on a base. In the end, a set of brick binaries at fixed versions |
 | Base | The kernel and the glibc optimised for the SoC, delivered together |
 | Gold section (VSI) | Vendor-supplied libraries used by every wall. Vendor System Interface, like Android's VNDK |
 | Generation | One RDK release: RDK10, RDK11, RDK12. It sets a minimum version, a maximum version and a build configuration for the kernel and each part of the gold section |
