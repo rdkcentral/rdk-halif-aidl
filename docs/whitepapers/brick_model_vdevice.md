@@ -129,6 +129,26 @@ Once the middleware transformation is complete, vDevice takes a different role: 
 
 This use is separate from proving the VTS.
 
+### The same kind of suite on every layer
+
+The suites of the other layers are the same kind of thing as the VTS. Each is an engineering testing suite: component tests and group tests, written by engineering as code that tests code, and released as packages. None of them is CI automation, and none needs a pipeline to run.
+
+| Suite | Layer | What it is made of |
+| --- | --- | --- |
+| VTS | Vendor | Component tests and group tests for the vendor wall's bricks |
+| MTS | Middleware | Component tests and group tests for the middleware wall's bricks |
+| TTS and FTS | Middleware and application | The same, for a feature inside the middleware and as the application platform sees it |
+
+So a suite such as the Middleware Testing Suite can be run locally, by hand, by any engineer:
+
+| Step | Detail |
+| --- | --- |
+| Pull the packages | The test packages for one component, or for a group of components, from the test feed |
+| Install them on the box | A vDevice or a real device; the commands are the same ([developer guide](brick_model_developer_guide.md#5-test-it-on-the-target)) |
+| Run them there | The suite runs on the box and reports there. Nothing is queued and nothing waits on a build system |
+
+A gate runs the same packages in the same way. Automation may start a run, but the suite does not depend on it: what a gate runs is what an engineer can run at a desk, on vDevice, with no hardware.
+
 ## The words
 
 | Word | Meaning |
