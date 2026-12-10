@@ -6,18 +6,35 @@
 
 **Decision required.** For each wall, whether a brick is built once and the same binary used on every platform, or built again for each SoC with switches chosen for that chip.
 
+This is a business decision before it is a technical one. The question is what each case costs the business, and what risk it carries, across every product it has.
+
 ## The two cases
 
 ![One binary, or one per SoC](images/brick-model/p35-build-two-cases.png)
 
 | | The case for one binary | The case for a build per SoC |
 | --- | --- | --- |
-| The argument | The brick that ships is the brick that was tested. A brick that is not rebuilt has not changed, so its component tests are not run again. Each platform runs only the layer and system tests, and a failure there is never caused by a different build | The chip is paid for. A build tuned to it gives the customer the performance the hardware can deliver |
-| What it protects | Component test results that hold on every platform, a small build and test load, one thing to support | Speed and memory on each product, and headroom on the lowest-cost chips |
-| What it costs | Every platform runs code built for the least capable chip in the set | Builds, storage and component test runs multiply by the number of platforms; a result on one platform says less about another |
-| Its risk | A product is slower than it could be, and nobody measured by how much | A different binary can behave differently: a fault appears on one platform and not on the one that was tested |
+| The argument | Test once, use many. A brick is developed, built, tested and deployed once, and every product uses it. The cost is paid once, however many products there are | A build tuned to a chip may run faster and use less memory on that chip |
+| What it protects | The cost of each release, and the confidence that a result on one product holds on the next | Speed and memory on each product, and headroom on the lowest-cost chips |
+| What it costs | Every platform runs code built for the least capable chip in the set | Development, testing, builds, infrastructure and deployment, each repeated for every SoC and so growing with every product added |
+| Its risk to the business | A product is slower than it could be, and nobody measured by how much | A different binary can behave differently: a fault reaches customers on one product that the tested product never showed |
 
 Both cases are right about something. The choice is where each one applies.
+
+## What each case costs the business
+
+A business with many products pays the cost of a build per SoC many times over, on every release, for the life of each product.
+
+| Cost | One binary | A build per SoC |
+| --- | --- | --- |
+| Development teams | A fault is found, fixed and proved once | A fault may exist in one build and not another. It is reproduced, fixed and proved on each |
+| Testing | Component and group tests run once. Each product runs only the layer and system tests | Component and group tests run again for every SoC, on every release, as new testing for every product |
+| Builds and infrastructure | One build and one stored package for each architecture | Build machines, storage and test rigs sized for every SoC |
+| Deployment | One package goes to every product | A package for each SoC to track, deploy and roll back |
+| Support | One binary in the field to reason about | A fault report must first be matched to the build it came from |
+| Adding a product | The existing binaries are used. Only the vendor wall and the layer and system tests are new | Every brick is built and tested again for the new SoC |
+
+The gain a build per SoC offers is performance. It has to be worth more to the business than every row above, multiplied by the number of products.
 
 ## Options
 
@@ -88,7 +105,8 @@ Android's compatibility tests check behaviour; they do not require identical bin
 | --- | --- |
 | Performance | Boot time, application launch, channel change and memory use, on each platform |
 | Test confidence | Whether a difference between two platforms' results can come from the build |
-| Build and test load | Builds, storage and test runs at each level for each release, and the energy they use |
+| Cost to the business | Development time, testing, builds, infrastructure and deployment for each release, across every product, and the energy they use |
+| Risk to the business | Whether a fault can reach customers on a product that the tested binary did not show |
 | Consistent behaviour | Whether the same code path runs on every platform |
 | Fit for an RDK developer outside Comcast | Whether someone with one platform and their own toolchain can build and use the stack |
 
@@ -98,7 +116,8 @@ Android's compatibility tests check behaviour; they do not require identical bin
 | --- | --- | --- | --- |
 | Performance | Set by the least capable chip. Tuned base and run-time selection still apply | The most each chip can give | As A, plus a tuned build for each listed brick |
 | Test confidence | Component tests (L1 to L3) and group tests run once and hold for every platform. A difference in the layer test (L4) comes from the chip or the vendor wall, never the build | Component and group tests run again for each SoC. A difference in the layer test may come from the build | As A for generic bricks; as B for listed bricks |
-| Build and test load | One build and one component test run per architecture; one layer test per platform | Builds and component test runs multiplied by the number of SoCs, on every release; the same layer test per platform | As A, plus the listed bricks multiplied by the SoCs they are tuned for |
+| Cost to the business | Paid once per architecture: one build, one component test run, one package to deploy; one layer test per platform | Paid again for every SoC, on every release: development, builds, component test runs, infrastructure and deployment; the same layer test per platform | As A, plus the listed bricks multiplied by the SoCs they are tuned for |
+| Risk to the business | A product slower than it could be | A fault in one SoC's build that the others did not show | As A for generic bricks; as B for listed bricks |
 | Consistent behaviour | The same binary; the path still differs where a library selects a routine at run time or the vendor wall differs | Depends on a rule that switches may change speed and never behaviour | As A for generic bricks; the same rule as B for listed bricks |
 | RDK developer | Takes the binaries, or builds from source | Builds from source for their own chip | Either |
 
@@ -120,7 +139,7 @@ The model supports both from the same tagged source. Only the stored binary carr
 
 ## Recommendation
 
-Option C, subject to the measurements below. It keeps one tested binary for most of the stack, puts tuning where the chip already differs, and gives a brick a tuned build only when the gain has been shown.
+Option C, subject to the measurements below. It keeps the cost of most of the stack paid once, whatever the number of products: one tested binary, puts tuning where the chip already differs, and gives a brick a tuned build only when the gain has been shown.
 
 ### The strongest argument against it
 
@@ -142,6 +161,8 @@ Building for the least capable chip taxes every better chip in the range, for th
 | Boot to first picture, application launch, channel change | Seconds, generic build against tuned build | Each supported SoC |
 | Memory used after start | Megabytes, generic against tuned | Each supported SoC |
 | Build time and package storage for one wall release | Hours and gigabytes, per SoC | The build farm |
+| Engineering time to reproduce, fix and prove one fault | Hours, one binary against a build per SoC | The component teams |
+| Packages to deploy and track for one wall release | Count, per product | Deployment |
 | Component tests (L1 to L3) for one wall release | Rig hours, per SoC | The test rigs |
 | Layer test (L4) for one wall release | Rig hours, per platform | The test rigs |
 | Tests that differ between the generic and the tuned build | Count | Each supported SoC |
