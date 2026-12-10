@@ -28,6 +28,8 @@ The commands in this guide are standard for the tools they use. They have not ye
 
 This guide is about local editing and local building. Every build in it is a **local build**: one you start yourself, by hand, on the build host allocated to you, from your own clone, as often as you like. It is not CI/CD, and it is not Jenkins or any other build system: no job is queued and nothing waits on a pipeline. It is not the release job's build either, and nothing it produces is a released brick.
 
+![A mock-up of the workbench: VS Code, with the set-top box as a pop-up panel](images/brick-model/p43-vdevice-workbench.png)
+
 | Thing | Detail |
 | --- | --- |
 | An editor | VS Code is the expected one, in an environment similar to Android Studio: the code, a terminal on the target, and the set-top box in an STB panel that opens as a pop-up. Planned: see [Where vDevice runs](brick_model_vdevice.md#3-where-vdevice-runs). Until then, any editor and an SSH terminal |
@@ -53,6 +55,8 @@ In the commands below, `<target>` is that address. Nothing else in a command dep
 
 A product's root file system is read-only, so a package cannot be installed on it as it ships. A target used for development provides the following.
 
+![A target you can write to, and put back](images/brick-model/p50-writable-target.png)
+
 | The target provides | What it is for |
 | --- | --- |
 | A writable file system | Packages are installed on it, and files are changed on it, as on any Linux box |
@@ -65,6 +69,8 @@ Both ways of installing in section 4 need the writable file system. This is a re
 ## 1. Build your bricks
 
 This is a local build, on your build host. A change may be to one brick, or to several bricks together. Either is fine, and the bricks may be in different layers.
+
+![One brick, several, or a column](images/brick-model/p47-what-you-change.png)
 
 | What you change | Example | What differs |
 | --- | --- | --- |
@@ -100,9 +106,13 @@ A brick in a group can still be built, tested in its jig and installed on its ow
 
 A wall and an image are lists in the same way: a wall names its groups and bricks at exact versions, and an image names one wall for each layer. The only binaries are the bricks, which is why changing a product always comes down to changing a brick ([The Brick Model](brick_model.md#7-bricks-all-the-way-up)).
 
+![Bricks all the way up: an image, a wall and a group are lists](images/brick-model/p46-bricks-all-the-way-up.png)
+
 ![Image assembly: the RM chooses one release per layer](images/brick-model/p10-image-assembly.png)
 
 So the target a developer works on is always an assembled image of released walls, plus a change list: the few bricks, or groups, that differ from the pick lists those walls were built from.
+
+![Your target is a released image plus a change list](images/brick-model/p48-change-list.png)
 
 ### One clone for each layer
 
@@ -146,6 +156,8 @@ The HAL interface brick in this repository builds on its own. This is host-nativ
 ## 2. Test it in a jig, on the build host
 
 A brick is tested on its own before it goes near a target. Its tests run in a **jig** on the build host: the brick's test bed, which stands in for everything the brick talks to. No target is needed.
+
+![A jig: the brick on its own](images/brick-model/p49-jig.png)
 
 | Step | Detail |
 | --- | --- |
@@ -244,6 +256,8 @@ Installing a package does not change what is already running. What is installed 
 
 A reboot is not normally needed. What to do depends on what you changed and what you want to test.
 
+![Use the smallest restart that loads the change](images/brick-model/p51-smallest-restart.png)
+
 | What you do | When | Status |
 | --- | --- | --- |
 | Stop the application or service and start it again | Most changes: the brick is used by one program | Works today |
@@ -261,6 +275,8 @@ Reset the file system, remove the overlayfs layer, or reinstall the released ver
 The suites that ran in the jig run again on the target, and then the brick is tested with more and more around it. Each rung assumes the one before it passed. The first four rungs are the developer's; the fifth is not.
 
 Rungs 1 to 4, L1 to L4, are run by the developer, many times, before any commit. They do not wait for a pull request or a gate.
+
+![The test ladder: more around the brick at every rung](images/brick-model/p52-test-ladder.png)
 
 | Rung | Level | Where | What it shows |
 | --- | --- | --- | --- |
@@ -316,6 +332,8 @@ A developer can still run the end-to-end suite on a full stack. It is optional, 
 
 ## 6. Release it
 
+![Your changed brick never ships; a released brick does](images/brick-model/p53-release-path.png)
+
 | Step | Who | Done when |
 | --- | --- | --- |
 | Commit, once L1 to L4 pass for you on the lead platform | You | The commit holds tested work |
@@ -330,6 +348,8 @@ A released brick is never rebuilt. A further change is a new version.
 ### The test record
 
 *Planned: not built yet.*
+
+![The test record: proof that you ran the tests](images/brick-model/p54-test-record.png)
 
 You have already run the tests, so CI does not run them all again. The test runner writes a **test record** when a run ends: the suites, the results, the gcov coverage, the platform, the time, and the hash of the exact source and packages tested. ut-core writes it for L1 to L3; python_raft collects it where the host drives the run.
 
@@ -346,6 +366,8 @@ There is no shared store yet: the address of the release feed is not set. Until 
 ## 7. Ask for it to be picked
 
 A new brick version reaches a product only when a wall picks it. Tell the Layer Release Manager the brick, its new version and what changed. The wall's pick list names the version, the wall passes its gate, and the wall goes on the shelf.
+
+![Layer release: the LRM turns a pick list into a tested wall](images/brick-model/p3-consumption.png)
 
 ## What your changed brick is for
 
