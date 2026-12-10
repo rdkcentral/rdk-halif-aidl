@@ -48,11 +48,11 @@ def stack(cx, cy, u, vendor, mw="blue", mw_label="middleware", base="grey", app=
 def two_cases(path):
     o = list(HEAD)
     title(o, "One binary, or one per SoC",
-          "The same middleware, built once for every chip or built again for each. Both cases have a cost.")
+          "The same middleware, built once for every chip or built again for each. Both cases cost the business something.")
     sides = ((60, "One binary for every platform", "#f1f5fc", ("blue",) * 3,
-              "1 build; component tests run once", "every chip runs code built for the least", "capable; a failure is never the build"),
+              "Test once, use many", "one build, one component test run and one", "package to deploy, however many products"),
              (1040, "A build for each SoC", "#fdf7e6", ("teal", "blue", "orange"),
-              "3 builds; component tests run 3 times", "each chip runs code tuned for it;", "a failure may come from the build"))
+              "Every cost, again for each SoC", "builds, tests, infrastructure and deployment", "multiply; a failure may come from the build"))
     for x, head, fill, cols, cost, l1, l2 in sides:
         o.append(panel(x, 192, 900, 760, fill))
         o.append(text(x + 40, 254, head, 32, weight="bold"))
@@ -73,7 +73,7 @@ def two_cases(path):
         o.append(text(x + 450, 820, cost, 30, weight="bold", anchor="middle"))
         o.append(text(x + 450, 862, l1, 24, MUTED, anchor="middle"))
         o.append(text(x + 450, 894, l2, 24, MUTED, anchor="middle"))
-    o.append(text(1000, 1030, "Both are right about something. The choice is where each one applies.",
+    o.append(text(1000, 1030, "The cost on the right grows with every product. The cost on the left is speed on the better chips.",
                   26, INK, "bold", anchor="middle"))
     write(path, o)
 
