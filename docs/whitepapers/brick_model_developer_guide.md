@@ -82,9 +82,21 @@ A developer does by hand, for a few bricks, what the Brick Model does for a prod
 
 | In the Brick Model | What it is | What you do as a developer |
 | --- | --- | --- |
-| A **group** | Bricks that only work at matching versions, released with one version and always picked together | Change, build, install and test the bricks of a group together, never one without the others |
+| A **group** | A versioned list of bricks that only work at matching versions, always picked together. It is not a new binary: each brick stays its own package | Change, build, install and test the bricks of a group together, never one without the others |
 | A **pick list** | The exact version of every brick and group in a wall. The Layer Release Manager builds the wall from it | The released wall's pick list is your baseline. Your change list is what differs from it |
 | **Image assembly** | The Release Manager packs one finished wall for each layer into an image. Nothing is rebuilt | Not your job. You start from an assembled image and install your changed bricks on it |
+
+A group is an opkg package with no files in it. Its control file is the list: it depends on each brick at an exact version, so installing the group installs those bricks and no others.
+
+```
+Package: av-group
+Version: 12.0.0-r0
+Architecture: armv7at2hf-neon
+Depends: videodecoder (= 5.0.0-r0), audiodecoder (= 4.0.0-r0), avclock (= 5.0.0-r0)
+Description: The AV bricks at the versions released together
+```
+
+A brick in a group can still be built, tested in its jig and installed on its own. The group only records which versions were proved together.
 
 ![Image assembly: the RM chooses one release per layer](images/brick-model/p10-image-assembly.png)
 

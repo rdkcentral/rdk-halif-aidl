@@ -257,7 +257,7 @@ When L4 fails on a platform a brick was never tested on, running its L1 to L3 su
 | 3. Stamp the version | The brick's team | The tag is final |
 | 4. Store both packages and the result sheet | The team's release job | The brick is in the release feed and its tests in the test feed |
 
-A group passes the same gate with its group tests, with every brick of the group at its matching version.
+A group passes the same gate with its group tests, with every brick of the group at its matching version. Nothing is built for a group: it is a list of brick versions, and its gate tests the brick binaries that already passed their own.
 
 ### Wall gate
 

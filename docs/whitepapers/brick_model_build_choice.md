@@ -6,6 +6,8 @@
 
 **Decision required.** For each wall, whether a brick is built once and the same binary used on every platform, or built again for each SoC with switches chosen for that chip.
 
+"One binary" here means one binary for each component: each brick is built once and that package is used on every platform. It does not mean one binary for a wall or for a group. A group is a list of brick versions, and a wall is assembled from brick packages; neither is a binary of its own.
+
 This is a business decision before it is a technical one. The question is what each case costs the business, and what risk it carries, across every product it has.
 
 ## The two cases

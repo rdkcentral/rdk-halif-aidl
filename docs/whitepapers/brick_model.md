@@ -43,7 +43,7 @@ Teams work on their own clock and can be years ahead of what products ship. Thei
 
 ![A group: bricks at their own versions, released as one unit](images/brick-model/p7-group.png)
 
-Some bricks only work at matching versions. Those are released as a **group** with one version of its own, and are always picked together.
+Some bricks only work at matching versions. Those are released as a **group** with one version of its own, and are always picked together. A group is a list, not a new binary: it names the exact version of each brick in it. Each brick is still built, versioned, tested and stored on its own.
 
 ![A brick is built once; after that it is only ever assembled](images/brick-model/p5-build-once.png)
 
@@ -133,7 +133,7 @@ The goal is to replace one feature, say HDMI-CEC, without a whole new release: i
 | Term | Plain meaning |
 | --- | --- |
 | Brick | A software component with a name and a version |
-| Group | Bricks that must be used at matching versions, released together with one version |
+| Group | A versioned list of bricks that must be used at matching versions. It holds no binary of its own; each brick stays a separate binary |
 | Wall | A layer: vendor, middleware or application, with its own version number |
 | Base | The kernel and the glibc optimised for the SoC, delivered together |
 | Gold section (VSI) | Vendor-supplied libraries used by every wall. Vendor System Interface, like Android's VNDK |
