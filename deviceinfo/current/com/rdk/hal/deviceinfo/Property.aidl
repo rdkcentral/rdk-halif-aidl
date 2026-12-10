@@ -20,17 +20,24 @@ package com.rdk.hal.deviceinfo;
 import com.rdk.hal.deviceinfo.PropertyType;
 
 /**
- * @brief Property definition for DeviceInfo HAL.
- * Each property includes type, size, and zero-termination info for validation.
+ * @brief A DeviceInfo property's value and its type.
+ * Returned by IDeviceInfo.getProperty() for the key the caller asked for.
+ *
+ * `value` is a string. On the C++ side it is a std::string, so it is always
+ * zero-terminated and carries its own length; the HAL never pads it and never
+ * puts a zero byte inside it.
+ *
+ * The rule a key's value matches is not carried here: it is the key's
+ * `pattern` in the product's HAL Feature Profile (hfp-deviceinfo.yaml),
+ * which VTS reads to check `value`.
  */
 @VintfStability
 parcelable Property {
-    /** Property key string (e.g., "MANUFACTURER") */
-    @utf8InCpp String key;
-    /** Data type, defined by PropertyType enum (see PropertyType.aidl) */
+    /**
+     * The property's value, formatted as `type` defines
+     * (e.g. "RDK Inc." for MANUFACTURER, "A0B1C2" for MANUFACTURER_OUI).
+     */
+    @utf8InCpp String value;
+    /** Format of `value` (see PropertyType.aidl). */
     PropertyType type;
-    /** Maximum size in bytes */
-    int sizeInBytes;
-    /** True if value is zero-terminated */
-    boolean zeroTerminated;
 }

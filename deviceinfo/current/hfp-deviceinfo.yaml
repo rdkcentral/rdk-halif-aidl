@@ -21,100 +21,112 @@
 #** ******************************************************************************
 
 # HAL Feature Profile for deviceinfo
+#
+# requirement:
+#   mandatory   - every device provisions it; getProperty() never returns null
+#   conditional - mandatory when the device has the hardware named
+#   optional    - provisioned when the product needs it
+# schema_version: version of hfp-deviceinfo.schema.yaml this file follows.
+# pattern: ECMAScript regex the value matches in full, giving its format and
+#   its length. VTS checks each value getProperty() returns against it.
+#   Patterns keep to the subset std::regex and Python's re read alike: no named
+#   groups, lookbehind, inline flags or possessive quantifiers.
+#
+# This file is the reference default. Each product copies it and sets its own
+# values and patterns: a product may narrow a pattern to its own syntax, give
+# it another length, or allow an empty value (e.g. '^([\x20-\x7E]{1,64})?$').
+# Check a product's copy with scripts/validate_hfp.py.
 
 deviceinfo:
+  schema_version: "1.0.0"            # hfp-deviceinfo.schema.yaml version (semver)
   interfaceVersion: current
   properties:
-    - name: HAL_VERSION           # HAL version
-      value: "1.0.0"
-      format: SEMANTICVERSION
-      max_size: 32
-      zero_terminated: true
-
-    - name: MANUFACTURER          # Device manufacturer name
+    - name: MANUFACTURER         # Device manufacturer name
       value: "RDK Inc."
       format: STRING
-      max_size: 32
-      zero_terminated: true
+      pattern: '^[\x20-\x7E]{1,32}$'
+      requirement: mandatory
 
-    - name: MANUFACTURER_OUI      # Manufacturer IEEE OUI, 3-byte hex string
-      value: "AABBCC"
-      format: STRING
-      max_size: 8
-      zero_terminated: true
+    - name: MANUFACTURER_OUI     # Manufacturer IEEE OUI (3 bytes)
+      value: "A0B1C2"
+      format: UPPERCASE_HEX
+      pattern: '^[0-9A-F]{6}$'
+      requirement: mandatory
 
-    - name: MODEL_NAME             # Device model name
+    - name: MODEL_NAME           # Device model name
       value: "RDK-STB-200"
       format: STRING
-      max_size: 32
-      zero_terminated: true
+      pattern: '^[\x20-\x7E]{1,32}$'
+      requirement: mandatory
 
-    - name: PRODUCT_CLASS          # Product class
+    - name: PRODUCT_CLASS        # Product class (TR-181 ProductClass)
       value: "STB"
       format: STRING
-      max_size: 16
-      zero_terminated: true
+      pattern: '^[\x20-\x7E]{1,16}$'
+      requirement: mandatory
 
-    - name: SERIAL_NUMBER          # Device serial number
+    - name: SERIAL_NUMBER        # Device serial number
       value: "RDK123456789"
       format: STRING
-      max_size: 32
-      zero_terminated: true
+      pattern: '^[\x20-\x7E]{1,32}$'
+      requirement: mandatory
 
-    - name: WIFI_MAC               # Wi-Fi MAC
-      value: "00:11:22:33:44:55"
-      format: MAC
-      max_size: 16
-      zero_terminated: false
-
-    - name: BLUETOOTH_MAC          # Bluetooth MAC
-      value: "11:22:33:44:55:66"
-      format: MAC
-      max_size: 16
-      zero_terminated: false
-
-    - name: WPS_PIN                # WPS PIN
-      value: "12345670"
-      format: NUMERIC
-      max_size: 8
-      zero_terminated: true
-
-    - name: ETHERNET_MAC           # Ethernet MAC
-      value: "AA:BB:CC:DD:EE:FF"
-      format: MAC
-      max_size: 16
-      zero_terminated: false
-
-    - name: RF4CE_MAC              # RF4CE MAC
-      value: "22:33:44:55:66:77"
-      format: MAC
-      max_size: 16
-      zero_terminated: false
-
-    - name: COUNTRY_CODE           # Country code
-      value: "US"
-      format: ISO3166
-      max_size: 2
-      zero_terminated: false
-
-    - name: LANGUAGE_CODE          # Language code
-      value: "en"
-      format: ISO639
-      max_size: 2
-      zero_terminated: false
-
-    - name: DEVICE_TYPE           # Device type
-      # Allowed values:
-      #   - STB: tuner/demodulator, no display
-      #   - OTT: no tuner, internet-only, no display
-      #   - TV: integrated display device
+    - name: DEVICE_TYPE          # Device type
+      # STB: tuner/demodulator, no display
+      # OTT: no tuner, internet-only, no display
+      # TV: integrated display device
       value: "STB"
       format: STRING
-      max_size: 16
-      zero_terminated: true
+      pattern: '^(STB|OTT|TV)$'
+      requirement: mandatory
 
-    - name: CHIPSET_ID             # SoC chipset ID
+    - name: CHIPSET_ID           # SoC chipset ID
       value: "SAMPLE_CHIPSET_ID"
       format: STRING
-      max_size: 32
-      zero_terminated: true
+      pattern: '^[\x20-\x7E]{1,32}$'
+      requirement: mandatory
+
+    - name: COUNTRY_CODE         # Country code, factory default
+      value: "GB"
+      format: ISO3166
+      pattern: '^[A-Z]{2}$'
+      requirement: mandatory
+
+    - name: LANGUAGE_CODE        # Language code, factory default
+      value: "en"
+      format: ISO639
+      pattern: '^[a-z]{2}$'
+      requirement: mandatory
+
+    - name: ETHERNET_MAC         # Ethernet MAC
+      # Mandatory when the device has an Ethernet port
+      value: "AA:BB:CC:DD:EE:FF"
+      format: MAC
+      pattern: '^([0-9A-F]{2}:){5}[0-9A-F]{2}$'
+      requirement: conditional
+
+    - name: WIFI_MAC             # Wi-Fi MAC
+      # Mandatory when the device has Wi-Fi
+      value: "00:11:22:33:44:55"
+      format: MAC
+      pattern: '^([0-9A-F]{2}:){5}[0-9A-F]{2}$'
+      requirement: conditional
+
+    - name: BLUETOOTH_MAC        # Bluetooth MAC
+      # Mandatory when the device has Bluetooth
+      value: "11:22:33:44:55:66"
+      format: MAC
+      pattern: '^([0-9A-F]{2}:){5}[0-9A-F]{2}$'
+      requirement: conditional
+
+    - name: RF4CE_MAC            # RF4CE IEEE 802.15.4 extended address (EUI-64)
+      value: "00:12:4B:00:01:02:03:04"
+      format: MAC
+      pattern: '^([0-9A-F]{2}:){7}[0-9A-F]{2}$'
+      requirement: optional
+
+    - name: WPS_PIN              # WPS PIN, 8 digits, last is the checksum
+      value: "01234565"
+      format: DECIMAL_DIGITS
+      pattern: '^[0-9]{8}$'
+      requirement: optional
