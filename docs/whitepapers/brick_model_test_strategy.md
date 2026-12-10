@@ -131,6 +131,15 @@ Wall builds and image assembly read only the release feed, so a test package can
 
 A wall's pick list has a test section. It names the version of every suite the wall is tested with.
 
+In opkg, a list is a package with no files, whose control file depends on each thing it names at an exact version. A wall's pick list is two such packages, because a suite must never be installed on a product.
+
+| Package | Feed | Depends on |
+| --- | --- | --- |
+| The wall's list | Release feed | Each group and brick in the wall, at an exact version |
+| The wall's test list | Test feed | The wall's list, and each suite it is tested with, at an exact version |
+
+Every dependency is pinned with `=`. A looser pin would let opkg take the newest package in the feed, and the pick list would no longer decide.
+
 | Suite | How the pick list names it |
 | --- | --- |
 | Brick tests and group tests | By the brick or group version already in the pick list |

@@ -98,6 +98,8 @@ Description: The AV bricks at the versions released together
 
 A brick in a group can still be built, tested in its jig and installed on its own. The group only records which versions were proved together.
 
+A wall and an image are lists in the same way: a wall names its groups and bricks at exact versions, and an image names one wall for each layer. The only binaries are the bricks, which is why changing a product always comes down to changing a brick ([The Brick Model](brick_model.md#7-bricks-all-the-way-up)).
+
 ![Image assembly: the RM chooses one release per layer](images/brick-model/p10-image-assembly.png)
 
 So the target a developer works on is always an assembled image of released walls, plus a change list: the few bricks, or groups, that differ from the pick lists those walls were built from.
