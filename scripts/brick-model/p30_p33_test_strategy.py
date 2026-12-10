@@ -194,7 +194,7 @@ def feeds(path):
 def clip_on(path):
     o = list(HEAD)
     title(o, "A suite clips on, proves one thing, and comes off",
-          "The image under test is the image that ships. The purple plate is the test suite.")
+          "At a wall or product gate: the image under test is the image that ships. The purple plate is the test suite.")
 
     cx = step(o, 0, "Flash")
     o += stack(cx, 480, 26)

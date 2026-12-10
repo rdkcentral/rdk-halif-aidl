@@ -11,7 +11,7 @@
 | **A test suite is a brick.** It has a name and a version, is built once, and passes a gate before it is stored. | What a test result was produced with |
 | **Suites live in the store.** Each is an opkg package in the package repository, in a test feed beside the release feed. | Where a suite comes from, at any gate, years later |
 | **The pick list names the suites.** A wall's pick list names the version of every suite it is tested with. | Which tests a wall passed |
-| **Suites clip on and come off.** They are installed on the image that ships, and removed before it ships. | That the thing tested is the thing shipped |
+| **Suites clip on and come off.** At a wall or product gate they are installed on the image that ships, and removed before it ships. A developer installs them beside a changed brick, with no image generated. | That the thing tested is the thing shipped |
 | **A test runs again only when what it tests is rebuilt.** A brick that has not been rebuilt has not changed, so its own tests are not repeated. | Which tests each gate runs |
 | **A failure becomes a brick test.** A failure found above the brick gate is reproduced in the brick's own tests before it is fixed. | That a fault found once is checked for ever |
 
@@ -34,6 +34,8 @@ A test suite is made, versioned, stored and picked in the same way as the code i
 
 The suites sit on five test levels.
 
+![The test ladder: more around the brick at every rung](images/brick-model/p52-test-ladder.png)
+
 | Level | Scope | Suites | Gate | Runs again when |
 | --- | --- | --- | --- | --- |
 | L1 | One component: each function of its interface | Brick tests | Brick gate | The brick is rebuilt |
@@ -41,9 +43,28 @@ The suites sit on five test levels.
 | L3 | One component, with an external stimulus where the test needs one | Brick tests | Brick gate | The brick is rebuilt |
 | L4, group | The components of one group and what they depend on, working together, before they go into a layer | Group tests | Brick gate, for the group | A brick of the group is rebuilt or changes version |
 | L4, layer | One complete layer: that it works as a whole | The wall's suite | Wall gate | The wall changes, or the wall below it does |
-| L5 | The user experience: the product as the customer uses it | The wall suites, on the assembled product | Product gate | The product takes a new wall |
+| L5 | The user experience: the product as the customer uses it | The wall suites, on the assembled stack | Wall gate, at its integration test; then the product gate | A wall is integrated, or the product takes a new wall |
 
-A brick is built once and then only copied, so its L1 to L3 result stays true in every wall and every product that uses it. L4 has two steps: a group is tested together first, and the complete layer after it. L5 tests the user experience on the assembled product.
+A brick is built once and then only copied, so its L1 to L3 result stays true in every wall and every product that uses it. L4 has two steps: a group is tested together first, and the complete layer after it. L5 tests the user experience on the assembled stack: first by the Layer Release Manager at the wall gate's integration test, then on the product at the product gate.
+
+L1 to L4 are engineering testing suites: code testing code, written and controlled by the engineers who write the components and test the layers, with requirements set by how each interface is to be tested. A developer runs them many times before any commit. L5 is the end-to-end suite: it belongs to image assembly, and the Layer Release Manager runs it at the wall gate's integration test. How a developer runs L1 to L4, on the build host and on a target, is in the [developer guide](brick_model_developer_guide.md#5-test-it-on-the-target).
+
+### Who writes the tests, and from what
+
+![Engineering writes the tests, from the specification](images/brick-model/p55-who-writes-tests.png)
+
+| Rule | Detail |
+| --- | --- |
+| Engineering writes the tests | The engineers who write a component write its tests, as code. The engineers who test a layer write the layer's tests |
+| Tests are written from the architecture specification | The specification says what an interface must do. A test checks that, not what the code happens to do |
+| Engineering writes the interface update and its test requirements | A change to an interface is written by engineering, together with the requirement for how the change is tested |
+| The interface is upgraded first | A change that needs a new or changed interface cannot merge until the interface is upgraded to a new version and its tests are updated |
+| Every test report carries coverage | gcov statistics are generated with every test report: lines, functions and branches, for each source file |
+| New code brings new coverage | New functionality and new code paths are covered by tests in the same change. A change that adds code and no test for it cannot merge |
+
+This holds for every layer. The VTS, MTS, TTS and FTS are engineering testing suites of the same kind: component tests and group tests, released as packages. None is CI automation. An engineer runs any of them locally by pulling the test packages for a component, or for a group of components, from the test feed and running them on the box.
+
+Coverage is a measure of what the tests reached, not of whether the tests are right. It shows the code no test ran; the specification still decides what a test must check.
 
 L1 to L3 test one component and assume nothing about any other. L4 is the first level that assumes components are together. It has several kinds of test.
 
@@ -116,6 +137,17 @@ Wall builds and image assembly read only the release feed, so a test package can
 
 A wall's pick list has a test section. It names the version of every suite the wall is tested with.
 
+In opkg, a list is a package with no files, whose control file depends on each thing it names at an exact version. A wall's pick list is two such packages, because a suite must never be installed on a product.
+
+| Package | Feed | Depends on |
+| --- | --- | --- |
+| The wall's list | Release feed | Each group and brick in the wall, at an exact version |
+| The wall's test list | Test feed | The wall's list, and each suite it is tested with, at an exact version |
+
+Every dependency is pinned with `=`. A looser pin would let opkg take the newest package in the feed, and the pick list would no longer decide.
+
+![A wall's pick list is two lists](images/brick-model/p59-wall-lists.png)
+
 | Suite | How the pick list names it |
 | --- | --- |
 | Brick tests and group tests | By the brick or group version already in the pick list |
@@ -134,6 +166,10 @@ A new suite version runs against the last released wall before it runs against a
 
 ## 5. Clipping a suite on to the stack
 
+A suite is clipped on in two places, and they are not the same. At the wall gate and the product gate the thing under test is an assembled image. On a developer's target it is a changed brick, and no image is generated to test it.
+
+### At the wall gate and the product gate
+
 ![A suite clips on, proves one thing, and comes off](images/brick-model/p32-test-clip-on.png)
 
 | Rule | Reason |
@@ -147,20 +183,106 @@ A new suite version runs against the last released wall before it runs against a
 
 The device under test needs opkg and a writable area for test packages. Both are part of the wall, so that every wall can be tested in the same way.
 
+### On a developer's target
+
+![A suite clips on in two places, and they differ](images/brick-model/p56-gate-or-developer.png)
+
+A developer does not generate an image. The target already runs an image of released walls, which the developer did not build. The changed brick and its tests are built locally and installed on that running target. The [developer guide](brick_model_developer_guide.md) gives the steps.
+
+| | At the wall gate and the product gate | On a developer's target |
+| --- | --- | --- |
+| Under test | An assembled image, as it will ship | A changed brick, on a running image of released walls |
+| Is an image generated | Yes, by the Layer Release Manager, from the release feed | No. The developer builds bricks and their tests, nothing else |
+| The bricks come from | The release feed, inside the image | The developer's own feed, installed with opkg |
+| The suite comes from | The test feed, by the exact file name in the pick list | The developer's own feed, built with the brick from the same source |
+| May a brick be replaced | Never | Yes: replacing the released brick with the changed one is the purpose |
+| The result | A result sheet for the wall or the product | A test record for the brick (planned) |
+| Run by | The Layer Release Manager, or the Release Manager at the product gate | The developer, many times before any commit |
+
+The rules in the table above this one protect a claim about an image: that what ships is what was tested. A developer's target makes no such claim. It is never shipped, and its result says only that the changed brick works, at L1 to L4, on the lead platform.
+
 ## 6. The gates, step by step
 
 The brick gate runs the test package it has just built. The wall gate and the product gate take their suites from the test feed. Each gate writes a **result sheet**: every test, its result, and the versions of the suite and of everything under test.
+
+![Three gates, each proving one thing](images/brick-model/p58-three-gates.png)
+
+Every result sheet carries coverage, so that every test report has it.
+
+| Gate | Coverage on its result sheet | Where it comes from |
+| --- | --- | --- |
+| Brick gate | The gcov coverage of the brick: lines, functions and branches, for each source file | Measured in the run, on a coverage build of the same tag |
+| Wall gate | The coverage of every brick in the pick list, with each brick's version | Copied forward from each brick's result sheet in the store. Nothing is measured again |
+| Product gate | The coverage of every brick in every wall of the product | Copied forward from each wall's result sheet |
+
+The wall gate and the product gate test the image that ships, and nothing in it is rebuilt, so gcov cannot count there. The figures on their sheets say how well each brick was tested on its own. They do not say how much of a brick the wall's suite reached.
+
+### Pull request check
+
+*Planned: the test record and this check are not built yet.*
+
+![The test record: proof that you ran the tests](images/brick-model/p54-test-record.png)
+
+A developer has already run L1 to L4 on the lead platform, many times, before the commit. Running them all again for every pull request repeats work that is done and spends machines and power for no new information. The pull request carries proof that the tests were run, and the check reads the proof.
+
+The **lead platform** is the platform a brick is developed and first tested on. The **test record** is a small file the test runner writes when a run ends.
+
+| The test record holds | Why |
+| --- | --- |
+| The git tree hash of the source that was tested | It ties the result to exact code. Any later change makes the record stale, so "run recently" needs no time limit |
+| The hash of each package that was tested | It ties the result to a binary |
+| Each suite, its version and its level | What was run |
+| Every test and its result | What passed |
+| The gcov coverage of the run: lines, functions and branches, for each source file | What the tests reached, and that new code is covered |
+| The platform and its architecture | That it was the lead platform |
+| The time of the run, beside the time of the commit | For the reader; the tree hash is what the check uses |
+
+| Step | Who | Done when |
+| --- | --- | --- |
+| 1. Run L1 to L4 on the lead platform, from a clean tree | The developer | The runner writes a test record. It refuses a tree with uncommitted changes |
+| 2. Push the record with the pull request | The developer | The record is on the pull request |
+| 3. Check the record | CI, as a required check | The record is for this tree, on the lead platform, with every required suite present and passed, and every line the pull request adds or changes reached by a test. The check builds nothing and takes seconds |
+| 4. Run a sample again in full | CI, on a small random share of pull requests | The result matches the record. A record that does not match is a false record |
+
+A pull request with no record, a stale record, a failing record or new code that no test reached cannot merge.
+
+gcov counts only in a build made with coverage switched on, and that is a different binary from the one that ships. The coverage run is therefore a second local build of the same tree: the tests pass on the package that will be released, and run once more on the coverage build to produce the statistics. Both results go into the one record.
+
+| Who writes the record | For |
+| --- | --- |
+| [ut-core](https://github.com/rdkcentral/ut-core) (GitHub `rdkcentral/ut-core`) | L1 to L3: it runs the brick's tests, on the build host and on the target, so it knows what ran and what passed |
+| [python_raft](https://github.com/rdkcentral/python_raft) (GitHub `rdkcentral/python_raft`) | Runs driven from the host: it knows the target, its platform and its address, and collects the records from the target |
+
+A record written on a developer's machine can be falsified. The clean tree, the package hashes and the sample run in step 4 are what make that hard to do and likely to be caught. The sample is the one part that repeats a run on purpose.
+
+### What runs again, and what does not
+
+![What runs again, and what does not](images/brick-model/p57-what-runs-again.png)
+
+A test result belongs to a binary, on what that binary stands on. L1 to L3 test one component and assume nothing about any other, so their result holds wherever the same binary goes. L4 and above depend on what is around the brick, and that changes with each platform.
+
+| Situation | L1 to L3 | L4 and above |
+| --- | --- | --- |
+| Pull request, with a test record for this tree | No | No |
+| Release build from the tag | Once, at the brick gate. Not at all once the package hash matches the one in the test record | No |
+| The same binary, consumed on another platform | No | Yes: what it depends on has changed |
+| Built for another architecture | Yes: it is a different binary | Yes |
+| Picked into a wall months after its release | No | Yes, by the Layer Release Manager |
+
+The run at the brick gate remains because the release job builds its own binary from the tag, and the developer's result was for the developer's build. When a build is reproducible, the two packages have the same hash and the run is not needed.
+
+When L4 fails on a platform a brick was never tested on, running its L1 to L3 suite in the jig on that target is a quick way to find out why. It is a diagnosis, not a gate.
 
 ### Brick gate
 
 | Step | Who | Done when |
 | --- | --- | --- |
 | 1. Build the brick and its tests from one tag | The brick's team | A brick package and a test package exist |
-| 2. Run the brick tests on the brick's test bed | The brick's team | Every test passes |
+| 2. Run the brick tests on the brick's test bed | The brick's team | Every test passes. Planned: skipped when the package hash matches the one in the test record |
 | 3. Stamp the version | The brick's team | The tag is final |
 | 4. Store both packages and the result sheet | The team's release job | The brick is in the release feed and its tests in the test feed |
 
-A group passes the same gate with its group tests, with every brick of the group at its matching version.
+A group passes the same gate with its group tests, with every brick of the group at its matching version. Nothing is built for a group: it is a list of brick versions, and its gate tests the brick binaries that already passed their own.
 
 ### Wall gate
 
@@ -169,10 +291,10 @@ A group passes the same gate with its group tests, with every brick of the group
 | 1. Write the pick list: bricks, groups and suites | Layer Release Manager | Every version named is in the store |
 | 2. Build the wall from the release feed | Layer Release Manager | A wall image exists; no brick was rebuilt |
 | 3. Run the wall's suite | Layer Release Manager | The wall passes on its own |
-| 4. Run the wall's suite on a released version of the wall below | Layer Release Manager | The wall passes on the wall it will stand on |
-| 5. Put the wall on the shelf with its version, pick list and result sheet | Layer Release Manager | The wall can be chosen for a product |
+| 4. Integration test: run the wall's suite on a released version of the wall below | Layer Release Manager | The wall passes on the wall it will stand on. Once the stack is complete this is the L5 run |
+| 5. Put the wall on the shelf with its version, pick list and result sheet | Layer Release Manager | The wall can be chosen for a product. The sheet carries each brick's coverage, copied forward |
 
-The wall gate does not repeat brick tests or group tests. Every brick and group in the pick list passed its own gate, and none has been rebuilt.
+The wall gate does not repeat brick tests or group tests. Every brick and group in the pick list passed its own gate, and none has been rebuilt. It does check each brick's dependencies again, against what the wall holds now: a brick may have been released months before it is picked.
 
 | Wall | Its suite | Stands on |
 | --- | --- | --- |
@@ -245,5 +367,5 @@ A result sheet is kept for as long as the version it belongs to. Any result can 
 | Test rig | The equipment that flashes a device, installs suites, runs them and collects results |
 | Release feed | The part of the opkg package repository that holds brick packages |
 | Test feed | The part of the opkg package repository that holds test packages; read by test rigs only |
-| Result sheet | Every test and its result, with the versions of the suite and of everything under test |
+| Result sheet | Every test and its result, with the versions of the suite and of everything under test, and the coverage of every brick under test |
 | Known good, known bad | The two versions a new suite is run against before it is stamped |
