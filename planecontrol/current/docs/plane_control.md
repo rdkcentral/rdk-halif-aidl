@@ -221,7 +221,7 @@ Wait for `IGraphicsFbProviderListener.onGraphicsFbReleased(oldGraphicsFbId, time
 7. Destroy buffers when no longer needed:
 Call `IGraphicsFbProvider.destroyGraphicsFb(graphicsFbId)` for each created buffer during shutdown or reconfiguration.
 
-The number of simultaneously created buffers must not exceed `maxGraphicsFrameBuffers`, and created dimensions must not exceed `maxGraphicsFrameBufferWidth` and `maxGraphicsFrameBufferHeight`.
+The number of simultaneously created buffers must not exceed `maxGraphicsFrameBuffers`, and created dimensions must not exceed `maxGraphicsFbWidth` and `maxGraphicsFbHeight`.
 
 ```mermaid
 sequenceDiagram
@@ -385,6 +385,22 @@ If a plane has a size limitation (e.g. 1/4 screen) then the maxWidth and maxHeig
 There is no limitation on the positioning of a plane within its reference frame.
 
 ![Plane Control Geometry](./plane_dimensions.png)
+
+**Reference frame: `frameWidth` and `frameHeight`**
+
+ `frameWidth` and `frameHeight` define the coordinate space for a plane's geometry. The plane properties `X`, `Y`, `WIDTH` and `HEIGHT` are always given in this space, whatever the output resolution.
+ - The vendor layer implementation sets the values for each plane. They do not change at runtime and are not the current output resolution.
+ - On a product capable of UHD display, a video plane's frame is typically 3840 × 2160 pixels. A graphics plane's frame may be smaller, for example 1920 × 1080.
+ - The vendor layer implements a blender that composites all visible planes, each using the geometry set in its plane properties, into the output coordinate space: the physical panel, or the current output video mode.
+ - Clients position each plane in its own reference frame. They never need the output resolution, and they do not recompute geometry when it changes.
+
+**Plane size limit: `maxWidth` and `maxHeight`**
+
+`maxWidth` and `maxHeight` are the largest size the plane can be scaled to, measured in its reference frame (`maxWidth` ≤ `frameWidth`, `maxHeight` ≤ `frameHeight`). A primary video plane usually supports full screen. Other planes may be limited, for example to a quarter of the screen, and their max values must say so. A plane may be positioned anywhere within its reference frame.
+
+**Graphics buffer size**
+
+A graphics buffer's size (up to `maxGraphicsFbWidth` × `maxGraphicsFbHeight`) is independent of the plane's reference frame. The plane scales the buffer to its `WIDTH` and `HEIGHT`.
 
 ## Alpha Blending
 
