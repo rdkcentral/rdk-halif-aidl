@@ -119,14 +119,20 @@ This means Doxygen output from AIDL source files would describe an API surface t
 
 ### **2.1 Overview**
 
-A standalone Python tool, `aidl_comment_inject.py`, will be placed alongside the existing AIDL tooling at `build-tools/linux_binder_idl/host/`. It performs two operations:
+A standalone Python tool, `scripts/aidl_comment_inject.py`, lives in this repository rather than in the toolchain clone under `build-tools/`, which is build-time output and not tracked — a copy placed there is lost on the next `./build_binder.sh clean` or `./build_interfaces.sh cleanall`. It performs two operations:
 
 1. **Parse** AIDL source files to extract Doxygen comment blocks and associate them with their target declarations.
 2. **Inject** those comments into the corresponding generated C++ header files, matching by declaration name.
 
 ### **2.2 AIDL Comment Parsing**
 
-The parser extracts `/** ... */` Doxygen-style comment blocks (distinguished from `/* ... */` license headers by the double-asterisk opening). After each comment block, it skips blank lines and AIDL annotations (`@VintfStability`, `@Backing`, etc.) to find the next declaration.
+The parser extracts `/** ... */` Doxygen-style comment blocks (distinguished from `/* ... */` license headers by the double-asterisk opening). Declarations are accumulated across lines rather than read one line at a time, because the two do not line up: `interface I` opens its body on the following line, and a method's parameters may be wrapped over several. A statement ends at `;`, at `{`/`}`, or - inside an enum - at a `,`.
+
+Three comment positions are recognised:
+
+- **Preceding block** - the common case. Blank lines and AIDL annotations (`@VintfStability`, `@Backing`, etc.) between the block and the declaration are skipped, and where a type carries blocks both before and after its annotations the nearer one wins, as it does in Doxygen.
+- **Trailing comment** - `int intValue; /**< 32-bit signed integer value. */` and `BRIGHTNESS = 0, //!< Picture parameter is Brightness`. Both spellings document the declaration they follow.
+- **File block** - a block before the `package` statement documents the file, not the first type in it (the `sensor` interfaces use `@file` blocks). It is injected at the top of the generated header, with its `@file` tag retargeted from `State.aidl` to `State.h`.
 
 Supported declaration types:
 
@@ -144,7 +150,7 @@ Supported declaration types:
 
 Names are identical between AIDL source and generated C++. The tool matches by **identifier name only** -- no type matching is required.
 
-For each module, the tool processes generated headers in `stable/generated/{module}/{version}/include/`. It **skips**:
+For each module, the tool processes generated headers in `{module}/{version}/include/` (the module-local layout that replaced `stable/generated/`). It **skips**:
 
 - `Bp*.h` files (binder proxy implementation)
 - `Bn*.h` files (binder stub implementation)
@@ -155,43 +161,84 @@ These are internal binder machinery and not part of the public API surface. The 
 - Enum headers (e.g., `BootCause.h`)
 - Parcelable headers (e.g., `Capabilities.h`)
 
-### **2.4 Idempotency**
+### **2.4 Signature Mapping**
 
-Injected comments are marked with a `@aidl-doc` sentinel tag on the opening line:
+The tags that describe the call itself cannot be copied verbatim, because §1.3's signature transformation moved the return value into an out parameter and made every method return `::android::binder::Status`. For methods, the tool rewrites them:
+
+| AIDL | Generated C++ |
+|---|---|
+| `@returns <text>` | `@param[out] _aidl_return <text>` |
+| `@retval <value> <text>` | a list item under that out parameter |
+| `@exception <any spelling of>EX_FOO <text>` | `@retval ::android::binder::Status::EX_FOO <text>` |
+
+A `@returns` describing the returned `Status` is added, since that is what the C++ method now returns. The AIDL sources spell the exception several ways (`binder::Status EX_ILLEGAL_STATE`, `binder::Status::Exception::EX_NONE`, `::android::binder::Status::EX_NULL_POINTER`), so the mapping keys off the `EX_` value and normalises the rest. A `void` AIDL method that documents a return value has nothing to map onto; the tool leaves the tags alone and reports them under `--verbose`.
+
+Type, field and enum-value comments are copied through unchanged.
+
+### **2.5 Idempotency**
+
+Injected comments are preceded by a `// @aidl-doc` marker line:
 
 ```cpp
-/** @aidl-doc
+// @aidl-doc
+/**
  * Performs a shutdown and warm reboot of the device.
  * ...
  */
 ```
 
-On subsequent runs, the tool detects existing `@aidl-doc` blocks above target declarations and replaces them rather than duplicating. This ensures the tool can be run repeatedly without accumulating duplicate comments.
+On subsequent runs, the tool removes marked blocks before writing new ones, so it can run on every build without accumulating duplicates. The marker is a plain `//` comment rather than a tag inside the block: as `/** @aidl-doc`, Doxygen reads it as the unknown command `@aidl` and warns once per injected comment.
 
-### **2.5 CLI Interface**
+### **2.6 CLI Interface**
 
 ```
-python3 aidl_comment_inject.py \
-    --aidl-root <path>           \  # Root containing {module}/current/ AIDL sources
-    --generated-root <path>      \  # Root containing generated C++ (stable/generated/)
-    [--module <name>]            \  # Specific module, or omit for all
-    [--version <ver>]            \  # Version subdirectory (default: current)
-    [--dry-run]                  \  # Preview changes without modifying files
-    [--validate]                 \  # Check comment-to-target mapping; exit non-zero on mismatch
-    [--verbose]                     # Detailed logging
+scripts/aidl_comment_inject.py [<module> ...]  \  # Components, or omit for all
+    [--repo-root <path>]                       \  # Checkout to work on
+    [--version <ver>]                          \  # Version directory (default: current)
+    [--aidl-dir <d> --include-dir <d>]         \  # Explicit trees, bypassing discovery
+    [--validate]                               \  # Check coverage; writes nothing
+    [--strip]                                  \  # Remove injected blocks again
+    [--dry-run]                                \  # Preview changes without modifying files
+    [--verbose]                                   # Detailed logging, plus unmatched docs
 ```
 
-### **2.6 Build-Time Validation**
+### **2.7 Validation**
 
-The `--validate` flag enables the tool to be used during regular builds without modifying any files. It checks that every Doxygen comment in the AIDL source has a corresponding target in the generated C++ headers. If a comment references a method that no longer exists (e.g., after a rename), validation fails with a non-zero exit code.
+`--validate` writes nothing. It reports, with file and line, where the documentation does not cover the AIDL:
 
-This catches documentation drift early -- before it reaches the release process.
+| Category | Finding |
+|---|---|
+| `coverage` | a type, method, field or constant carries no documentation |
+| `params` | a parameter is not documented, or a `@param` names a parameter that does not exist |
+| `returns` | a value-returning method does not document its return, or a `void` method documents one |
+| `headers` | a documented member has no matching declaration in the generated C++ (drift) |
+
+`coverage` applies to every declaration, enum values and union fields included — an undocumented member of either is an error like any other.
+
+| Status | Meaning |
+|---|---|
+| `0` | nothing to report |
+| `1` | one or more findings |
+
+The `headers` check needs generated bindings to compare against and is skipped when a component has none; everything else runs on the AIDL alone, so validation works on a fresh clone.
+
+The parameter check is worth the run on its own - `IBootReason.setBootCause` and `IBootReason.reboot` both document a `causeString` parameter that is actually named `reasonString`, and nine methods across `drm` and `panel` document a return value while being declared `void`.
+
+Validation is deliberately not wired into `build_modules.sh`: injection there is a comment-only step that must not fail a build. Run it in CI or before a release:
+
+```bash
+./scripts/validate_aidl.sh <component>                 # runs it as check 5
+scripts/aidl_comment_inject.py --validate              # whole cohort
+scripts/aidl_comment_inject.py --validate broadcast    # one component
+```
 
 ---
 
 ## **3. Release Workflow Integration**
 
 ### **3.1 The Release Pipeline**
+
+Injection is not release-only: `build_modules.sh` runs it on every build, immediately after the CMake configure step that regenerates the bindings and before compilation, so `<module>/current/include/` and the headers staged into `out/build/include/` are always documented (set `HALIF_SKIP_DOC_INJECT=1` to skip). Because `release.sh` regenerates a snapshot's bindings through `build_modules.sh`, frozen snapshots pick the documentation up as well.
 
 Comment injection is designed as one step in the broader release pipeline. The full workflow:
 
@@ -321,7 +368,8 @@ public:
 **After injection:**
 
 ```cpp
-/** @aidl-doc
+// @aidl-doc
+/**
  *  @brief     Boot HAL interface.
  *  @author    Luc Kennedy-Lamb
  *  @author    Peter Stieglitz
@@ -331,16 +379,21 @@ class IBootReason : public ::android::IInterface {
 public:
   DECLARE_META_INTERFACE(Boot)
   static const int32_t VERSION = 1;
-  /** @aidl-doc The service name to publish. */
+  // @aidl-doc
+  /** The service name to publish. */
   static const ::std::string& serviceName();
-  /** @aidl-doc
+  // @aidl-doc
+  /**
    * Gets the capabilities of the boot service.
    *
-   * @returns Capabilities parcelable.
+   * @param[out] _aidl_return Capabilities parcelable.
+   *
+   * @returns ::android::binder::Status - ::android::binder::Status::EX_NONE on success.
    */
   virtual ::android::binder::Status getCapabilities(
       ::com::rdk::hal::bootreason::Capabilities* _aidl_return) = 0;
-  /** @aidl-doc
+  // @aidl-doc
+  /**
    * Performs a shutdown and warm reboot of the device.
    *
    * A number of reset types can be applied as part of the reboot process.
@@ -348,11 +401,48 @@ public:
    *
    * @param[in] resetType     ResetType value
    * @param[in] reasonString  Free-form reset reason string (64 bytes)
+   *
+   * @returns ::android::binder::Status - ::android::binder::Status::EX_NONE on success.
    */
   virtual ::android::binder::Status reboot(
       ::com::rdk::hal::bootreason::ResetType resetType,
       const ::android::String16& reasonString) = 0;
 };
+```
+
+An interface that documents exceptions and specific return values, `IFrontend::getCapabilities()`, comes out as:
+
+```cpp
+// @aidl-doc
+/**
+ * @brief Get the supported capabilities for the given frontend type.
+ *
+ * @param[in] frontendType A type obtained from getFrontendTypes().
+ *
+ * @param[out] _aidl_return The capabilities of this frontend for the given frontend type.
+ *
+ * @returns ::android::binder::Status - ::android::binder::Status::EX_NONE on success, or one of the values below.
+ * @retval ::android::binder::Status::EX_ILLEGAL_ARGUMENT The frontendType is not supported by this frontend.
+ */
+virtual ::android::binder::Status getCapabilities(
+    ::com::rdk::hal::broadcast::frontend::FrontendType frontendType,
+    ::com::rdk::hal::broadcast::frontend::FrontendCapabilities* _aidl_return) = 0;
+```
+
+and `IFrontend::isOpen()`, whose AIDL documents `@retval true` / `@retval false`, becomes:
+
+```cpp
+// @aidl-doc
+/**
+ * @brief Check whether the frontend is already opened.
+ *
+ * @param[out] _aidl_return Open state of the frontend.
+ *   - true: The frontend is opened by a client.
+ *   - false: The frontend is not opened.
+ *
+ * @returns ::android::binder::Status - ::android::binder::Status::EX_NONE on success.
+ */
+virtual ::android::binder::Status isOpen(bool* _aidl_return) = 0;
 ```
 
 ### **5.2 Enum Header (BootCause.h)**
@@ -371,17 +461,22 @@ enum class BootCause : int32_t {
 **After injection:**
 
 ```cpp
-/** @aidl-doc
+// @aidl-doc
+/**
  *  @brief     Boot reasons.
  */
 enum class BootCause : int32_t {
-  /** @aidl-doc Boot Reason is unknown. */
+  // @aidl-doc
+  /** Boot Reason is unknown. */
   ERROR_UNKNOWN = -1,
-  /** @aidl-doc Boot Reason is due to Watchdog Timer. */
+  // @aidl-doc
+  /** Boot Reason is due to Watchdog Timer. */
   WATCHDOG = 0,
-  /** @aidl-doc Boot Reason is due to Maintenance Reboot. */
+  // @aidl-doc
+  /** Boot Reason is due to Maintenance Reboot. */
   MAINTENANCE_REBOOT = 1,
-  /** @aidl-doc Boot Reason is due to Cold Boot. */
+  // @aidl-doc
+  /** Boot Reason is due to Cold Boot. */
   COLD_BOOT = 4,
 };
 ```
@@ -401,14 +496,17 @@ public:
 **After injection:**
 
 ```cpp
-/** @aidl-doc
+// @aidl-doc
+/**
  *  @brief     Boot service capabilities definition.
  */
 class Capabilities : public ::android::Parcelable {
 public:
-  /** @aidl-doc Array of boot causes supported by the boot service. */
+  // @aidl-doc
+  /** Array of boot causes supported by the boot service. */
   ::std::vector<::com::rdk::hal::bootreason::BootCause> supportedBootCauses;
-  /** @aidl-doc Array of reset types supported by the boot service. */
+  // @aidl-doc
+  /** Array of reset types supported by the boot service. */
   ::std::vector<::com::rdk::hal::bootreason::ResetType> supportedResetTypes;
 };
 ```
