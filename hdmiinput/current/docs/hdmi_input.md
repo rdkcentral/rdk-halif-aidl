@@ -172,6 +172,10 @@ sequenceDiagram
 | `onHDCPStatusChanged(status,ver)`  | HDCP status and protocol version change                            |
 | `onEDIDChange(edid)`               | EDID changed via setEDID()                                         |
 
+### Active Format Description
+
+The source signals the Active Format Description (AFD) in the AVI InfoFrame: Data Byte 2 bits R3..R0, valid when Data Byte 1 bit A0 is 1, with bar information in Data Bytes 6–13 when Data Byte 1 bits B1B0 are non-zero. The vendor layer passes these to the video plane mapped to the port, which applies them as described in [Plane Control](../planecontrol/plane_control.md#active-format-description). `onAVIInfoFrame()` reports the same InfoFrame to the client for information; the client does not forward the AFD. To ignore the AFD, the client sets `AFD_ENABLE` to 0 on the plane.
+
 ## Input Event Listener (IHDMIInputEventListener)
 
 | Event                              | Description                                                        |

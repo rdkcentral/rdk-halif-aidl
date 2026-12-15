@@ -36,6 +36,7 @@ Each plane is configurable through a set of properties that clients can read or 
 | **HAL.PLANECONTROL.7** | Shall provide a graphics frame buffer provider API for graphics planes where plane type is GRAPHICS. |
 | **HAL.PLANECONTROL.8** | Shall provide APIs to create, commit and destroy graphics frame buffers via `IGraphicsFbProvider`.|
 | **HAL.PLANECONTROL.9** | Shall notify clients when committed graphics frame buffers are released and available for reuse via `IGraphicsFbProviderListener`.|
+| **HAL.PLANECONTROL.10** | A video plane shall apply the Active Format Description of its mapped source before `ASPECT_RATIO`, unless `AFD_ENABLE` is 0. | The AFD comes from `FrameMetadata.afd` for a Video Sink and from the AVI InfoFrame for an HDMI input. See [active-format-description](#active-format-description). |
 
 ## Interface Definition
 
@@ -385,6 +386,71 @@ If a plane has a size limitation (e.g. 1/4 screen) then the maxWidth and maxHeig
 There is no limitation on the positioning of a plane within its reference frame.
 
 ![Plane Control Geometry](./plane_dimensions.png)
+
+## Active Format Description
+
+A video plane applies the Active Format Description (AFD) of the source mapped to it. Each source type delivers the AFD to the plane inside the vendor layer; the client only sets `Property::AFD_ENABLE` and `Property::ASPECT_RATIO`.
+
+```mermaid
+flowchart LR
+    VD["Video Decoder<br/>afd_data, bar_data"] -- "FrameMetadata.afd<br/>active rectangle" --> VS["Video Sink"]
+    VS -- "frame + FrameMetadata" --> P["Video plane"]
+    HI["HDMI Input<br/>AVI InfoFrame"] -- "R3..R0, M1M0<br/>bar info" --> P
+    CI["Composite Input"] -- "no AFD" --> P
+    MW["RDK client"] -- "AFD_ENABLE<br/>ASPECT_RATIO" --> P
+    P --> D["Plane rectangle on the display"]
+```
+
+| Source | AFD | Active area | Picture aspect ratio |
+|---|---|---|---|
+| Video Sink | `FrameMetadata.afd`, extracted by the decoder as described in [Video Decoder](../videodecoder/video_decoder.md#active-format-description) | `FrameMetadata` `activeX`, `activeY`, `activeWidth`, `activeHeight` | Active area dimensions × `parX`:`parY` |
+| HDMI Input | AVI InfoFrame Data Byte 2 bits R3..R0, valid when Data Byte 1 bit A0 is 1 | Received frame less the bars in Data Bytes 6–13, valid when Data Byte 1 bits B1B0 are non-zero | AVI InfoFrame Data Byte 2 bits M1M0 |
+| Composite Input | None; treated as AFD 0 | Received frame | Received frame |
+
+The HDMI Input HAL also reports the AVI InfoFrame to the client through `IHDMIInputControllerListener.onAVIInfoFrame()`. The client does not pass the AFD on to Plane Control.
+
+### Applying the AFD
+
+The plane presents a source frame in three steps:
+
+1. The AFD code selects the **image area** within the active area, and for codes 13–15 a **protected area** within the image area, from the table below. An area of a given aspect ratio is the largest rectangle of that ratio inside the active area, centred unless the table says otherwise.
+2. `Property::ASPECT_RATIO` places the image area in the plane rectangle:
+    - `FULL_WITH_ASPECT`: the image area is scaled to fit inside the plane, with letterbox or pillarbox bars.
+    - `ZOOM_WITH_ASPECT`: the image area is scaled to fill the plane and cropped. When there is a protected area, the crop stops at the protected area's edges and the remaining space gets bars.
+    - `FULL_STRETCH`: the image area is stretched to the plane.
+3. `Property::OVERSCAN` is applied to the result.
+
+| AFD code | Image area within the active area | Protected area |
+|---|---|---|
+| 0 | Whole active area (no AFD signalled) | None |
+| 2 | 16:9, top-aligned | None |
+| 3 | 14:9, top-aligned | None |
+| 4 | Whole active area (the aspect ratio wider than 16:9 is given by the bar data) | None |
+| 8 | Whole active area | None |
+| 9 | 4:3 | None |
+| 10 | 16:9 | None |
+| 11 | 14:9 | None |
+| 13 | 4:3 | 14:9 |
+| 14 | 16:9 | 14:9 |
+| 15 | 16:9 | 4:3 |
+| 1, 5–7, 12 | Reserved: whole active area | None |
+
+A change of AFD, active area or `ASPECT_RATIO` takes effect on the first frame it applies to, with no blank or repeated frame.
+
+The cases where the AFD changes the picture, on a full-screen plane:
+
+| Source frame | AFD | Plane | `ASPECT_RATIO` | Presented |
+|---|---|---|---|---|
+| 4:3, carrying a 16:9 letterboxed picture | 10 | 16:9 | `FULL_WITH_ASPECT` | The 16:9 picture fills the plane. Without the AFD it is pillarboxed with the coded letterbox inside it. |
+| 16:9, carrying a 4:3 pillarboxed picture | 9 | 4:3 | `FULL_WITH_ASPECT` | The 4:3 picture fills the plane. Without the AFD it is letterboxed with the coded pillarbox inside it. |
+| 16:9 | 14 | 4:3 | `ZOOM_WITH_ASPECT` | The centre 14:9 fills the plane width, with thin letterbox bars. |
+| 16:9 | 15 | 4:3 | `ZOOM_WITH_ASPECT` | The centre 4:3 fills the plane. |
+
+### Ignoring the AFD
+
+`Property::AFD_ENABLE` is set per video plane and defaults to 1. With `AFD_ENABLE` set to 0 the plane uses AFD 8 for every source: the image area is the whole active area, and `ASPECT_RATIO` alone decides the presentation. Bars signalled in bar data or by the codec's cropping still bound the active area.
+
+The setting belongs to the plane, not the source, so it holds across `setVideoSourceDestinationPlaneMapping()` changes. Like the other plane properties it takes effect at the next vsync and can be set atomically with the geometry through `setPropertyMultiAtomic()`.
 
 ## Alpha Blending
 

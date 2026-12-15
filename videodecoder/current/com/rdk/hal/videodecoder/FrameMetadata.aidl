@@ -101,8 +101,18 @@ parcelable FrameMetadata {
     ScanType scanType;
 
     /**
-     * Active format description code.
-     * See https://en.wikipedia.org/wiki/Active_Format_Description
+     * Active Format Description (AFD) code: the 4-bit active_format value
+     * (0..15) from the stream's afd_data(), as defined in SMPTE ST 2016-1
+     * and ETSI TS 101 154 Annex B.
+     *
+     * 0 when the stream carries no AFD, or carries afd_data() with
+     * active_format_flag = 0. The value holds until the stream signals a
+     * different AFD; after start() or flush() it is 0 until afd_data() is
+     * decoded. The decoder reports the code and does not crop or scale the
+     * frame by it: the video plane applies it.
+     *
+     * @see Video Decoder "Active Format Description" and Plane Control
+     *      "Active Format Description" documentation.
      */
     int afd;
 
