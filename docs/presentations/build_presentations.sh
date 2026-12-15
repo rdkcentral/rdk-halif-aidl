@@ -65,7 +65,6 @@ found (override with CHROME_PATH); otherwise Playwright's Chromium is fetched.
 
 Examples:
   $(basename "$0")                                  # all decks to PDF
-  $(basename "$0") building-and-packaging           # one deck
   $(basename "$0") -f pptx change-request-process   # PowerPoint export
   $(basename "$0") -s middleware-interface-version-consumption
 EOF
