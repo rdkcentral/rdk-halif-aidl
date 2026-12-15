@@ -232,6 +232,10 @@ nav:
       - Commit Message Standards: whitepapers/standardizing_git_commit_messages.md
       - Interface Version Alignment: whitepapers/interface_version_alignment.md
       - Client Usage of Stable AIDL: whitepapers/client_usage_of_stable_aidl.md
+      - Android Stable AIDL HAL Versioning: whitepapers/android_hal_versioning.md
+      - RDK AIDL HAL Versioning: whitepapers/rdk_aidl_hal_versioning.md
+      - Consuming Generated AIDL Interfaces in Middleware: whitepapers/middleware_interface_version_consumption.md
+      - Release Documentation Strategy: whitepapers/release_documentation_strategy.md
       - Right Format for the Right Job: whitepapers/right_format_right_job.md
       - The Brick Model: whitepapers/brick_model.md
       - 'The Brick Model: Open Source': whitepapers/brick_model_open_source.md
