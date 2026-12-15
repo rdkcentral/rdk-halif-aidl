@@ -11,14 +11,20 @@ components have been frozen.
 
 The lifecycle has two distinct phases:
 
-| Phase | Versions | What is happening |
-|-------|----------|-------------------|
-| **Pre-Baseline** (current) | `0.<gen>.<minor>.<patch>` | Interfaces are being defined, reviewed, and iterated. Breaking changes are expected — that is the point of this phase. Each component moves RED → AMBER → GREEN through 14+5 review cycles. |
-| **Post-Baseline** | AIDL version `1`, `2`, `3`... | Interfaces are **frozen**. All changes are 100% backwards compatible (AIDL stable versioning). A breaking change requires creating an entirely new module. |
+| Phase | Versions | Compatibility promise | What is happening |
+|-------|----------|-----------------------|-------------------|
+| **Pre-Baseline** (current) | `0.<gen>.<minor>.<patch>` | **Backwards-compatible within a generation.** A client built against `0.<gen>.a.b` works with any later `0.<gen>.*.*` service; a generation bump breaks compatibility. | Interfaces are being defined, reviewed, and iterated. Breaking changes are expected — that is the point of this phase — and each one bumps the generation. Each component moves RED → AMBER → GREEN through 14+5 review cycles. |
+| **Post-Baseline** | `1.0.<minor>.<patch>` | **Permanent and additive-only** (strict AIDL stable versioning). | Interfaces are **frozen**. A breaking change is impossible; it requires creating an entirely new module. |
 
 We are currently in the **Pre-Baseline** phase. Getting the interfaces right
-now is critical — once a component is frozen and moves to AIDL versioning,
-its contract is permanent.
+now is critical — once a component is frozen and moves to strict AIDL
+versioning, its contract is permanent.
+
+Because pre-baseline promises compatibility only within a generation, a
+consumer builds a client and a service against the **same** generation and
+verifies at connection that the service's generation matches and its release
+is not older than the client's. See the
+[AIDL Versioning Guide](../standards/versioning-guide.md) for the full rules.
 
 ---
 
@@ -406,17 +412,23 @@ Releases are **not** cut on every PR merge. Multiple changes batch into one
 coherent release narrative. See the [0.20.0](../releases/0.20.0.md) and
 [0.15.0](../releases/0.15.0.md) release notes for the pattern.
 
-### Post-Baseline: AIDL Stable Versioning
+### Post-Baseline: Strict AIDL Stable Versioning
 
-Once a component reaches AIDL Baseline and is frozen, it follows **AIDL
+Once a component reaches AIDL Baseline and is frozen, it follows **strict AIDL
 stable interface versioning**. This is a fundamentally different model:
 
 | Rule | Detail |
 |------|--------|
-| **Version = single integer** | `1`, `2`, `3`, `4`... |
 | **100% backwards compatible** | Every version must be fully backwards compatible with all previous versions. Existing methods, signatures, and semantics cannot change. |
 | **Additive only** | New methods and types can be added. Nothing can be removed or modified. |
+| **The generation field freezes** | The era becomes `1` and the generation stops moving — it stays `0` forever. A breaking change is not a bigger bump; it is rejected by the release audit. |
+| **Minor is the version counter** | Each additive freeze bumps `minor` (`1.0.0.0` → `1.0.1.0` → `1.0.2.0`), which is this repository's spelling of AIDL's `1`, `2`, `3` frozen-version integers. `patch` remains available for documentation-only respins. |
 | **Breaking change = new module** | If a breaking change is unavoidable, a new module is created (e.g. `hdmi_input` → `hdmi_input_v2`). The original module continues to exist. |
+
+The four-field number is retained after freeze so that a component's version is
+monotonic across its whole history and the encoding in `getInterfaceVersion()`
+never changes meaning — see
+[Version Encoding](../standards/versioning-guide.md#version-encoding).
 
 **This is why getting interfaces right pre-baseline is critical.** Once frozen,
 the interface contract is permanent. A mistake after freeze means carrying a new

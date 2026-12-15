@@ -128,11 +128,11 @@ Below the major each side chooses freely. After a component adopts frozen-AIDL
 discipline the interface is additive-only, and the vendor can hold a major while
 the middleware versions independently.
 
-Compatibility is checked at runtime rather than assumed.
-[`halcompat::isCompatible()`](../../../halcompat/current/include/halcompat.h)
-applies the era rule for you — major equality while in era `0`, plain ordering
-once frozen — so a client never handles the encoding itself. The helper and the
-rules it applies are documented in
+Compatibility is checked at runtime rather than assumed. While a component is
+in era `0`, [`halcompat::isCompatible()`](../../../halcompat/current/include/halcompat.h)
+is the required guard that refuses a mismatched pairing. Once a component is
+frozen, `halcompat.h` is optional: the client may keep using it or read
+`getInterfaceVersion()` and gate later additions on it, as on Android. The rules are documented in
 [Client Usage of Stable AIDL](../../whitepapers/client_usage_of_stable_aidl.md)
 and the [Versioning Guide](../../standards/versioning-guide.md).
 
