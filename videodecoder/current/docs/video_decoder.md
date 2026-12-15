@@ -257,6 +257,62 @@ The same rules for frame metadata apply on both paths.
 
 When operating exclusively in tunnelled mode, if there is no frame metadata to be passed, then no call to `onFrameOutput()` should be made because there is no frame buffer handle or frame metadata to return to the client.
 
+## Active Format Description
+
+The decoder extracts the Active Format Description (AFD) and bar data from the video user data, reports them in `FrameMetadata`, and leaves the picture uncropped. The video plane applies the AFD, as described in [Plane Control](../planecontrol/plane_control.md#active-format-description).
+
+```mermaid
+sequenceDiagram
+    participant ES as Video elementary stream
+    participant VD as Video Decoder HAL
+    participant MW as RDK media pipeline
+    participant VS as Video Sink HAL
+    participant PC as Video plane
+    ES->>VD: Picture with user data (afd_data, bar_data)
+    VD->>VD: afd_data → FrameMetadata.afd<br/>bar_data → active rectangle
+    alt Non-tunnelled
+        VD->>MW: onFrameOutput(handle, FrameMetadata)
+        MW->>VS: queueVideoFrame(pts, handle, FrameMetadata)
+    else Tunnelled
+        VD->>MW: onFrameOutput(-1, FrameMetadata)
+        VD->>VS: Frame and FrameMetadata within the vendor layer
+    end
+    VS->>PC: Frame and FrameMetadata at presentation time
+    PC->>PC: Apply AFD per ASPECT_RATIO and AFD_ENABLE
+```
+
+### Carriage in the stream
+
+The AFD is carried per picture in the video user data, identified by the `user_identifier` `'DTG1'` (`0x44544731`). Bar data is carried the same way under `'GA94'` (`0x47413934`) with `user_data_type_code` `0x06`.
+
+| Codec | Container for the user data | Standard |
+|---|---|---|
+| MPEG-2 Video | `user_data()` following the picture header (`user_data_start_code` `0x000001B2`) | ATSC A/53 Part 4; ETSI TS 101 154 Annex B |
+| H.264/AVC | SEI `payloadType` 4, `user_data_registered_itu_t_t35`, `itu_t_t35_country_code` `0xB5`, `itu_t_t35_provider_code` `0x0031` | ATSC A/72 Part 1; ETSI TS 101 154 Annex B |
+| H.265/HEVC | Prefix SEI `payloadType` 4, as for H.264/AVC | ATSC A/341; ETSI TS 101 154 Annex B |
+
+The `afd_data()` structure that follows `'DTG1'`:
+
+| Field | Bits | Value |
+|---|---|---|
+| `zero` | 1 | `0` |
+| `active_format_flag` | 1 | `1` when `active_format` follows |
+| `reserved` | 6 | `000001` |
+| `reserved` | 4 | `1111`, present only when `active_format_flag` is `1` |
+| `active_format` | 4 | AFD code 0..15, present only when `active_format_flag` is `1` |
+
+### Decoder output
+
+| `FrameMetadata` field | Set from |
+|---|---|
+| `afd` | `active_format`. 0 when no `afd_data()` has been decoded since `start()` or `flush()`, or when `active_format_flag` is `0`. |
+| `activeX`, `activeY`, `activeWidth`, `activeHeight` | The coded frame less the codec's cropping or display window, less the bars signalled in `bar_data()`. |
+| `sarX`, `sarY`, `parX`, `parY` | The sequence header or VUI; the AFD does not change them. |
+
+The AFD holds from the picture that carries it until a picture carries a different value. A change of AFD or of the active rectangle is a change of frame metadata, so `onFrameOutput()` carries a `FrameMetadata` on the first frame it applies to, under the rules in [frame-metadata](#frame-metadata).
+
+The client reads the AFD from `FrameMetadata.afd`. It does not parse `afd_data()` out of `onUserDataOutput()`.
+
 ## Stream Hints vs Bitstream Truth
 
 The video decoder accepts a set of **stream-description hints** before decoding begins, via setters on `IVideoDecoderController`:
