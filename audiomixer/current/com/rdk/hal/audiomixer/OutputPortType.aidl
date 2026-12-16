@@ -31,7 +31,6 @@ package com.rdk.hal.audiomixer;
  *           only on BLUETOOTH.
  *
  * @author    Gerald Weatherup
- * @copyright Copyright 2026 RDK Management
  */
 @VintfStability
 @Backing(type = "int")
