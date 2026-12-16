@@ -72,7 +72,7 @@ release:
 - **The service and client obligations apply.** The rules in
   [Allowed and Prohibited Changes](#allowed-and-prohibited-changes) and the
   service and client obligations in the
-  [AIDL Interface Guidelines](aidl_interface_guidelines.md#part-3-backwards-compatibility-of-services-and-clients)
+  [RDK compatibility paper](../whitepapers/rdk_aidl_hal_versioning.md#6-older-middleware-talking-to-a-newer-vendor-service)
   hold within a major exactly as they do after the freeze.
 
 Therefore:
@@ -425,7 +425,7 @@ major keeps those clients working; removal across a major does not. See
 
 ## References
 
-- **Interface design and extension rules:** [aidl_interface_guidelines.md](aidl_interface_guidelines.md)
+- **Interface design and extension rules:** [Permitted Interface Changes](../whitepapers/rdk_aidl_hal_versioning.md#4-permitted-interface-changes)
 - **Semantic versioning primer:** [semantic_versioning.md](semantic_versioning.md)
 - **Worked client example:** [`examples/aidl_versioning/client/`](https://github.com/rdkcentral/rdk-halif-aidl/tree/develop/examples/aidl_versioning/client) — version/hash discovery with the cpp backend
 - **Stable-AIDL client usage:** [client_usage_of_stable_aidl.md](../whitepapers/client_usage_of_stable_aidl.md)

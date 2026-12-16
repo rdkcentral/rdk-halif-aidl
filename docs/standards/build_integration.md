@@ -24,6 +24,37 @@ or target** for a released snapshot.
     generated from AIDL at build time, and they need the `aidl` executable; the
     released snapshots in the default manifest do not.
 
+## Consumption Requirements
+
+The following requirements define the supported production build contract.
+They protect independently delivered consumers; they do not prescribe how
+CMake implements the build graph.
+
+| Requirement | Required behaviour and reason |
+| --- | --- |
+| Exact selection | A consumer must be able to select an exact `(component, version)` pair. Dependencies must resolve to their declared versions; unavailable or conflicting requirements must fail rather than silently substitute another version. Otherwise the build would no longer implement the approved contract. |
+| Side-by-side versions | Different consumers must be able to build and install different versions of the same component without overwriting their artefacts. This permits independent adoption; it does not permit loading several versions into one process. |
+| No production generator | Released snapshots must build from their committed C++ without an AIDL compiler on the consumer's build host or device. Consumers must not depend on whichever generator happens to be installed. |
+| Reproducible outputs | Identical source revisions, dependencies, toolchain and configuration must produce identical build outputs. Record these inputs, including the repository revision: a component version alone does not identify build infrastructure or dependency metadata. |
+
+Build changes must preserve root CMake configuration and manifest inputs,
+installed CMake packages and imported targets, and installed pkg-config
+metadata. An intentional change to these interfaces must provide a documented
+migration path before withdrawing the old contract. Moving an internal build
+file is not a reason to require consumers to rewrite working integrations.
+
+Legacy source/header variables and development wrapper scripts, including
+their staging paths, are outside this compatibility guarantee. The supported
+production entry points are the CMake and pkg-config interfaces below.
+
+Layer owners choose versions through the
+[Baseline Release Guide](../governance/baseline-releases.md). The meta build
+then packages the resulting install tree under the
+[device installation requirements](yocto_integration.md#production-image-requirements).
+The [snapshot assessment](../architecture/hla-released-snapshot-contents.md)
+records current implementation gaps rather than treating these requirements
+as proof that every guarantee is already enforced.
+
 ## Stage 1 — Binder SDK
 
 The Binder SDK (libbinder/libutils + headers) is delivered by the `linux-binder`
@@ -154,13 +185,21 @@ needs automatically, provided the well-known paths are in place.
 For each interface and version, the install step provides:
 
 - a CMake target `RdkHalifAidl::Interfacename-v0.1.0.0`, available after
-  `find_package(RdkHalifAidlInterfacename 0.1.0.0 EXACT REQUIRED IMPORTED_TARGET)`;
-- a pkg-config file, for example
-  `/usr/lib/pkgconfig/rdk-halif-aidl-interfacename-0.1.0.0.pc`, whose `Name` is
+  `find_package(RdkHalifAidlInterfacename 0.1.0.0 EXACT REQUIRED CONFIG)`;
+- a pkg-config file under `${CMAKE_INSTALL_LIBDIR}/pkgconfig/`, for example
+  `rdk-halif-aidl-interfacename-0.1.0.0.pc`, whose `Name` is
   `rdk-halif-aidl-interfacename-0.1.0.0`;
-- the library `lib<interface>-v<version>-cpp`, the headers under
-  `include/<interface>/<version>/` and the sources under
+- the library `lib<interface>-v<version>-cpp` under `${CMAKE_INSTALL_LIBDIR}`,
+  the headers under `${CMAKE_INSTALL_INCLUDEDIR}/<interface>/<version>/`
+  and the sources under
   `src/<interface>/<version>/`.
+
+The library is shared or static according to `BUILD_SHARED_LIBS`; a header-only
+component has no library file. These are install-tree outputs, not a list of
+files that must all go onto devices.
+For separately packaged interface shared libraries, configure with
+`-DBUILD_SHARED_LIBS=ON`; the default static build does not produce those
+runtime packages.
 
 Packaging the install directory into consumable artefacts is the meta build
 system's job; see [Yocto Integration](yocto_integration.md) for the Yocto
@@ -168,11 +207,12 @@ recipe and its package split.
 
 ## Consuming the interfaces
 
-There are three ways to link against an installed interface, in order of
-preference.
+The supported ways to link against an installed interface are CMake and
+pkg-config. Both publish the component's dependency information so consumers
+do not need to reconstruct transitive include paths and link flags.
 
 **CMake** — the preferred approach. Call
-`find_package(RdkHalifAidlInterfacename 0.1.0.0 EXACT REQUIRED IMPORTED_TARGET)`
+`find_package(RdkHalifAidlInterfacename 0.1.0.0 EXACT REQUIRED CONFIG)`
 and link the target:
 
 ```cmake
@@ -180,9 +220,9 @@ find_package(RdkHalifAidlIndicator 0.1.0.0 EXACT REQUIRED CONFIG)
 target_link_libraries(indicator-hal-service PRIVATE RdkHalifAidl::Indicator-v0.1.0.0)
 ```
 
-`SameMinorVersion` can replace `EXACT` to allow patch version updates. Because
-the versions carry a leading `0`, though, `SameMinorVersion` behaves like
-`SameMajorVersion` here.
+Use `EXACT` for a baseline pin. A successful search for a different version
+would not reproduce that selection; adopting another snapshot requires an
+explicit decision.
 
 **pkg-config** — where CMake is unavailable. `pkg-config --cflags
 rdk-halif-aidl-interfacename-0.1.0.0` returns the include paths and
@@ -194,11 +234,12 @@ CFLAGS += $(shell pkg-config --cflags rdk-halif-aidl-indicator-0.1.0.0)
 LDFLAGS += $(shell pkg-config --libs rdk-halif-aidl-indicator-0.1.0.0)
 ```
 
-**Source and header variables** — a fallback for legacy consumers. The CMake
+**Legacy source and header variables** — the CMake
 package configuration exposes `RDK_HALIF_AIDL_INTERFACENAME_SRC_FILES` and
 `RDK_HALIF_AIDL_INTERFACENAME_HEADER_FILES`, which let a consumer build the
-interface code itself. Use this only as a last resort, since it leads to
-unnecessary rebuilds and potential ABI mismatches.
+interface code itself. These variables remain an implementation detail for
+legacy consumers, outside the supported compatibility contract. Migrate to
+an imported target or pkg-config rather than adding new users.
 
 As a temporary measure, the installed files also include `FindBinder.cmake` and
 `FindAndroidUtils.cmake`, along with `binder.pc` and `utils.pc`. The generated
