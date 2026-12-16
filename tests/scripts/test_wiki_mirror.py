@@ -110,7 +110,10 @@ class Build(unittest.TestCase):
 
 class Push(unittest.TestCase):
     def test_rebases_and_retries_when_another_publisher_pushed_first(self):
-        me = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org"]
+        # no hooks: a user's global hooks (an identity check, say) would
+        # refuse the throwaway committer
+        me = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org",
+              "-c", "core.hooksPath=/dev/null"]
 
         def run(*args):
             subprocess.run(me + list(args), check=True, capture_output=True)
