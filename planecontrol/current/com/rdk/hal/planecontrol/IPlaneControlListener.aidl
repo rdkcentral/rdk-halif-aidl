@@ -20,12 +20,14 @@ package com.rdk.hal.planecontrol;
 
 /**
  *  @brief     Callbacks listener interface from Plane Control.
+ *
+ *  No events are defined; the interface is a placeholder. Plane Control reports no
+ *  errors, because none could be defined, tested or acted on by the middleware.
+ *  Plane failures are diagnosed from vendor logs.
  *  @author    Luc Kennedy-Lamb
  *  @author    Peter Stieglitz
  *  @author    Douglas Adler
  */
 
 @VintfStability
-oneway interface IPlaneControlListener {
-    /* Add callbacks. If none - delete */
-}
+oneway interface IPlaneControlListener {}

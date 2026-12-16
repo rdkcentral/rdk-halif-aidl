@@ -42,7 +42,7 @@ Each plane is configurable through a set of properties that clients can read or 
 |Interface Definition File | Description|
 |--------------------------|------------|
 |`IPlaneControl.aidl` | Plane Control HAL interface which provides the central API for video and graphics plane management.|
-| `IPlaneControlListener.aidl` | Plane Control listener for callbacks.|
+| `IPlaneControlListener.aidl` | Plane Control listener. A placeholder: no events are defined, and Plane Control reports no errors.|
 | `IGraphicsFbProvider.aidl` | Graphics frame buffer provider interface for a graphics plane.|
 | `IGraphicsFbProviderListener.aidl` | Listener interface for graphics frame release callbacks from the graphics frame buffer provider.|
 | `AspectRatio.aidl` | Enum list of aspect ratios.|
