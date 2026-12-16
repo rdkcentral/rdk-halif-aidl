@@ -30,6 +30,7 @@ import os
 import struct
 import tempfile
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
 import yaml
@@ -130,10 +131,14 @@ class TestBrickdraw(unittest.TestCase):
     def test_only_draws_the_named_pictures_at_their_png_width(self):
         pics = [{"name": n, "layout": "canvas", "size": [400, 200], "png_width": 300, "items": []}
                 for n in ("one", "two")]
-        with tempfile.TemporaryDirectory() as out:
+        # check the converter call, not the converter: CI has no rsvg-convert
+        calls = []
+        with tempfile.TemporaryDirectory() as out, \
+                mock.patch.object(bd.subprocess, "run", side_effect=lambda cmd, **kw: calls.append(cmd)):
             draw(write_yaml(out, pics), out, "--png", "--only", "two")
             self.assertFalse(os.path.exists(os.path.join(out, "one.svg")))
-            self.assertEqual(png_size(os.path.join(out, "two.png")), (300, 150))
+            self.assertEqual(calls, [["rsvg-convert", "-w", "300", "-o", os.path.join(out, "two.png"),
+                                      os.path.join(out, "two.svg")]])
 
     def test_text_from_yaml_is_escaped(self):
         pic = {"pictures": [{"name": "esc", "title": "a < b & c", "panels": [
