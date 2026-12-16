@@ -111,20 +111,27 @@ vendor are built and delivered separately, and each pin is a deliberate choice:
 moving up to a later revision means deciding what to implement against it and
 when to move.
 
+Layer owners approve independently versioned baselines; Release Management
+validates and publishes them. A vendor baseline selects one version per
+included interface, while a middleware baseline may offer several versions
+from which consumers select. The [Baseline Release Guide](../../governance/baseline-releases.md)
+defines that hand-off and the required qualification of supported pairings.
+
 **What a side builds against and what it runs against are not the same thing.**
 Both matter, and they have different rules:
 
 | Pin | What it means |
 | --- | ------------- |
 | **Builds against** | One chosen version, per component. The code is written to that interface, so the choice is fixed at build time and changing it is a decision someone makes. |
-| **Runs against** | That version, or a later minor or patch of it. Within one major the protocol is backwards-compatible, so a `0.2.3` server serves a client built against `0.2.0`. |
+| **Runs against** | That version, or a later minor or patch within the same era and major. For example, a `0.2.3.0` server serves a client built against `0.2.0.0`. |
 
-A build pinned to `0.2.0` does not require a `0.2.0` server.
+A build pinned to `0.2.0.0` does not require an exact `0.2.0.0` server.
 
 **How far the two pins may differ depends on the era.** While a component is
 `0.x`, a major bump is a breaking change, so middleware and vendor must be
 **aligned on the major** — which couples their release cadences to each other.
-Below the major each side chooses freely. After a component adopts frozen-AIDL
+Within the same major, the era-0 guard also requires the service not to be
+older than the client's selected binding. After a component adopts frozen-AIDL
 discipline the interface is additive-only, and the vendor can hold a major while
 the middleware versions independently.
 
@@ -165,3 +172,6 @@ coexist in one build, each serving the dependent that asked for it. Once
 installed, the version in the library name and in the staged header path keeps
 them apart; the layout is in
 [Third-Party Build Integration](../../standards/build_integration.md).
+This is build/install coexistence, not symbol isolation within a process.
+The [image requirements](../../standards/yocto_integration.md#production-image-requirements)
+restrict device contents to the selected consumers' runtime dependencies.

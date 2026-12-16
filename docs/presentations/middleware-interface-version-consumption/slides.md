@@ -339,7 +339,7 @@ adapters loaded together. Namespace isolation must be verified with the target t
 
 # Further reading
 
-- [Design note: Consuming generated AIDL interfaces in middleware](../../middleware_interface_version_consumption.md)
+- [Design note: Consuming generated AIDL interfaces in middleware](../../whitepapers/middleware_interface_version_consumption.md)
 - [BootReason 0.1.0.0 header](../../../bootreason/0.1.0.0/include/com/rdk/hal/bootreason/IBootReason.h) ·
   [0.2.0.0 header](../../../bootreason/0.2.0.0/include/com/rdk/hal/bootreason/IBootReason.h)
 - [halcompat.h](../../../common/0.3.0.0/halcompat.h) ·

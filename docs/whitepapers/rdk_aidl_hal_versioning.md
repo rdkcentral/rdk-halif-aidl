@@ -2,6 +2,11 @@
 
 ## Abstract
 
+This paper provides the compatibility rationale. For the operational
+requirements, use the [build contract](../standards/build_integration.md#consumption-requirements),
+[device packaging requirements](../standards/yocto_integration.md#production-image-requirements)
+and [Baseline Release Guide](../governance/baseline-releases.md).
+
 RDK HAL interfaces are defined in Stable AIDL and carried over Binder for Linux, following the same model as Android
 HALs. The principles described in [Version Compatibility and Lifecycle of Android Stable AIDL HALs](android_hal_versioning.md)
 therefore apply, with three RDK-specific differences:
@@ -155,11 +160,11 @@ Every other change is breaking, including inserting or reordering declarations, 
 signature, direction, type, default or constant value, removing anything, and changing `serviceName`.
 
 !!! note "Union additions"
-    The [AIDL Interface Specification Guidelines](../standards/aidl_interface_guidelines.md) classify an appended union
-    member as additive, provided the service never sends it to a client that could not have requested it. The
-    [AIDL Versioning Guide](../standards/versioning-guide.md) lists it as breaking. Until the two are aligned, treat an
-    appended union member as additive only when the interface design guarantees that an older client can never
-    receive it.
+    An older reader cannot skip an unknown union tag. The
+    [AIDL Versioning Guide](../standards/versioning-guide.md#why-an-added-union-arm-is-breaking)
+    therefore treats an appended member as structurally breaking. Its negotiated
+    exception requires establishing that the receiver understands the member
+    before sending it, and recording that capability in the change request.
 
 Before `1.0.0.0`, every change is permitted, but the release must still record its class: a breaking change requires a
 `major` bump, which `./scripts/release.sh --audit` enforces. Interfaces should be written to the additive rules from
@@ -189,8 +194,9 @@ Once a component is frozen, an SoC or OEM implementation at `1.0.2.0` does **not
 | `1.0.1.0` | `1.0.2.0` | Compatible, subject to the data rules in Section 6 |
 | `1.0.2.0` | `1.0.2.0` | Compatible |
 
-This does not apply in the specification phase. A vendor implementation of `0.2.0.0` serves only middleware built
-against the same `0.2.0.0` snapshot.
+In the specification phase the same promise holds only within a major:
+a `0.2.1.0` service serves a `0.2.0.0` client, but a `0.2.0.0` service
+does not satisfy a client built against `0.1.0.0` or `0.2.1.0`.
 
 ### One version per process
 
@@ -231,8 +237,8 @@ not ask for.
 For a frozen component, middleware built against `1.0.2.0` may meet a vendor service at `1.0.0.0`, which does not
 implement the later methods. Calling such a method returns `UNKNOWN_TRANSACTION`.
 
-As on Android, middleware queries the remote version and gates every method added after the release it was built
-against. The version is reported in the RDK encoding described in Section 3, so `1.0.1.0` is
+As on Android, middleware queries the remote version and calls a method only when the server's reported version
+includes it. The version is reported in the RDK encoding described in Section 3, so `1.0.1.0` is
 `100010` and `1.0.2.0` is `100020`:
 
 ```cpp
@@ -347,20 +353,23 @@ Platform compatibility is expressed instead through release baselines:
 | VINTF stability | VINTF stability (`@VintfStability`, `--stability=vintf`), used as on Android |
 | VINTF manifest checks and VTS | `release.sh --audit`, `validate_aidl.sh`, contract hashes and RDK VTS |
 
-`versions_released.yaml` pins every component to its latest released snapshot and is the reproducible release cohort of
-one repository release. The release baselines are separate from it: they are maintained in
-[`meta-binder`](https://github.com/rdkcentral/meta-binder), which delivers them to both the vendor layer and the
-middleware, each of which decides when to adopt a newer one. A baseline normally follows a repository release, but it
+At an identified repository revision, `versions_released.yaml` pins each listed component to its latest released
+snapshot and identifies that repository release's cohort. The release baselines are separate from it: vendor and
+middleware baselines are independently versioned and adopted, and delivered through
+[`meta-binder`](https://github.com/rdkcentral/meta-binder). A baseline normally follows a repository release, but it
 **may differ** from any single `rdk-halif-aidl` release when a platform needs it to — for example, pinning one
 component to an earlier snapshot while the rest move forward. The baseline, not the repository release, is therefore
 what vendor layers and middleware declare and are qualified against.
 
-### The support window must be defined
+### Support Is Declared Per Baseline
 
 Android publishes how long a new system accepts older vendor implementations: the current FCM level plus six previous
-levels. RDK has no FCM and does not yet publish an equivalent window. As in Android, the window should not be derived
-from the number of interface versions; it should be defined in terms of the baselines that a middleware release
-supports.
+levels. RDK has no FCM and imposes no equivalent fixed historical window here.
+Instead, layer owners approve explicit supported vendor/middleware baseline
+pairings and their qualification evidence; RM validates and publishes them.
+The [Baseline Release Guide](../governance/baseline-releases.md) defines that
+release gate. The number of available interface versions does not establish
+which baseline pairings are supported.
 
 ---
 
@@ -387,9 +396,16 @@ The relevant question is not whether `bootreason` has since gained `1.0.1.0` and
 > Does Middleware M+2 support baseline B, and does it handle every interface version that baseline B declares?
 
 For a frozen component, middleware built against `1.0.2.0` can serve this vendor layer if every post-`1.0.0.0` call is
-gated with `getInterfaceVersion()` or `halcompat::atLeast()`. For a component still in the specification phase, the
-same holds within a major: middleware built against `0.1.2.0` serves a baseline that declares `0.1.0.0` if it gates the
-later additions, but it cannot serve a baseline that declares `0.2.0.0` or `0.0.x.y`.
+gated with `getInterfaceVersion()` or `halcompat::atLeast()`. An unconditional
+`halcompat::isCompatible()` check against the compiled `1.0.2.0` binding would
+still reject that older service; it is not the fallback policy.
+
+For a specification-phase component, the required `halcompat::isCompatible()`
+guard rejects a service older than the compiled binding, even within the same
+major. Supporting a vendor baseline at `0.1.0.0` therefore requires selecting
+a compatible binding no newer than that service; building against `0.1.2.0`
+and gating calls does not bypass the guard. Cross-major pairings remain
+incompatible.
 
 ---
 
@@ -548,11 +564,11 @@ earlier frozen release, and each process links only one version of each interfac
 
 1. [Version Compatibility and Lifecycle of Android Stable AIDL HALs](android_hal_versioning.md)
 2. [AIDL Versioning Guide](../standards/versioning-guide.md)
-3. [AIDL Interface Specification Guidelines](../standards/aidl_interface_guidelines.md)
+3. [Union Extension Constraints](../standards/versioning-guide.md#why-an-added-union-arm-is-breaking)
 4. [HAL Delivery & Versioning Standard Operating Procedure](../governance/versioning-sop.md)
 5. [Client Usage of Stable AIDL](client_usage_of_stable_aidl.md)
 6. [Consuming Generated AIDL Interfaces in Middleware](middleware_interface_version_consumption.md)
 7. [HAL Feature Profiles](../key_concepts/hal/hal_feature_profiles.md)
 8. [`halcompat.h`](../../halcompat/current/include/halcompat.h)
-9. [Building and Packaging](../presentations/building-and-packaging/slides.md)
+9. [Build and Packaging Requirements](../standards/build_integration.md#consumption-requirements)
 10. [Stable AIDL](https://source.android.com/docs/core/architecture/aidl/stable-aidl), Android Open Source Project.

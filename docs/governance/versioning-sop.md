@@ -9,6 +9,10 @@ that SoC vendors and OEMs implement against. Components are frozen
 individually as they become ready; the full baseline is reached when all
 components have been frozen.
 
+Here, **AIDL Baseline** means permanent interface freeze, not a layer's
+release selection. Vendor and middleware release baselines are independently
+approved and published under the [Baseline Release Guide](baseline-releases.md).
+
 The lifecycle has two distinct phases:
 
 | Phase | Versions | Compatibility promise | What is happening |
@@ -679,7 +683,7 @@ get the interfaces right before the permanent freeze.
 The freeze happens **per-component**, not as a monolithic repo-wide event. A
 component that is ready should not be held back because others are still
 iterating. This means the repository will contain a mix of pre-baseline
-(`0.x.y.z`) and frozen (AIDL integer) components at the same time.
+(`0.x.y.z`) and frozen (`1.0.x.y`) components at the same time.
 
 **A component is ready to freeze when:**
 
@@ -695,9 +699,10 @@ iterating. This means the repository will contain a mix of pre-baseline
 
 **On freeze:**
 
-- The component's AIDL version is set to `1` (AIDL stable versioning)
-- The pre-baseline `0.x.y.z` version in `metadata.yaml` is replaced by the
-  AIDL version integer
+- The component release version in `metadata.yaml` becomes `1.0.0.0`,
+  this repository's equivalent of Android's first frozen AIDL version
+- `getInterfaceVersion()` reports the encoded RDK release (`100000` for
+  `1.0.0.0`), not Android's ordinal version integer
 - Post-Baseline rules take effect for that component — all future changes must
   be 100% backwards compatible, or a new module must be created (see Section 7)
 
@@ -720,8 +725,9 @@ All changes after freeze must be **100% backwards compatible**:
 - Add new interfaces within the same module
 - Documentation updates
 
-These go through a standard 14+5 review cycle. The AIDL version integer is
-incremented (e.g. version `1` → `2`). The component remains GREEN.
+These go through a standard 14+5 review cycle. An additive interface release
+increments `minor` (`1.0.0.0` to `1.0.1.0`), while documentation-only respins
+increment the final field. The component remains GREEN.
 
 ### Breaking Changes: New Module Required
 
