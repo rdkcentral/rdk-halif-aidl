@@ -91,7 +91,7 @@ def what_runs_again(path):
     o += one_brick(340, 560, 26, "hdmicec v1.4", 17, "blue")
     o += lone_plate(340, 450, 26)
     o.append(tick(540, 360))
-    caption(o, 340, 790, "L1 to L3", "one component on its own;", "the result holds wherever", "the same binary goes")
+    caption(o, 340, 790, "L1 to L3, and group L4", "proved once, at the brick or", "group gate; the result holds", "wherever the same binaries go")
     for n in range(3):
         o.append(arrow(626, 572, 690, 572))
     o.append(panel(700, 192, 1240, 760, LILAC))
@@ -100,7 +100,7 @@ def what_runs_again(path):
         cx = 900 + n * 400
         o += layer_bricks(cx, 600, 21, ((vendor, chip), ("blue", "v7"), ("red", "v5")), (1, 1, 1) if False else (9, 9, 9))
         o.append(text(cx + 20, 740, "Cortex-" + chip, 22, MUTED, "bold", anchor="middle"))
-    caption(o, 1320, 800, "L4 and above", "the same brick binary, on a different vendor wall:", "what it depends on has changed")
+    caption(o, 1320, 800, "Layer L4 and L5", "the same brick binary, on a different vendor wall:", "what it depends on has changed")
     foot(o, "Built for another architecture, it is a different binary: everything runs again.")
     write(path, o)
 

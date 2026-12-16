@@ -259,15 +259,15 @@ A record written on a developer's machine can be falsified. The clean tree, the 
 
 ![What runs again, and what does not](images/brick-model/p57-what-runs-again.png)
 
-A test result belongs to a binary, on what that binary stands on. L1 to L3 test one component and assume nothing about any other, so their result holds wherever the same binary goes. L4 and above depend on what is around the brick, and that changes with each platform.
+A test result belongs to a binary, on what that binary stands on. L1 to L3 test one component and assume nothing about any other, so their result holds wherever the same binary goes. Group tests (L4, group) prove the group's bricks together, at the versions the group names; they run once, at the group's brick gate, and hold wherever the same binaries go. The wall gate checks each brick's dependencies again but does not rerun group tests. Layer tests (L4, layer) and L5 depend on the layer and the walls around the brick, and that changes with each platform.
 
-| Situation | L1 to L3 | L4 and above |
-| --- | --- | --- |
-| Pull request, with a test record for this tree | No | No |
-| Release build from the tag | Once, at the brick gate. Not at all once the package hash matches the one in the test record | No |
-| The same binary, consumed on another platform | No | Yes: what it depends on has changed |
-| Built for another architecture | Yes: it is a different binary | Yes |
-| Picked into a wall months after its release | No | Yes, by the Layer Release Manager |
+| Situation | L1 to L3 | L4, group | L4, layer and L5 |
+| --- | --- | --- | --- |
+| Pull request, with a test record for this tree | No | No | No |
+| Release build from the tag | Once, at the brick gate. Not at all once the package hash matches the one in the test record | Once, at the group's brick gate, when a brick of the group is rebuilt or changes version | No |
+| The same binary, consumed on another platform | No | No: the group's binaries have not changed | Yes: what it depends on has changed |
+| Built for another architecture | Yes: it is a different binary | Yes: different binaries, so the group's gate again | Yes |
+| Picked into a wall months after its release | No | No | Yes, by the Layer Release Manager |
 
 The run at the brick gate remains because the release job builds its own binary from the tag, and the developer's result was for the developer's build. When a build is reproducible, the two packages have the same hash and the run is not needed.
 
