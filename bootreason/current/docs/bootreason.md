@@ -183,7 +183,7 @@ Boot:
 
   # List of supported reset types (see ResetType.aidl)
   supportedResetTypes:
-    - FULL_SYSTEM_RESET                    # Delete all persistent data partitions and recreate them
+    - FULL_SYSTEM_RESET                    # Factory reset: delete all persistent data partitions and recreate them
     - INVALIDATE_CURRENT_APPLICATION_IMAGE # Invalidate current application image, select other bank if available
     - FORCE_DISASTER_RECOVERY              # Enter disaster recovery mode
     - MAINTENANCE_REBOOT                   # Maintenance reboot, caller should also set the reasonString

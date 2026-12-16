@@ -30,8 +30,10 @@ package com.rdk.hal.bootreason;
 enum ResetType {
 
     /**
-     * Upon restart, the system shall come up and delete all persistent data partitions and recreate them.
-     * BootCause will be reported as WARM_RESET
+     * Factory reset. Upon restart, the system shall come up and delete all persistent data partitions
+     * and recreate them. Which data those partitions hold is platform-specific.
+     * BootCause will be reported as WARM_RESET, because the reset is started by software while the
+     * device is powered.
      */
     FULL_SYSTEM_RESET = 0,
 
