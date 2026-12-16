@@ -241,7 +241,7 @@ The **lead platform** is the platform a brick is developed and first tested on. 
 | --- | --- | --- |
 | 1. Run L1 to L4 on the lead platform, from a clean tree | The developer | The runner writes a test record. It refuses a tree with uncommitted changes |
 | 2. Push the record with the pull request | The developer | The record is on the pull request |
-| 3. Check the record | CI, as a required check | The record is for this tree, on the lead platform, with every required suite present and passed, and every line the pull request adds or changes reached by a test. The check builds nothing and takes seconds |
+| 3. Check the record | CI, as a required check | The record is for this tree, on the lead platform, with every required suite present and passed, and every executable source line the pull request adds or changes reached by a test. Comments, blank lines and documentation have no execution count and are not checked, so a documentation-only pull request needs no coverage. The check builds nothing and takes seconds |
 | 4. Run a sample again in full | CI, on a small random share of pull requests | The result matches the record. A record that does not match is a false record |
 
 A pull request with no record, a stale record, a failing record or new code that no test reached cannot merge.
