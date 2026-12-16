@@ -183,7 +183,7 @@ def smallest_restart(path):
              ("The running system", lambda w, c, p: w > 0, "Close it and open a new one",
               ("the brick is used by several", "programs, or you want a clean start"), PALE),
              ("The whole target", lambda w, c, p: True, "Reboot, bricks still installed",
-              ("optional, and planned: needs", "boot loader support for overlayfs"), CREAM))
+              ("optional: changes survive only if", "the image keeps the overlay"), CREAM))
     for n, (name, keep, what, lines, fill) in enumerate(cases):
         cx = head(o, X3[n], n + 1, name, fill=fill)
         paint = grey_but(keep)

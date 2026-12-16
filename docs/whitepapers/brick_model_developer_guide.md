@@ -104,6 +104,8 @@ Description: The AV bricks at the versions released together
 
 A brick in a group can still be built, tested in its jig and installed on its own. The group only records which versions were proved together.
 
+On a target, an installed group holds its bricks at those exact versions. A rebuilt brick has a new package revision (step 1), so it no longer meets the group's dependency, and opkg refuses to install it while the group is installed; `--force-reinstall` does not change that. On a developer target, either remove the group package first (`opkg remove av-group` removes only the list, not the bricks), or install a developer build of the group that names your new revision.
+
 A wall and an image are lists in the same way: a wall names its groups and bricks at exact versions, and an image names one wall for each layer. The only binaries are the bricks, which is why changing a product always comes down to changing a brick ([The Brick Model](brick_model.md#7-bricks-all-the-way-up)).
 
 ![Bricks all the way up: an image, a wall and a group are lists](images/brick-model/p46-bricks-all-the-way-up.png)
@@ -142,7 +144,7 @@ The build does not yet write the change list for you; until it does, it is the p
 | --- | --- |
 | Clone at a tag | `git clone` the brick's repository and check out the released tag you are changing. Never start from an untagged commit |
 | Branch | `feature/<issue>-<synopsis>`, from an issue |
-| Build | The brick's own build. In a Yocto workspace, point the recipe at your clone first, with `devtool modify <recipe> <path to your clone>` or `externalsrc`. A plain `bitbake <recipe>` builds the source the recipe names, not your clone. Then `bitbake <recipe>`; the packages are written under `tmp/deploy/ipk`, one folder per architecture |
+| Build | The brick's own build. In a Yocto workspace, point the recipe at your clone first, with `devtool modify -n <recipe> <path to your clone>` or `externalsrc`. The `-n` (`--no-extract`) option uses the clone as it is; without it, `devtool` tries to extract the recipe's source into the folder and refuses one that is not empty. A plain `bitbake <recipe>` builds the source the recipe names, not your clone. Then `bitbake <recipe>`; the packages are written under `tmp/deploy/ipk`, one folder per architecture |
 | Package version | Give each rebuild a new, higher package revision, for example by raising `PR` in the recipe. The target treats a package with the installed version as up to date (see step 4) |
 | Architectures | Build for the architecture of your target. A released brick is built for 32-bit Arm, 64-bit Arm and x86-64 |
 
@@ -248,6 +250,8 @@ Use whichever suits the change. All three need the writable file system describe
 | --- | --- |
 | Copy a built file to its place | `scp <built file> root@<target>:<its installed path>` |
 
+Stop every process that uses the file before you copy it, and start them again afterwards. Linux refuses to overwrite a running program ("Text file busy"), and overwriting a library that is in use can crash what has it loaded. Alternatively copy it beside the original and `mv` it into place: running processes keep the old file until they restart.
+
 This is the quickest way to try a change to one program or library. opkg does not know about a file copied this way, so the target still reports the released version. Resetting the file system puts the released file back.
 
 ### Making the target run it
@@ -262,13 +266,13 @@ A reboot is not normally needed. What to do depends on what you changed and what
 | --- | --- | --- |
 | Stop the application or service and start it again | Most changes: the brick is used by one program | Works today |
 | Close the running system, the middleware and applications, and open a new one | The brick is used by several programs, or you want a clean start | Works today |
-| Reboot the target with your changed bricks still installed | Optional: the change is loaded at start-up, or you want to test from power-on | Needs new boot loader support for an overlayfs system. It is possible, and is to be done to speed up development |
+| Reboot the target with your changed bricks still installed | Optional: the change is loaded at start-up, or you want to test from power-on | Depends on the image. Changes survive a reboot only if the overlayfs upper directory is on persistent storage and the image mounts it again at start-up; with a RAM-backed upper directory they are lost. A developer image is to provide this |
 
 Use the smallest restart that is certain to load the change.
 
 ### Putting the target back
 
-Reset the file system, remove the overlayfs layer, or reinstall the released version of the brick. A target that holds a changed brick of yours is not a released stack, and its test results count for nothing at a gate.
+Reset the file system, remove the overlayfs layer, or reinstall the released version of the brick. A target that holds a changed brick of yours is not a released stack. Results for an individual brick can still be reused: when the package you tested has the same hash as the one the brick gate would test, your run can stand in for the gate's ([Test strategy](brick_model_test_strategy.md)). Results for the stack as a whole cannot: they never replace the test of the image the Release Manager assembles.
 
 ## 5. Test it on the target
 
