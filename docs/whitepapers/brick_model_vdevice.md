@@ -55,44 +55,29 @@ vDevice is a Linux box. A developer connects to it, opens a terminal and types c
 
 On an ARM host the code under test is the real code: the same packages that go into a product. A local host is faster than a remote one; the way of working is the same on both.
 
-The intended way of working is an editor (VS Code) connected to the vDevice, with a view of the target beside the code, whether the vDevice is local or remote.
+The intended way of working is VS Code connected to the vDevice, in an environment similar to Android Studio: the code, a terminal on the target, and the set-top box in an **STB panel** that opens as a pop-up when it is wanted, as the emulator does there. It is the same whether the vDevice is local or remote. This is planned; the picture is a mock-up.
 
 ![Working on vDevice](images/brick-model/p43-vdevice-workbench.png)
 
+The developer does not assemble the target. They choose the base kernel image, and the editor starts it and connects. A base kernel image is the kernel and glibc of one RDK release, with the vDevice vendor wall.
+
+| Base kernel image | What it is | When to use it |
+| --- | --- | --- |
+| vDevice, for an RDK release | The released image for the RDK release picked from a pull-down. The default is the current release | Most work: a known, released base to install bricks on |
+| An image from your build folder | An image you built yourself, taken from your current build location | When the change is to the image itself, not to one brick |
+
 The picture is a mock-up of that way of working, not a tool that exists today.
 
-### Installing your own build
+### Developing on vDevice
 
-![From your build to the vDevice](images/brick-model/p44-vdevice-dev-feed.png)
+A vDevice is one more target. The development environment is the same as for a real device: the same build host, the same build, the same way of installing and the same tests. Only two things differ.
 
-A developer clones the code, builds it, and installs the packages on the vDevice. The build host serves its package folder as an opkg feed, and the vDevice is set up once with the address of that feed.
-
-| Build host | Feed address the vDevice is given |
-| --- | --- |
-| The same machine as the vDevice | The host's address as the virtual machine sees it |
-| Another virtual machine | That machine's address |
-| Another machine on the network | That machine's address |
-
-The steps are the same for all three. An opkg feed is a folder of packages with an index, served over HTTP, so no special server is needed.
-
-| Step | Where | Command |
+| | A real device | A vDevice |
 | --- | --- | --- |
-| 1. Build | Build host | The brick's own build; the packages land in one folder |
-| 2. Index the folder | Build host | `opkg-make-index . > Packages && gzip -kf Packages` |
-| 3. Serve the folder | Build host | `python3 -m http.server 8000` |
-| 4. Point the vDevice at it, once | vDevice | A line in `/etc/opkg/developer.conf`: `src/gz developer http://<build host>:8000` |
-| 5. Install | vDevice | `opkg update && opkg install <package>` |
+| Image it runs | That platform's developer image | The vDevice image |
+| Address | The device's address on the network | The virtual machine's address |
 
-A Yocto build does steps 1 and 2 itself: the packages are under `tmp/deploy/ipk`, and `bitbake package-index` writes the index.
-
-There are two ways to get a build on to the target. Both are needed.
-
-| Way | Started from | What happens | Status |
-| --- | --- | --- | --- |
-| Pull | The vDevice | The target installs packages from the developer feed, as above | Standard opkg |
-| Push (sync) | The build host | One command copies everything the build needs to the target and installs it. The developer does not open the target first | Planned |
-
-A build of your own carries no gate result. It is for development on a vDevice, and is never picked into a wall.
+Like every target a developer uses, a vDevice provides a writable file system that can be reset, with overlayfs for the files that need it. The procedure is in the [developer guide](brick_model_developer_guide.md), and has no steps of its own for vDevice beyond starting the image.
 
 ## 4. Three uses
 
@@ -143,6 +128,26 @@ Once the middleware transformation is complete, vDevice takes a different role: 
 | Comparison testing | Before a product takes a new wall, the same tests run on the old wall and the new one. vDevice gives a place to run both, so the difference shows what the upgrade changes |
 
 This use is separate from proving the VTS.
+
+### The same kind of suite on every layer
+
+The suites of the other layers are the same kind of thing as the VTS. Each is an engineering testing suite: component tests and group tests, written by engineering as code that tests code, and released as packages. None of them is CI automation, and none needs a pipeline to run.
+
+| Suite | Layer | What it is made of |
+| --- | --- | --- |
+| VTS | Vendor | Component tests and group tests for the vendor wall's bricks |
+| MTS | Middleware | Component tests and group tests for the middleware wall's bricks |
+| TTS and FTS | Middleware and application | The same, for a feature inside the middleware and as the application platform sees it |
+
+So a suite such as the Middleware Testing Suite can be run locally, by hand, by any engineer:
+
+| Step | Detail |
+| --- | --- |
+| Pull the packages | The test packages for one component, or for a group of components, from the test feed |
+| Install them on the box | A vDevice or a real device; the commands are the same ([developer guide](brick_model_developer_guide.md#5-test-it-on-the-target)) |
+| Run them there | The suite runs on the box and reports there. Nothing is queued and nothing waits on a build system |
+
+A gate runs the same packages in the same way. Automation may start a run, but the suite does not depend on it: what a gate runs is what an engineer can run at a desk, on vDevice, with no hardware.
 
 ## The words
 

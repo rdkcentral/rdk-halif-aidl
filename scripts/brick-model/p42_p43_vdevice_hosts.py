@@ -19,8 +19,9 @@
 # */
 
 """Draw the mock-ups of where vDevice runs, for the vDevice page of the Brick
-Model: p42-vdevice-hosts, p43-vdevice-workbench and p44-vdevice-dev-feed. Writes SVGs into the
-directory given; render each at 2000 x 1120."""
+Model (p42-vdevice-hosts, p43-vdevice-workbench), and the install picture of
+the developer guide (p44-developer-install). Writes SVGs into the directory
+given; render each at 2000 x 1120."""
 import os
 import sys
 
@@ -88,13 +89,13 @@ def hosts(path):
 def workbench(path):
     o = list(HEAD)
     title(o, "Working on vDevice",
-          "A mock-up: the editor is connected to the vDevice, with a view of the target beside the code.")
+          "A mock-up: VS Code, as with Android Studio. The set-top box is a pop-up panel, opened when you want it.")
     x, y, w, h = 60, 192, 1880, 760
     o.append(box(x, y, w, h, "#ffffff", "#8a9099", rx=20, width=3))
     o.append('<path d="M%d,%d h%d" stroke="%s" stroke-width="2"/>' % (x, y + 56, w, EDGE))
     for k, col in enumerate(("#e8566b", "#e0aa0e", "#2f9e5b")):
         o.append('<circle cx="%d" cy="%d" r="10" fill="%s"/>' % (x + 36 + k * 32, y + 28, col))
-    o.append(text(x + w // 2, y + 37, "Editor, connected to vDevice over SSH", 24, MUTED, "bold", anchor="middle"))
+    o.append(text(x + w // 2, y + 37, "VS Code, connected to vDevice over SSH", 24, MUTED, "bold", anchor="middle"))
     split = x + 1090
     o.append('<path d="M%d,%d v%d" stroke="%s" stroke-width="2"/>' % (split, y + 56, h - 56, EDGE))
 
@@ -119,58 +120,99 @@ def workbench(path):
         o.append(mono(x + 36, ty + 84 + k * 34, line, 21, col))
 
     px = split + 40
-    o.append(text(px, y + 100, "Target view: vDevice", 24, PURPLE, "bold"))
-    o.append(box(px, y + 124, 710, 400, DARK, "#11151d", rx=12))
+    o.append(text(px, y + 100, "Base kernel image", 24, PURPLE, "bold"))
+    picks = (("vDevice, for RDK release", "", True),
+             ("From my build folder", "your own build", False))
+    for k, (name, note, on) in enumerate(picks):
+        by = y + 120 + k * 66
+        o.append(box(px, by, 710, 56, LILAC if on else "#ffffff", PURPLE if on else EDGE, rx=10))
+        o.append('<circle cx="%d" cy="%d" r="11" fill="#ffffff" stroke="%s" stroke-width="3"/>'
+                 % (px + 30, by + 28, PURPLE if on else "#8a9099"))
+        if on:
+            o.append('<circle cx="%d" cy="%d" r="5" fill="%s"/>' % (px + 30, by + 28, PURPLE))
+        o.append(text(px + 56, by + 36, name, 22, INK, "bold" if on else "normal"))
+        if on:
+            o.append(box(px + 400, by + 9, 290, 38, "#ffffff", PURPLE, rx=8, width=2))
+            o.append(text(px + 416, by + 35, "current (default)", 20, INK))
+            o.append('<path d="M%d,%d l16,0 l-8,10 z" fill="%s"/>' % (px + 660, by + 23, PURPLE))
+        else:
+            o.append(text(px + 690, by + 36, note, 19, MUTED, anchor="end"))
+    o.append(text(px, y + 290, "Walls", 23, MUTED))
+    o.append(text(px + 130, y + 290, "vendor vDevice, middleware v7, app v5", 23, INK, "bold"))
+
+    # The STB panel: a pop-up window floating over the editor.
+    wx, wy, ww, wh = 1030, 520, 880, 410
+    o.append('<rect x="%d" y="%d" width="%d" height="%d" rx="16" fill="#000000" opacity="0.18"/>'
+             % (wx + 10, wy + 12, ww, wh))
+    o.append(box(wx, wy, ww, wh, "#ffffff", PURPLE, rx=16, width=3))
+    o.append('<path d="M%d,%d h%d" stroke="%s" stroke-width="2"/>' % (wx, wy + 50, ww, EDGE))
+    o.append(text(wx + 24, wy + 34, "STB panel: vDevice", 23, PURPLE, "bold"))
+    o.append(text(wx + ww - 24, wy + 34, "pop-up", 20, MUTED, anchor="end"))
+    sx, sy = wx + 24, wy + 70
+    o.append(box(sx, sy, 590, 316, DARK, "#11151d", rx=12))
+    o.append(text(sx + 30, sy + 58, "Home", 32, "#ffffff", "bold"))
     for k, col in enumerate(("#4a8fe6", "#e8566b", "#4fb878", "#e0aa0e")):
-        o.append('<rect x="%d" y="%d" width="140" height="150" rx="10" fill="%s"/>'
-                 % (px + 40 + k * 160, y + 250, col))
-    o.append(text(px + 40, y + 200, "Home", 34, "#ffffff", "bold"))
-    o.append(text(px + 40, y + 460, "what the customer would see on the screen", 20, "#9aa5b5"))
-    rows = (("Vendor wall", "vDevice"), ("Middleware wall", "v7"), ("Application wall", "v5"),
-            ("Host", "local, or a shared ARM server"))
-    for k, (a, b) in enumerate(rows):
-        o.append(text(px, y + 574 + k * 42, a, 23, MUTED))
-        o.append(text(px + 250, y + 574 + k * 42, b, 23, INK, "bold"))
-    o.append(text(1000, 1030, "The same view whether the vDevice is local or remote. "
+        o.append('<rect x="%d" y="%d" width="118" height="110" rx="10" fill="%s"/>'
+                 % (sx + 30 + k * 134, sy + 90, col))
+    o.append(text(sx + 30, sy + 250, "what the customer would see", 20, "#9aa5b5"))
+    o.append(text(sx + 30, sy + 280, "on the screen", 20, "#9aa5b5"))
+    rx_, ry_ = wx + 650, wy + 70
+    o.append(box(rx_, ry_, 206, 316, "#eef1f5", "#8a9099", rx=24))
+    o.append(text(rx_ + 103, ry_ + 34, "remote", 19, MUTED, anchor="middle"))
+    o.append('<circle cx="%d" cy="%d" r="18" fill="#e8566b"/>' % (rx_ + 103, ry_ + 70))
+    o.append('<circle cx="%d" cy="%d" r="62" fill="#ffffff" stroke="#8a9099" stroke-width="2.5"/>'
+             % (rx_ + 103, ry_ + 170))
+    o.append('<circle cx="%d" cy="%d" r="24" fill="%s"/>' % (rx_ + 103, ry_ + 170, PURPLE))
+    o.append(text(rx_ + 103, ry_ + 177, "OK", 18, "#ffffff", "bold", anchor="middle"))
+    for k, lab in enumerate(("back", "home")):
+        o.append(box(rx_ + 22 + k * 86, ry_ + 256, 76, 38, "#ffffff", "#8a9099", rx=19, width=2))
+        o.append(text(rx_ + 60 + k * 86, ry_ + 282, lab, 18, INK, anchor="middle"))
+    o.append(text(1000, 1030, "The same panel whether the vDevice is local or remote. "
                               "A local one is faster.", 26, INK, "bold", anchor="middle"))
     write(path, o)
 
 
 def dev_feed(path):
     o = list(HEAD)
-    title(o, "From your build to the vDevice",
-          "The build host serves its package folder as an opkg feed. The target already knows where it is.")
+    title(o, "Your changed brick, on to the target",
+          "You pull from the target, or push from the build host. Each arrow starts where the command is typed.")
     o.append(panel(60, 192, 760, 760, PALE))
     o.append(text(100, 254, "Build host", 32, weight="bold"))
-    o.append(text(100, 292, "any one of these; the steps are the same", 23, MUTED))
-    hosts_ = (("The same machine as the vDevice", "a folder on your own machine"),
-              ("Another virtual machine", "a build machine beside the vDevice"),
-              ("Another machine on the network", "a build server, or a colleague's machine"))
+    o.append(text(100, 292, "allocated to you: you edit and build here, by hand", 23, MUTED))
+    hosts_ = (("A local machine", "the machine you work at"),
+              ("A network machine", "a machine you log in to over the network"),
+              ("A virtual machine", "a build machine of your own"))
     for k, (head_, sub) in enumerate(hosts_):
         y = 330 + k * 120
         o.append(box(100, y, 680, 96, "#ffffff"))
         o.append(text(128, y + 42, head_, 25, INK, "bold"))
         o.append(text(128, y + 74, sub, 21, MUTED))
-    steps = ("1. Clone the code", "2. Build it: packages land in one folder", "3. Index the folder and serve it")
+    steps = ("1. Clone the code", "2. Local build: packages land in one folder", "3. Index the folder and serve it")
     for k, line in enumerate(steps):
         o.append(text(100, 740 + k * 44, line, 25, INK, "bold" if k == 2 else "normal"))
-    o += one_brick(1000, 470, 24, "my build", 19, col="yellow")
-    o.append('<path d="M840,572 H1150" stroke="%s" stroke-width="6"/>' % BLUE)
-    o.append('<path d="M1150,554 l34,18 l-34,18 z" fill="%s"/>' % BLUE)
-    o.append(text(1000, 622, "developer feed", 26, BLUE, "bold", anchor="middle"))
-    o.append(text(1000, 656, "opkg, over HTTP", 22, MUTED, anchor="middle"))
-    o.append(panel(1180, 192, 760, 760, LILAC))
-    o.append(text(1220, 254, "vDevice target", 32, weight="bold"))
-    o.append(text(1220, 292, "set up once with the address of your feed", 23, MUTED))
-    out, _ = tower(1500, 520, 26, WALLS)
+    o += one_brick(1000, 400, 24, "my brick", 19, col="yellow")
+    for y, hue, head_, sub, left in ((540, BLUE, "Pull, from the target", "typed on the target: it fetches the brick", True),
+                                     (700, PURPLE, "Push, from the host", "typed on the host: it copies and installs", False)):
+        if left:
+            o.append('<path d="M854,%d H1164" stroke="%s" stroke-width="6"/>' % (y, hue))
+            o.append('<path d="M854,%d l-34,18 l34,18 z" fill="%s"/>' % (y - 18, hue))
+        else:
+            o.append('<path d="M840,%d H1150" stroke="%s" stroke-width="6"/>' % (y, hue))
+            o.append('<path d="M1150,%d l34,18 l-34,18 z" fill="%s"/>' % (y - 18, hue))
+        o.append(text(1000, y + 44, head_, 26, hue, "bold", anchor="middle"))
+        o.append(text(1000, y + 76, sub, 17, MUTED, anchor="middle"))
+    o.append(panel(1180, 192, 760, 760, PALE))
+    o.append(text(1220, 254, "Target", 32, weight="bold"))
+    o.append(text(1220, 292, "a real device or a vDevice; the steps are the same", 23, MUTED))
+    out, _ = tower(1500, 520, 26, (("green", "v3"), ("blue", "v7"), ("red", "v5")))
     o += out
     o.append(box(1220, 700, 680, 210, DARK, "#11151d", rx=12))
-    for k, (line, col) in enumerate((("vdevice:~# opkg update", "#e6e9ee"),
-                                     ("vdevice:~# opkg install hdmi-cec", "#e6e9ee"),
+    for k, (line, col) in enumerate((("target:~# opkg update", "#e6e9ee"),
+                                     ("target:~# opkg install hdmi-cec", "#e6e9ee"),
                                      ("Installing hdmi-cec (1.4.1-r0) on root", "#9aa5b5"),
-                                     ("4. Open the target and install", "#6cc891"))):
+                                     ("4. Install, then restart what you changed", "#6cc891"))):
         o.append(mono(1250, 752 + k * 42, line, 22, col))
-    o.append(text(1000, 1030, "A build of your own carries no gate result: "
+    o.append(text(1000, 1030, "Your changed brick carries no gate result: "
                               "it is for development, never for a wall.", 26, INK, "bold", anchor="middle"))
     write(path, o)
 
@@ -179,4 +221,4 @@ if __name__ == "__main__":
     out = sys.argv[1]
     hosts(os.path.join(out, "p42-vdevice-hosts.svg"))
     workbench(os.path.join(out, "p43-vdevice-workbench.svg"))
-    dev_feed(os.path.join(out, "p44-vdevice-dev-feed.svg"))
+    dev_feed(os.path.join(out, "p44-developer-install.svg"))
