@@ -21,101 +21,73 @@ package com.rdk.hal.compositeinput.metrics;
 /**
  * @brief Metrics served by the composite input port.
  *
- * Read with ICompositeInputPort.getMetrics() or getMetric(). Values are
- * append-only: a member is never renumbered or reused. Each counter starts
- * at zero when the service initialises, only rises, and is kept per
- * resource instance.
+ * Read with ICompositeInputPort.getMetrics(). Each member counts changes of
+ * the port's SignalStatus, as reported by
+ * ICompositeInputControllerListener.onSignalStatusChanged(): that callback
+ * reports each change as it happens, and these counters say how often each
+ * kind of change has happened. The port raises no metric episodes.
+ *
+ * Values are append-only: a member is never renumbered or reused. Each
+ * counter starts at zero when the service initialises, only rises, and is
+ * kept per resource instance.
  */
 @VintfStability
 @Backing(type = "int")
 enum Metric {
     /**
-     * @brief Signal locks acquired.
+     * @brief Signal locks: changes into a stable signal.
      *
-     * Measures: successful acquisitions of signal lock on the port,
-     * counted when lock is gained.
+     * Measures: changes of SignalStatus to STABLE from any other status
+     * while the port is STARTED, counted at the change.
      *
-     * Excludes: acquisitions that end without lock.
+     * Excludes: the port opening or starting on a signal that is already
+     * STABLE, which is not a change, and changes while the port is not
+     * STARTED.
      *
      * Used for: judging how often the input has to find its signal.
      *
-     * How to use: difference two snapshots. Divide the difference of
-     * LOCK_ACQUISITION_TIME_NS by it for the mean time to lock.
+     * How to use: difference two snapshots. Compare with SIGNAL_DROPS:
+     * each drop is normally followed by a lock once the signal returns.
      *
-     * Unit: locks. Kind: counter. Support: optional.
+     * Unit: locks. Kind: counter. Support: mandatory.
      */
     SIGNAL_LOCKS = 0,
 
     /**
-     * @brief Signal locks lost.
+     * @brief Signal drops: changes away from a stable signal.
      *
-     * Measures: losses of an acquired lock while the port is STARTED,
-     * counted when lock is lost; one per Episode::SIGNAL_LOSS episode.
+     * Measures: changes of SignalStatus from STABLE to any other status
+     * (NO_SIGNAL, UNSTABLE or NOT_SUPPORTED) while the port is STARTED,
+     * counted at the change.
      *
-     * Excludes: lock released by stop() or close().
+     * Excludes: the signal released by stop() or close(), and changes
+     * while the port is not STARTED.
      *
      * Used for: measuring the stability of the incoming signal.
      *
-     * How to use: difference two snapshots and divide by the
-     * difference of STARTED_DURATION_NS for drops per unit time.
+     * How to use: difference two snapshots, and divide by the difference
+     * of their timestampNs for drops per unit time.
      *
-     * Unit: drops. Kind: counter. Support: optional.
+     * Unit: drops. Kind: counter. Support: mandatory.
      */
     SIGNAL_DROPS = 1,
 
     /**
-     * @brief Total time spent acquiring signal lock.
+     * @brief Unsupported signals: changes into a signal the port cannot
+     * present.
      *
-     * Measures: time from the start of each acquisition, at start() or
-     * when a signal appears, to lock being gained, summed over the
-     * acquisitions counted by SIGNAL_LOCKS.
+     * Measures: changes of SignalStatus to NOT_SUPPORTED from any other
+     * status while the port is STARTED, counted at the change: a signal is
+     * present but its type is not supported or its timing is out of range.
      *
-     * Excludes: acquisitions that end without lock.
+     * Excludes: changes while the port is not STARTED.
      *
-     * Used for: measuring how long the viewer waits for a picture.
+     * Used for: finding sources the product cannot show, as distinct from
+     * signals that are missing or unstable.
      *
-     * How to use: mean time to lock = delta LOCK_ACQUISITION_TIME_NS /
-     * delta SIGNAL_LOCKS between two snapshots.
+     * How to use: difference two snapshots.
      *
-     * Unit: nanoseconds. Kind: counter. Support: optional.
+     * Unit: changes. Kind: counter. Support: mandatory.
      */
-    LOCK_ACQUISITION_TIME_NS = 2,
-
-    /**
-     * @brief Time the most recent signal lock took to acquire.
-     *
-     * Measures: the acquisition time, as counted in
-     * LOCK_ACQUISITION_TIME_NS, of the most recent acquisition that
-     * gained lock.
-     *
-     * Excludes: acquisitions still in progress; before the first lock
-     * the metric has no value and is left out of the snapshot.
-     *
-     * Used for: checking the time to lock after a source change.
-     *
-     * How to use: read it after a lock; it is a level, so do not
-     * difference it.
-     *
-     * Unit: nanoseconds. Kind: gauge. Support: optional.
-     */
-    LAST_LOCK_ACQUISITION_TIME_NS = 3,
-
-    /**
-     * @brief Total time the port has been STARTED.
-     *
-     * Measures: time the port spent in the STARTED state, summed over
-     * every session and including the elapsed part of a session still
-     * running at the latch.
-     *
-     * Excludes: time in any other state.
-     *
-     * Used for: normalising drops and locks to the time the input was
-     * in use.
-     *
-     * How to use: difference two snapshots and use it as the
-     * denominator of per-time rates.
-     *
-     * Unit: nanoseconds. Kind: counter. Support: optional.
-     */
-    STARTED_DURATION_NS = 4,
+    UNSUPPORTED_SIGNALS = 2,
 }

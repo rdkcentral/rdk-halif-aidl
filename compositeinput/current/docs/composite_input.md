@@ -52,8 +52,7 @@ The `ICompositeInputManager` provides discovery of port IDs and exposes global `
 | **HAL.CompositeInput.6**    | Port lifecycle shall follow the open/close + start/stop controller pattern. | Mirrors the HDMI input controller pattern |
 | **HAL.CompositeInput.7**    | Property keys shall be `PortProperty` enum values declared in the HFP YAML. | Discoverable via `PortCapabilities.supportedProperties` |
 | **HAL.CompositeInput.8**    | Telemetry metrics shall be served as `Metric` values through `getMetrics()`. | See [metrics](#metrics); the `METRIC_*` keys are deprecated. |
-| **HAL.CompositeInput.9** | Shall serve every metric listed under `metrics.supported` in the HAL Feature Profile through `getMetrics()` and `getMetric()`, in any state, counting from service initialisation. The list includes every metric marked mandatory. | See [metrics](#metrics). |
-| **HAL.CompositeInput.10** | Shall raise `onMetricEpisodeStarted()` when an episode of a supported metric starts and `onMetricEpisodeResolved()` when it ends, for every episode listed under `metrics.supportedEpisodes`, which includes every episode marked mandatory. | See [metrics](#metrics). |
+| **HAL.CompositeInput.9** | Shall serve every metric listed under `metrics.supported` in the HAL Feature Profile through `getMetrics()`, in any state, counting from service initialisation. The list includes every metric marked mandatory. | See [metrics](#metrics). |
 
 ---
 
@@ -79,9 +78,6 @@ The `ICompositeInputManager` provides discovery of port IDs and exposes global `
 | `metrics/Metric.aidl` | Enum list of the metrics the composite input port serves. |
 | `metrics/MetricValue.aidl` | Parcelable pairing a `Metric` with its value. |
 | `metrics/MetricSnapshot.aidl` | Parcelable holding metric values latched at one instant. |
-| `metrics/Episode.aidl` | Enum list of the episodes the composite input port reports. |
-| `metrics/EpisodeStarted.aidl` | Parcelable carried by `onMetricEpisodeStarted()`. |
-| `metrics/EpisodeResolved.aidl` | Parcelable carried by `onMetricEpisodeResolved()`. |
 
 ---
 
@@ -283,7 +279,7 @@ Runtime status and telemetry metrics are unified as `PortProperty` enum keys, re
 
 ### Telemetry Metric Keys (1000+), deprecated
 
-These keys are deprecated and remain readable; the [metrics](#metrics) replace them.
+These keys are deprecated and remain readable. `METRIC_SIGNAL_DROPS` and `METRIC_SIGNAL_LOCK_COUNT` are replaced by the [metrics](#metrics) `SIGNAL_DROPS` and `SIGNAL_LOCKS`; the lock-time and uptime keys have no replacement.
 
 | Key                            | Type | Access    | Description                                           |
 | ------------------------------ | ---- | --------- | ----------------------------------------------------- |
@@ -300,23 +296,17 @@ All `METRIC_*` keys are reset atomically by `ICompositeInputController.resetMetr
 
 ## Metrics
 
-`ICompositeInputPort.getMetrics()` returns the metrics asked for, latched at one instant with a `CLOCK_MONOTONIC_RAW` timestamp; `getMetric()` returns one. Both are callable in any state. Counters count from service initialisation and are never reset, so a session or interval figure is the difference of two snapshots. The rules common to every component are in the [HAL Metrics Pattern](../standards/hal_metrics_pattern.md); what each metric measures, excludes and is used for is in the Doxygen of `Metric.aidl`. The product lists what it supports under `metrics.supported` and `metrics.supportedEpisodes` in the HAL Feature Profile, and `getCapabilities()` reports the same lists at run time in `PortCapabilities`.
+`ICompositeInputPort.getMetrics()` returns the metrics asked for, latched at one instant with a `CLOCK_MONOTONIC_RAW` timestamp, and is callable in any state. Counters count from service initialisation and are never reset, so a session or interval figure is the difference of two snapshots. The rules common to every component are in the [HAL Metrics Pattern](../standards/hal_metrics_pattern.md); what each metric measures, excludes and is used for is in the Doxygen of `Metric.aidl`. The product lists what it supports under `metrics.supported` in the HAL Feature Profile, and `getCapabilities()` reports the same list at run time in `PortCapabilities`.
 
-| Metric | Unit | Kind | Support | Meaning |
+Each metric counts one kind of change of the port's `SignalStatus` while the port is `STARTED`. `ICompositeInputControllerListener.onSignalStatusChanged()` already reports each change as it happens, so the port raises no metric episodes; the counters say how often each change has happened. Every metric is mandatory.
+
+| Metric | Unit | Kind | Support | Counts |
 |---|---|---|---|---|
-| `SIGNAL_LOCKS` | locks | counter | optional | Signal locks acquired. |
-| `SIGNAL_DROPS` | drops | counter | optional | Signal locks lost. |
-| `LOCK_ACQUISITION_TIME_NS` | nanoseconds | counter | optional | Total time spent acquiring signal lock. |
-| `LAST_LOCK_ACQUISITION_TIME_NS` | nanoseconds | gauge | optional | Time the most recent signal lock took to acquire. |
-| `STARTED_DURATION_NS` | nanoseconds | counter | optional | Total time the port has been STARTED. |
+| `SIGNAL_LOCKS` | locks | counter | mandatory | Changes into `STABLE` from any other status: the signal has been locked. |
+| `SIGNAL_DROPS` | drops | counter | mandatory | Changes from `STABLE` to any other status: the lock has been lost. |
+| `UNSUPPORTED_SIGNALS` | changes | counter | mandatory | Changes into `NOT_SUPPORTED`: a signal is present but its type is not supported or its timing is out of range. |
 
-Events are episodes only: nothing is raised per occurrence. `ICompositeInputEventListener.onMetricEpisodeStarted()` is raised once when an episode starts and `onMetricEpisodeResolved()` once when it ends, each naming the `Episode`. The resolved event carries the episode's `durationNs` and `count`. Both events carry `metrics`, a `MetricSnapshot` of every supported metric latched at the event, so no second read is needed.
-
-| Episode | Support | Starts and ends |
-|---|---|---|
-| `SIGNAL_LOSS` | optional | Starts when an acquired lock is lost while the port is STARTED, and ends when lock is gained again. Each episode adds one to SIGNAL_DROPS. |
-
-The `METRIC_*` properties that these metrics replace are deprecated and remain readable.
+The `METRIC_*` properties these metrics replace are deprecated and remain readable.
 
 ## Platform Capabilities (HFP)
 
