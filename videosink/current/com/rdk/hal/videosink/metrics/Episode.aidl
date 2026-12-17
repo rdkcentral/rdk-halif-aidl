@@ -40,7 +40,7 @@ enum Episode {
      * the first dropped frame when no such episode is open and ends when 1
      * second has passed without another.
      *
-     * durationNs runs from the first dropped frame to the last; count is the
+     * durationNs runs from the first dropped frame to the last; occurrences is the
      * frames dropped. presentationTimeNs is that of the first dropped frame on
      * the started event and of the last on the resolved event.
      *
@@ -55,7 +55,7 @@ enum Episode {
      * missing or late, and ends when a new frame is presented. Each episode
      * adds one to Metric::FRAME_REPEAT_EPISODES.
      *
-     * durationNs runs from the started event to the resolved event; count is
+     * durationNs runs from the started event to the resolved event; occurrences is
      * the repeats, as counted by Metric::FRAMES_REPEATED. presentationTimeNs is
      * that of the frame repeated on the started event and of the new frame on
      * the resolved event.
@@ -73,7 +73,7 @@ enum Episode {
      * onVideoResumed() callbacks are still raised, at the start and the end of
      * the episode; they carry no values.
      *
-     * durationNs runs from the started event to the resolved event; count is
+     * durationNs runs from the started event to the resolved event; occurrences is
      * not used and is 0. presentationTimeNs is that of the first frame due and
      * missing on the started event and of the frame that ended the underflow on
      * the resolved event.

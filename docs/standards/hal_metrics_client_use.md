@@ -28,8 +28,8 @@ sequenceDiagram
 | Two components latch in two calls. | A figure combining decoder and sink values is approximate by the gap between their `timestampNs`. |
 | A counter lower than in the client's earlier snapshot means the service restarted. | Take the later snapshot as the new baseline and treat the interval as lost. |
 | `timestampNs` and episode times are `CLOCK_MONOTONIC_RAW`. | To stamp a report with wall-clock time, read `CLOCK_REALTIME` and `CLOCK_MONOTONIC_RAW` together and apply their offset. |
-| Episodes are raised once when they start and once when they end; nothing is raised per frame. | Per-occurrence detail is the episode's `count`, the first and last `presentationTimeNs`, and the counters. |
-| Each episode event carries `metrics`, a snapshot latched at the event. | The state at the event needs no second read. |
+| Episodes are raised once when they start and once when they end; nothing is raised per frame. | Per-occurrence detail is the episode's `occurrences`, the first and last `presentationTimeNs`, and the counters. |
+| Each episode event carries `episodeCount`, the number of episodes of that id started so far; the resolved event repeats its started event's value. It carries no metric values. | Pair a resolved event with its started event by `id` and `episodeCount`. Where the counters at the event matter, call `getMetrics()` on the event; the values are latched a little after it. |
 | Mandatory members are served by every product; optional ones only where `getCapabilities()` lists them. | Check `supportedMetrics` and `supportedEpisodes` once per resource instance before relying on an optional figure. |
 
 ## Basic figures
@@ -39,7 +39,7 @@ sequenceDiagram
 | A figure for a session or an interval | Read a snapshot at its start and at its end, with one `getMetrics()` call each, and subtract. |
 | A rate | Divide the difference of a counter by the difference of the two `timestampNs`. |
 | A ratio of two counters | Ask for both in the same `getMetrics()` call, then divide the differences. |
-| The state at an event | Read `metrics` in the episode event. |
+| The state at an event | Call `getMetrics()` on the episode event; its `timestampNs` shows how long after the event's `timestampNs` the values were latched. |
 | A mean episode length | Divide the difference of an `_DURATION_NS` counter by the difference of its `_EPISODES` counter. |
 
 ## Polled playback quality
@@ -64,12 +64,12 @@ A consumer that receives one report per quality event is fed from the episode ev
 
 | Report | Episode | Fields |
 |---|---|---|
-| Video or audio frames dropped | Decoder or sink `FRAME_DROP`, resolved | `count` frames; `presentationTimeNs` of the first dropped frame from the started event and of the last from the resolved event. |
-| Decode errors | Decoder `DECODE_ERROR`, resolved | `count` errors. Each error's code arrives separately through `onDecodeError()`. |
-| Video frames repeated | Video sink `FRAME_REPEAT`, resolved | `count` repeated presentations. |
-| Audio gap | Audio sink `GAP`, resolved | `count` frame periods of silence, `durationNs`. |
+| Video or audio frames dropped | Decoder or sink `FRAME_DROP`, resolved | `occurrences` frames; `presentationTimeNs` of the first dropped frame from the started event and of the last from the resolved event. |
+| Decode errors | Decoder `DECODE_ERROR`, resolved | `occurrences` errors. Each error's code arrives separately through `onDecodeError()`. |
+| Video frames repeated | Video sink `FRAME_REPEAT`, resolved | `occurrences` repeated presentations. |
+| Audio gap | Audio sink `GAP`, resolved | `occurrences` frame periods of silence, `durationNs`. |
 
-A consumer that needs one report per frame reports the episode as one report carrying `count`, stamped with the first presentation time. Where it needs a report as soon as the first frame is lost, it reports on the started event and the remainder on the resolved event.
+A consumer that needs one report per frame reports the episode as one report carrying `occurrences`, stamped with the first presentation time. Where it needs a report as soon as the first frame is lost, it reports on the started event and the remainder on the resolved event.
 
 Publish from the resolved event alone; it carries everything the report needs. Every started event is followed by a resolved event: an episode still open at `flush()` or `stop()` ends there.
 

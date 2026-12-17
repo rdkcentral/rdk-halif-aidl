@@ -21,11 +21,11 @@ package com.rdk.hal.audiodecoder.metrics;
 /**
  * @brief Metrics served by the audio decoder.
  *
- * Each member is one figure, read through IAudioDecoder.getMetrics() or
- * getMetric(). A counter starts at zero when the service initialises and only
- * rises: open(), close(), flush(), start() and stop() do not reset it, so a
- * client takes the difference of two snapshots for a session or an interval. A
- * gauge is the level at the instant of the read.
+ * Each member is one figure, read through IAudioDecoder.getMetrics(). A counter
+ * starts at zero when the service initialises and only rises: open(), close(),
+ * flush(), start() and stop() do not reset it, so a client takes the difference
+ * of two snapshots for a session or an interval. A gauge is the level at the
+ * instant of the read.
  *
  * Each resource instance keeps its own figures: a counter covers that
  * instance only, across every session opened on it.

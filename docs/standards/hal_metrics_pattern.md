@@ -12,11 +12,11 @@ sequenceDiagram
     Note over H: first late frame dropped
     H-)C: onMetricEpisodeStarted(FRAME_DROP)
     Note over H: more drops: counted, no event
-    C->>H: getMetric(FRAMES_DROPPED)
-    H-->>C: value
+    C->>H: getMetrics([FRAMES_DROPPED])
+    H-->>C: MetricSnapshot {timestampNs, values[]}
     Note over H: 1 second with no drop
     H-)C: onMetricEpisodeResolved(FRAME_DROP)
-    Note over C: carries durationNs, count
+    Note over C: carries episodeCount, durationNs, occurrences
 ```
 
 ## Rules
@@ -29,27 +29,28 @@ sequenceDiagram
 | M4 | A metric is a counter or a gauge. A counter starts at zero when the service initialises and only rises; no call resets it. Each resource instance keeps its own figures, across every session opened on it. A gauge is the level at the instant of the read. |
 | M5 | `getMetrics(in Metric[] metrics)` returns a `MetricSnapshot`. The service latches `timestampNs` (`CLOCK_MONOTONIC_RAW`, nanoseconds) and every value at one instant, at the start of the read, before copying any out. An empty array asks for every supported metric. |
 | M6 | Each `MetricValue` carries its `Metric` id. A metric that is not supported, or has no value at present, has no entry in the snapshot; there is no sentinel value and no status field. |
-| M7 | `getMetric(in Metric metric)` returns one value. It throws `EX_UNSUPPORTED_OPERATION` for a metric the product does not support and `EX_ILLEGAL_STATE` for one that has no value at present. |
-| M8 | Both accessors are callable in any state. |
+| M7 | `getMetrics()` is the only accessor. There is no single-value accessor: it would return no latch time, and one method keeps the surface a vendor implements small. To read one metric, pass an array of one. |
+| M8 | `getMetrics()` is callable in any state. |
 | M9 | The metrics a product serves are listed under `metrics.supported`, and the episodes it raises under `metrics.supportedEpisodes`, in the component's HAL Feature Profile; both apply to every resource instance. The interface's `Capabilities` parcelable, from `getCapabilities()`, carries the same two lists at run time as `supportedMetrics` and `supportedEpisodes`. A component with no `Capabilities` adds one. Each member is mandatory or optional, as its Doxygen states: every product lists every mandatory member, and adds the optional ones it serves. |
 | M10 | Events are episodes only. An episode is something with a start and an end; it is a member of the component's `Episode` enum (`@VintfStability`, `@Backing(type = "int")`, numbered from 0, append-only) and is reported once when it starts, by `onMetricEpisodeStarted()`, and once when it ends, by `onMetricEpisodeResolved()`. Nothing is raised per frame or per occurrence: those figures are read with `getMetrics()`. A new episode is a new enum member, never a new callback. |
-| M11 | `EpisodeStarted` carries the `Episode` id, `timestampNs` (the `CLOCK_MONOTONIC_RAW` time the service detected the event), `presentationTimeNs` (`-1` where the frame carried none) and `metrics`, a `MetricSnapshot` of every supported metric latched at `timestampNs`, so an event is a complete record and needs no second read. `EpisodeResolved` carries the same and adds `durationNs` and `count`. Each `Episode` member documents what its duration and count measure; a member with nothing to count reports 0. |
+| M11 | `EpisodeStarted` carries the `Episode` id, `timestampNs` (the `CLOCK_MONOTONIC_RAW` time the service detected the event) and `episodeCount`: the episodes of that id started on the resource instance since the service initialised, this one included. `EpisodeResolved` carries the same three, with the `episodeCount` of its started event, and adds `durationNs` and `occurrences`. Each `Episode` member documents what its duration and occurrences measure; a member with nothing to count reports 0. A component whose data carries presentation time, such as a decoder or a sink, adds `presentationTimeNs` (`-1` where the frame carried none) to both; a component with none, such as the audio mixer or an input port, leaves it out. Events carry no metric values: a client that wants them calls `getMetrics()`, as for an episode raised by any other means, so there is one way to read a value. |
 | M12 | An episode whose occurrences are separate in time, such as dropped frames or decode errors, starts at the first occurrence when none is open and ends when 1 second has passed without another. Its duration runs from the first occurrence to the last. An episode still open at `flush()` or `stop()` ends there. |
 | M13 | A figure is counted where it is experienced. Where a decoder and a sink could both report something, the component whose figure describes what the audience saw or heard serves it, and the other does not duplicate it. |
 | M14 | Deliberate behaviour is excluded: frames discarded by a flush, a seek, a reconfiguration, a stop, end of stream or pacing are not drops, and repeats made by frame rate conversion are not freezes. |
 | M15 | Metrics from two components are two reads, latched separately. Document any pairing a client is likely to make as approximate. |
+| M16 | A component that keeps the same figure for several sources inside one interface, such as the audio mixer's inputs, names the source. `MetricValue` and both episode parcelables add the source's index (for the mixer, `inputIndex`, the index into its `Capabilities.inputs`), and `getMetrics()` returns one entry per supported metric for each source. A source's figures are kept from the service initialising, whatever is attached to it. A component with one source per interface instance, such as an input port, needs no index. |
 
 ## Files
 
 | File | Content |
 |---|---|
 | `metrics/Metric.aidl` | The enum. |
-| `metrics/MetricValue.aidl` | `{ Metric id; long value; }` |
+| `metrics/MetricValue.aidl` | `{ Metric id; long value; }`, with the source index of rule M16 where the component has several sources. |
 | `metrics/MetricSnapshot.aidl` | `{ long timestampNs; MetricValue[] values; }` |
 | `metrics/Episode.aidl` | The enum of episodes. Omitted, with the two files below, by a component that has none. |
-| `metrics/EpisodeStarted.aidl` | `{ Episode id; long timestampNs; long presentationTimeNs; MetricSnapshot metrics; }` |
-| `metrics/EpisodeResolved.aidl` | `{ Episode id; long timestampNs; long presentationTimeNs; long durationNs; long count; MetricSnapshot metrics; }` |
-| `I<Component>.aidl` | `getMetrics()` and `getMetric()`, appended after the existing methods. |
+| `metrics/EpisodeStarted.aidl` | `{ Episode id; long timestampNs; long episodeCount; long presentationTimeNs; }`, without `presentationTimeNs` where rule M11 leaves it out. |
+| `metrics/EpisodeResolved.aidl` | `{ Episode id; long timestampNs; long episodeCount; long presentationTimeNs; long durationNs; long occurrences; }`, without `presentationTimeNs` where rule M11 leaves it out. |
+| `I<Component>.aidl` | `getMetrics()`, appended after the existing methods. |
 | `I<Component>EventListener.aidl` | `onMetricEpisodeStarted()` and `onMetricEpisodeResolved()`, appended after the existing methods. |
 | `Capabilities.aidl` | `Metric[] supportedMetrics` and `Episode[] supportedEpisodes`, appended. |
 | `hfp-<component>.yaml` | A `metrics:` section with `supported` and `supportedEpisodes`. |
@@ -100,10 +101,10 @@ Every `Metric` member carries the same six paragraphs, in this order. A reader m
 - [ ] Every `Metric` and `Episode` member states `Support: mandatory.` or `Support: optional.`, and the component document's tables show the same.
 - [ ] Every member names its unit; every time value is in nanoseconds and its name ends `_NS`.
 - [ ] No member has a sentinel value, and `MetricValue` has no status field.
-- [ ] `getMetrics()` and `getMetric()` are the last methods of the main interface, with the exceptions of rule M7.
+- [ ] `getMetrics()` is the last method of the main interface, and there is no `getMetric()`.
 - [ ] Every event is a member of `Episode`, raised once at its start and once at its end; nothing is raised per occurrence.
-- [ ] Every `Episode` member documents when it starts, when it ends and what `durationNs`, `count` and `presentationTimeNs` hold.
-- [ ] Both episode parcelables carry `metrics`, latched at the event's `timestampNs`.
+- [ ] Every `Episode` member documents when it starts, when it ends and what `durationNs`, `occurrences` and, where present, `presentationTimeNs` hold.
+- [ ] Both episode parcelables carry `episodeCount` and no metric values, and carry `presentationTimeNs` only if the component's data has presentation time.
 - [ ] `interface.yaml` lists `com/rdk/hal/<component>/metrics/*.aidl` under `srcs`.
 - [ ] `onMetricEpisodeStarted()` and `onMetricEpisodeResolved()` are appended to the event listener; no existing method or callback is changed or removed.
 - [ ] `metrics.supported` and `metrics.supportedEpisodes` in `hfp-<component>.yaml` list members of the enums by name, each followed by `# mandatory` or `# optional` as its Doxygen states.

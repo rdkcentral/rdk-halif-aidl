@@ -19,7 +19,6 @@
 package com.rdk.hal.videodecoder.metrics;
 
 import com.rdk.hal.videodecoder.metrics.Episode;
-import com.rdk.hal.videodecoder.metrics.MetricSnapshot;
 
 /**
  * @brief An episode has started. Carried by onMetricEpisodeStarted().
@@ -38,15 +37,15 @@ parcelable EpisodeStarted {
     long timestampNs;
 
     /**
+     * Episodes of this id started on this resource instance since the service
+     * initialised, this one included. It rises by one at each started event,
+     * and the resolved event carries the same value as its started event.
+     */
+    long episodeCount;
+
+    /**
      * Presentation time, in nanoseconds, of the frame concerned, as defined on
      * the Episode member, or -1 where the frame carried none.
      */
     long presentationTimeNs;
-
-    /**
-     * Every metric the product supports, latched at timestampNs: the values
-     * getMetrics() with an empty array would have returned at that instant, so
-     * the event needs no second read.
-     */
-    MetricSnapshot metrics;
 }

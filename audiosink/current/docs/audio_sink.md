@@ -46,7 +46,7 @@ The interaction between the RDK GStreamer Audio Sink element and the Audio Sink 
 | **HAL.AUDIOSINK.4** | The default reference level for an audio sink session shall be -31dB. ||
 | **HAL.AUDIOSINK.5** | If a client process exits, the Audio Sink server shall automatically stop and close any Audio Sink instance controlled by that client. ||
 | **HAL.AUDIOSINK.6** | Shall run a session with no mixer input routed, consuming queued frames and freeing their buffers against the attached AV Clock while producing no audio. | The routing is owned by the Audio Mixer and may be set or cleared at any point in the session, including while the sink is `STARTED`. |
-| **HAL.AUDIOSINK.7** | Shall serve every metric listed under `metrics.supported` in the HAL Feature Profile through `getMetrics()` and `getMetric()`, in any state, counting from service initialisation. The list includes every metric marked mandatory. | See [metrics](#metrics). |
+| **HAL.AUDIOSINK.7** | Shall serve every metric listed under `metrics.supported` in the HAL Feature Profile through `getMetrics()`, in any state, counting from service initialisation. The list includes every metric marked mandatory. | See [metrics](#metrics). |
 | **HAL.AUDIOSINK.8** | Shall raise `onMetricEpisodeStarted()` when an episode of a supported metric starts and `onMetricEpisodeResolved()` when it ends, for every episode listed under `metrics.supportedEpisodes`, which includes every episode marked mandatory. | See [metrics](#metrics). |
 | **HAL.AUDIOSINK.9** | Shall report audio it fails to render with `onRenderError()`, separately from `queueAudioFrame()` returning false for a full queue. | Lets middleware tell a render failure from back-pressure. |
 | **HAL.AUDIOSINK.10** | Shall notify the client with `onAudioUnderflow()` when the frame queue is empty at the presentation time of the next frame on the attached AV Clock. | Not raised before the first frame of a session, after a flush, while paused or after end of stream. |
@@ -256,7 +256,7 @@ For audio decoded by the Audio Decoder, the middleware forwards each decoded fra
 
 ## Metrics
 
-`IAudioSink.getMetrics()` returns the metrics asked for, latched at one instant with a `CLOCK_MONOTONIC_RAW` timestamp; `getMetric()` returns one. Both are callable in any state. Counters count from service initialisation and are never reset, so a session or interval figure is the difference of two snapshots. The rules common to every component are in the [HAL Metrics Pattern](../standards/hal_metrics_pattern.md); what each metric measures, excludes and is used for is in the Doxygen of `Metric.aidl`. The product lists what it supports under `metrics.supported` and `metrics.supportedEpisodes` in the HAL Feature Profile, and `getCapabilities()` reports the same lists at run time in `Capabilities`.
+`IAudioSink.getMetrics()` returns the metrics asked for, latched at one instant with a `CLOCK_MONOTONIC_RAW` timestamp, and is callable in any state. Counters count from service initialisation and are never reset, so a session or interval figure is the difference of two snapshots. The rules common to every component are in the [HAL Metrics Pattern](../standards/hal_metrics_pattern.md); what each metric measures, excludes and is used for is in the Doxygen of `Metric.aidl`. The product lists what it supports under `metrics.supported` and `metrics.supportedEpisodes` in the HAL Feature Profile, and `getCapabilities()` reports the same lists at run time in `Capabilities`.
 
 | Metric | Unit | Kind | Support | Meaning |
 |---|---|---|---|---|
@@ -270,7 +270,7 @@ For audio decoded by the Audio Decoder, the middleware forwards each decoded fra
 | `RENDER_LATENCY_NS` | nanoseconds | gauge | optional | Latency from leaving the sink queue to leaving the device. |
 | `QUEUE_DEPTH_NS` | nanoseconds | gauge | optional | Audio queued in the sink and not yet played, as time. |
 
-Events are episodes only: nothing is raised per frame. `IAudioSinkEventListener.onMetricEpisodeStarted()` is raised once when an episode starts and `onMetricEpisodeResolved()` once when it ends, each naming the `Episode`. The resolved event carries the episode's `durationNs` and `count`. Both events carry `metrics`, a `MetricSnapshot` of every supported metric latched at the event, so no second read is needed. A product raises an episode where it supports the metric shown.
+Events are episodes only: nothing is raised per frame. `IAudioSinkEventListener.onMetricEpisodeStarted()` is raised once when an episode starts and `onMetricEpisodeResolved()` once when it ends, each naming the `Episode`. Both events carry `episodeCount`, the number of episodes of that id started since the service initialised, so a client can pair a resolved event with its started event and see how often the episode recurs. The resolved event adds the episode's `durationNs` and `occurrences`. The events carry no metric values; a client that wants them calls `getMetrics()`. A product raises an episode where it supports the metric shown.
 
 | Episode | Support | Starts and ends | Metric |
 |---|---|---|---|

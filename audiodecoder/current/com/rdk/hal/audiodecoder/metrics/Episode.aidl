@@ -40,7 +40,7 @@ enum Episode {
      * the first dropped frame when no such episode is open and ends when 1
      * second has passed without another.
      *
-     * durationNs runs from the first dropped frame to the last; count is the
+     * durationNs runs from the first dropped frame to the last; occurrences is the
      * frames dropped. presentationTimeNs is that of the first dropped frame on
      * the started event and of the last on the resolved event.
      *
@@ -56,7 +56,7 @@ enum Episode {
      * passed without another. Each error is still reported, with its error
      * code, by onDecodeError().
      *
-     * durationNs runs from the first error to the last; count is the errors
+     * durationNs runs from the first error to the last; occurrences is the errors
      * raised. presentationTimeNs is that of the frame being decoded at the
      * first error on the started event and at the last on the resolved event.
      *
