@@ -22,8 +22,6 @@ import com.rdk.hal.videodecoder.Codec;
 import com.rdk.hal.videodecoder.IVideoDecoderController;
 import com.rdk.hal.videodecoder.IVideoDecoderControllerListener;
 import com.rdk.hal.videodecoder.IVideoDecoderEventListener;
-import com.rdk.hal.videodecoder.Metric;
-import com.rdk.hal.videodecoder.MetricSnapshot;
 import com.rdk.hal.videodecoder.OperationalMode;
 import com.rdk.hal.videodecoder.Property;
 import com.rdk.hal.videodecoder.PropertyKVPair;

@@ -23,8 +23,6 @@ import com.rdk.hal.audiodecoder.Codec;
 import com.rdk.hal.audiodecoder.IAudioDecoderController;
 import com.rdk.hal.audiodecoder.IAudioDecoderControllerListener;
 import com.rdk.hal.audiodecoder.IAudioDecoderEventListener;
-import com.rdk.hal.audiodecoder.Metric;
-import com.rdk.hal.audiodecoder.MetricSnapshot;
 import com.rdk.hal.audiodecoder.OperationalMode;
 import com.rdk.hal.audiodecoder.Property;
 import com.rdk.hal.audiodecoder.PropertyValue;
