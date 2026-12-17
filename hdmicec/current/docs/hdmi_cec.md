@@ -227,6 +227,8 @@ sequenceDiagram
 | `DIRECTED_MESSAGES_ACKED` | messages | counter | optional | Directed messages acknowledged. |
 | `BROADCAST_MESSAGES_ACKED` | messages | counter | optional | Broadcast messages not rejected. |
 | `ARBITRATION_FAILURES` | attempts | counter | optional | Bus arbitrations lost. |
+| `DIRECTED_MESSAGES_RECEIVED` | messages | counter | optional | Directed messages received. |
+| `BROADCAST_MESSAGES_RECEIVED` | messages | counter | optional | Broadcast messages received. |
 
 The `METRIC_*` properties that these metrics replace are deprecated and remain readable.
 
