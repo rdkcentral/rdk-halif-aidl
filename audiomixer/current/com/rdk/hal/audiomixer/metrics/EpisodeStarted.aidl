@@ -19,7 +19,6 @@
 package com.rdk.hal.audiomixer.metrics;
 
 import com.rdk.hal.audiomixer.metrics.Episode;
-import com.rdk.hal.audiomixer.metrics.MetricSnapshot;
 
 /**
  * @brief An episode has started. Carried by onMetricEpisodeStarted().
@@ -32,21 +31,22 @@ parcelable EpisodeStarted {
     Episode id;
 
     /**
+     * The mixer input, an index into Capabilities.inputs, for an INPUT_*
+     * episode; -1 for an output-port episode.
+     */
+    int inputIndex;
+
+    /**
      * CLOCK_MONOTONIC_RAW time, in nanoseconds, at which the service detected
      * the start of the episode.
      */
     long timestampNs;
 
     /**
-     * Presentation time, in nanoseconds, of the frame concerned, as defined on
-     * the Episode member, or -1 where there is none.
+     * Episodes of this id started since the service initialised, this one
+     * included, counted per output port or per mixer input as the Episode
+     * member says. It rises by one at each started event, and the resolved
+     * event carries the same value as its started event.
      */
-    long presentationTimeNs;
-
-    /**
-     * Every metric the product supports, latched at timestampNs: the values
-     * getMetrics() with an empty array would have returned at that instant, so
-     * the event needs no second read.
-     */
-    MetricSnapshot metrics;
+    long episodeCount;
 }

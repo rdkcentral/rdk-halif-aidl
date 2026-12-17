@@ -26,9 +26,9 @@ import com.rdk.hal.hdmicec.metrics.Metric;
 @VintfStability
 parcelable Capabilities {
     /**
-     * The metrics this resource instance serves through getMetrics(), as
-     * listed under metrics.supported in the HAL Feature Profile. getMetric()
-     * throws EX_UNSUPPORTED_OPERATION for any other member.
+     * The metrics this resource instance serves through getMetrics(), as listed
+     * under metrics.supported in the HAL Feature Profile. getMetrics() leaves
+     * any other member out of its snapshot.
      */
     Metric[] supportedMetrics;
 }

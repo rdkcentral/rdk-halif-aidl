@@ -32,4 +32,12 @@ parcelable MetricValue {
 
     /** The value, in the unit documented on the Metric member. */
     long value;
+
+    /**
+     * The mixer input this value belongs to, an index into
+     * Capabilities.inputs, for an INPUT_* member read with
+     * IAudioMixer.getMetrics(); -1 for a member read with
+     * IAudioOutputPort.getMetrics().
+     */
+    int inputIndex;
 }

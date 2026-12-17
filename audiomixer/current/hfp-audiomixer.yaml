@@ -33,9 +33,16 @@ audiomixer:
       - UNDERFLOW_EPISODES     # mandatory
       - UNDERFLOW_DURATION_NS  # mandatory
       - OVERFLOWS              # optional
+      - OVERFLOW_EPISODES      # optional
+      - INPUT_UNDERFLOW_EPISODES     # mandatory
+      - INPUT_UNDERFLOW_DURATION_NS  # mandatory
+      - INPUT_OVERFLOWS              # optional
+      - INPUT_OVERFLOW_EPISODES      # optional
     supportedEpisodes:
-      - UNDERFLOW  # mandatory
-      - OVERFLOW   # optional
+      - UNDERFLOW        # mandatory
+      - OVERFLOW         # optional
+      - INPUT_UNDERFLOW  # mandatory
+      - INPUT_OVERFLOW   # optional
   resources:
     - id: 0  # Mixer instance 0 (secure)
       supportsSecure: true

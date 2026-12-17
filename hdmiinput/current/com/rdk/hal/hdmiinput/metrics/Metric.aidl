@@ -21,10 +21,9 @@ package com.rdk.hal.hdmiinput.metrics;
 /**
  * @brief Metrics served by the HDMI input port.
  *
- * Read with IHDMIInput.getMetrics() or getMetric(). Values are append-
- * only: a member is never renumbered or reused. Each counter starts at
- * zero when the service initialises, only rises, and is kept per resource
- * instance.
+ * Read with IHDMIInput.getMetrics(). Values are append-only: a member is never
+ * renumbered or reused. Each counter starts at zero when the service
+ * initialises, only rises, and is kept per resource instance.
  */
 @VintfStability
 @Backing(type = "int")
