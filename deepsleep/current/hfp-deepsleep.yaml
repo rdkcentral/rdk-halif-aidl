@@ -24,6 +24,17 @@
 
 deepsleep:                      # Component object begins
     interfaceVersion: current
+
+    # Metrics this product serves through IDeepSleep.getMetrics();
+    # getCapabilities() reports the same list in Capabilities. Every metric
+    # is mandatory, so every product lists them all.
+    metrics:
+        supported:
+            - ENTRY_REQUESTS          # mandatory
+            - ENTRIES_REFUSED         # mandatory
+            - ENTRIES_ABANDONED       # mandatory
+            - RESUMES                 # mandatory
+            - DEEP_SLEEP_DURATION_NS  # mandatory
     supportedTriggers:
         - RCU_IR
         - RCU_BT

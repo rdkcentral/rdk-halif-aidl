@@ -18,6 +18,7 @@
  */
 package com.rdk.hal.deepsleep;
 import com.rdk.hal.deepsleep.WakeUpTrigger;
+import com.rdk.hal.deepsleep.metrics.Metric;
 
 /**
  *  @brief     Deep sleep capabilities definition.
@@ -41,4 +42,11 @@ parcelable Capabilities {
      * This is a subset of the supportedTriggers[].
      */
     WakeUpTrigger[] preconfiguredTriggers;
+
+    /**
+     * The metrics this service serves through IDeepSleep.getMetrics(), as
+     * listed under metrics.supported in the HAL Feature Profile.
+     * getMetrics() leaves any other member out of its snapshot.
+     */
+    Metric[] supportedMetrics;
 }

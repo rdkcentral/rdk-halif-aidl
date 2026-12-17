@@ -2,6 +2,7 @@ aidl_interface:
   name: deepsleep
   srcs:
     - com/rdk/hal/deepsleep/*.aidl
+    - com/rdk/hal/deepsleep/metrics/*.aidl
   imports: []
   stability: vintf
   layout: module-local
