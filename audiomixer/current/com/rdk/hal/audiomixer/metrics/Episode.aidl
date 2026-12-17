@@ -73,7 +73,7 @@ enum Episode {
      * durationNs runs from the first overflow to the last; occurrences
      * is the overflows.
      *
-     * Support: optional.
+     * Support: mandatory.
      */
     OVERFLOW = 1,
 
@@ -104,7 +104,7 @@ enum Episode {
      * durationNs runs from the first overflow to the last; occurrences
      * is the overflows.
      *
-     * Support: optional.
+     * Support: mandatory.
      */
     INPUT_OVERFLOW = 3,
 }

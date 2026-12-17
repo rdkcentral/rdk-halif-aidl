@@ -44,7 +44,7 @@ enum Metric {
      * How to use: difference two snapshots; compare with
      * DIRECTED_MESSAGES_ACKED for the delivery ratio.
      *
-     * Unit: messages. Kind: counter. Support: optional.
+     * Unit: messages. Kind: counter. Support: mandatory.
      */
     DIRECTED_MESSAGES_SENT = 0,
 
@@ -64,7 +64,7 @@ enum Metric {
      * How to use: difference two snapshots; compare with
      * BROADCAST_MESSAGES_ACKED for the delivery ratio.
      *
-     * Unit: messages. Kind: counter. Support: optional.
+     * Unit: messages. Kind: counter. Support: mandatory.
      */
     BROADCAST_MESSAGES_SENT = 1,
 
@@ -81,7 +81,7 @@ enum Metric {
      * How to use: delivery ratio = delta DIRECTED_MESSAGES_ACKED /
      * delta DIRECTED_MESSAGES_SENT between two snapshots.
      *
-     * Unit: messages. Kind: counter. Support: optional.
+     * Unit: messages. Kind: counter. Support: mandatory.
      */
     DIRECTED_MESSAGES_ACKED = 2,
 
@@ -99,7 +99,7 @@ enum Metric {
      * How to use: delivery ratio = delta BROADCAST_MESSAGES_ACKED /
      * delta BROADCAST_MESSAGES_SENT between two snapshots.
      *
-     * Unit: messages. Kind: counter. Support: optional.
+     * Unit: messages. Kind: counter. Support: mandatory.
      */
     BROADCAST_MESSAGES_ACKED = 3,
 
@@ -111,14 +111,20 @@ enum Metric {
      * included.
      *
      * Excludes: attempts that won arbitration and then failed for
-     * another reason.
+     * another reason, and in particular messages that were sent but not
+     * acknowledged. A NACK is not an arbitration loss: a polling message
+     * to an unallocated logical address is NACKed in normal operation.
      *
-     * Used for: measuring contention on the CEC bus.
+     * Used for: measuring contention on the CEC bus. A count that keeps
+     * rising, or rises faster than usual, points at a device holding the
+     * bus or at a hardware fault in the CEC line, its cable or its
+     * grounding. Android reports the same condition per message as
+     * SendMessageResult::BUSY.
      *
      * How to use: difference two snapshots and divide by the
      * difference in timestampNs for failures per unit time.
      *
-     * Unit: attempts. Kind: counter. Support: optional.
+     * Unit: attempts. Kind: counter. Support: mandatory.
      */
     ARBITRATION_FAILURES = 4,
 
@@ -137,7 +143,7 @@ enum Metric {
      *
      * How to use: difference two snapshots.
      *
-     * Unit: messages. Kind: counter. Support: optional.
+     * Unit: messages. Kind: counter. Support: mandatory.
      */
     DIRECTED_MESSAGES_RECEIVED = 5,
 
@@ -155,7 +161,7 @@ enum Metric {
      *
      * How to use: difference two snapshots.
      *
-     * Unit: messages. Kind: counter. Support: optional.
+     * Unit: messages. Kind: counter. Support: mandatory.
      */
     BROADCAST_MESSAGES_RECEIVED = 6,
 }

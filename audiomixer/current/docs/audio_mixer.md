@@ -517,21 +517,21 @@ The mixer keeps figures in two places, as Android does for its mixer (per track)
 |---|---|---|---|---|---|
 | `UNDERFLOW_EPISODES` | output port | episodes | counter | mandatory | Underflows started at the output port. |
 | `UNDERFLOW_DURATION_NS` | output port | nanoseconds | counter | mandatory | Total time spent in underflow at the output port. |
-| `OVERFLOWS` | output port | overflows | counter | optional | Writes refused for lack of buffer space at the output port. |
-| `OVERFLOW_EPISODES` | output port | episodes | counter | optional | Overflow episodes started at the output port. |
+| `OVERFLOWS` | output port | overflows | counter | mandatory | Writes refused for lack of buffer space at the output port. |
+| `OVERFLOW_EPISODES` | output port | episodes | counter | mandatory | Overflow episodes started at the output port. |
 | `INPUT_UNDERFLOW_EPISODES` | mixer, per input | episodes | counter | mandatory | Underflows started at a mixer input. |
 | `INPUT_UNDERFLOW_DURATION_NS` | mixer, per input | nanoseconds | counter | mandatory | Total time spent in underflow at a mixer input. |
-| `INPUT_OVERFLOWS` | mixer, per input | overflows | counter | optional | Writes refused for lack of buffer space at a mixer input. |
-| `INPUT_OVERFLOW_EPISODES` | mixer, per input | episodes | counter | optional | Overflow episodes started at a mixer input. |
+| `INPUT_OVERFLOWS` | mixer, per input | overflows | counter | mandatory | Writes refused for lack of buffer space at a mixer input. |
+| `INPUT_OVERFLOW_EPISODES` | mixer, per input | episodes | counter | mandatory | Overflow episodes started at a mixer input. |
 
 Events are episodes only: nothing is raised per occurrence. Input episodes are raised on `IAudioMixerEventListener` and output-port episodes on `IAudioOutputPortListener`, each by `onMetricEpisodeStarted()` once when the episode starts and `onMetricEpisodeResolved()` once when it ends. Both events carry the `Episode`, the `inputIndex` (`-1` for an output port) and `episodeCount`, the number of episodes of that id started so far, so a resolved event pairs with its started event. The resolved event adds `durationNs` and `occurrences`. The mixer carries no presentation time, so the events have no `presentationTimeNs`, and they carry no metric values: a client that wants them calls `getMetrics()`.
 
 | Episode | Raised on | Support | Starts and ends |
 |---|---|---|---|
 | `UNDERFLOW` | output port | mandatory | Starts when the consumer of the output port needs audio and finds none, and ends when audio flows to it again. Each episode adds one to `UNDERFLOW_EPISODES`. |
-| `OVERFLOW` | output port | optional | Covers overflows counted by `OVERFLOWS`. Starts at the first overflow when no such episode is open and ends when 1 second has passed without another. |
+| `OVERFLOW` | output port | mandatory | Covers overflows counted by `OVERFLOWS`. Starts at the first overflow when no such episode is open and ends when 1 second has passed without another. |
 | `INPUT_UNDERFLOW` | mixer | mandatory | Starts when the mixer needs audio from a playing input and finds none queued, and ends when audio is queued again. Each episode adds one to `INPUT_UNDERFLOW_EPISODES` for that input. |
-| `INPUT_OVERFLOW` | mixer | optional | Covers overflows counted by `INPUT_OVERFLOWS`. Starts at the first overflow when no such episode is open and ends when 1 second has passed without another. |
+| `INPUT_OVERFLOW` | mixer | mandatory | Covers overflows counted by `INPUT_OVERFLOWS`. Starts at the first overflow when no such episode is open and ends when 1 second has passed without another. |
 
 An input episode still open ends when the input's routing changes and when the mixer is stopped or flushed. An output-port episode still open ends when the port is disabled and when the mixer is stopped or flushed; closing the port's controller alone does not end it.
 

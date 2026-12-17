@@ -24,25 +24,26 @@
 audiomixer:
   interfaceVersion: current
 
-  # Metrics this product serves through IAudioOutputPort.getMetrics(), for every
-  # resource instance, and the episodes it raises; getCapabilities() reports
-  # the same lists in OutputPortCapabilities. Entries marked mandatory are listed by every
-  # product; optional ones only where the product serves them.
+  # Metrics this product serves, and the episodes it raises: the output-port
+  # members through IAudioOutputPort.getMetrics() for every output port, the
+  # INPUT_* members through IAudioMixer.getMetrics() for every mixer input.
+  # OutputPortCapabilities and Capabilities report the same lists at run time.
+  # Every entry is mandatory, so every product lists them all.
   metrics:
     supported:
       - UNDERFLOW_EPISODES     # mandatory
       - UNDERFLOW_DURATION_NS  # mandatory
-      - OVERFLOWS              # optional
-      - OVERFLOW_EPISODES      # optional
+      - OVERFLOWS              # mandatory
+      - OVERFLOW_EPISODES      # mandatory
       - INPUT_UNDERFLOW_EPISODES     # mandatory
       - INPUT_UNDERFLOW_DURATION_NS  # mandatory
-      - INPUT_OVERFLOWS              # optional
-      - INPUT_OVERFLOW_EPISODES      # optional
+      - INPUT_OVERFLOWS              # mandatory
+      - INPUT_OVERFLOW_EPISODES      # mandatory
     supportedEpisodes:
       - UNDERFLOW        # mandatory
-      - OVERFLOW         # optional
+      - OVERFLOW         # mandatory
       - INPUT_UNDERFLOW  # mandatory
-      - INPUT_OVERFLOW   # optional
+      - INPUT_OVERFLOW   # mandatory
   resources:
     - id: 0  # Mixer instance 0 (secure)
       supportsSecure: true

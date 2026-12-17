@@ -102,7 +102,7 @@ enum Metric {
      * OVERFLOW_EPISODES.
      *
      * Unit: overflows. Kind: counter. Served by: IAudioOutputPort.
-     * Support: optional.
+     * Support: mandatory.
      */
     OVERFLOWS = 2,
 
@@ -121,7 +121,7 @@ enum Metric {
      * OVERFLOW_EPISODES is the mean run length.
      *
      * Unit: episodes. Kind: counter. Served by: IAudioOutputPort.
-     * Support: optional.
+     * Support: mandatory.
      */
     OVERFLOW_EPISODES = 3,
 
@@ -183,7 +183,7 @@ enum Metric {
      * counted by INPUT_OVERFLOW_EPISODES.
      *
      * Unit: overflows. Kind: counter. Served by: IAudioMixer, per input.
-     * Support: optional.
+     * Support: mandatory.
      */
     INPUT_OVERFLOWS = 6,
 
@@ -201,7 +201,7 @@ enum Metric {
      * How to use: difference two snapshots for one inputIndex.
      *
      * Unit: episodes. Kind: counter. Served by: IAudioMixer, per input.
-     * Support: optional.
+     * Support: mandatory.
      */
     INPUT_OVERFLOW_EPISODES = 7,
 }
