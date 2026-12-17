@@ -41,6 +41,8 @@ hdmicec:                        # Component object begins
         - DIRECTED_MESSAGES_ACKED   # optional
         - BROADCAST_MESSAGES_ACKED  # optional
         - ARBITRATION_FAILURES      # optional
+        - DIRECTED_MESSAGES_RECEIVED   # optional
+        - BROADCAST_MESSAGES_RECEIVED  # optional
     MAX_LOGICAL_ADDRESSES: 2  # Property::MAX_LOGICAL_ADDRESSES
                               # The most logical addresses addLogicalAddresses() accepts in total.
                               # At least 2, enough for a device that takes two device types.

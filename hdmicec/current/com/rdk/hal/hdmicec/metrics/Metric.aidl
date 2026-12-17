@@ -21,9 +21,9 @@ package com.rdk.hal.hdmicec.metrics;
 /**
  * @brief Metrics served by the CEC service.
  *
- * Read with IHdmiCec.getMetrics() or getMetric(). Values are append-only:
- * a member is never renumbered or reused. Each counter starts at zero when
- * the service initialises, only rises, and is kept per resource instance.
+ * Read with IHdmiCec.getMetrics(). Values are append-only: a member is never
+ * renumbered or reused. Each counter starts at zero when the service
+ * initialises, only rises, and is kept per resource instance.
  */
 @VintfStability
 @Backing(type = "int")
@@ -121,4 +121,41 @@ enum Metric {
      * Unit: attempts. Kind: counter. Support: optional.
      */
     ARBITRATION_FAILURES = 4,
+
+    /**
+     * @brief Directed messages received.
+     *
+     * Measures: valid messages addressed to one of this device's logical
+     * addresses and delivered to the registered listener through
+     * onMessageReceived(), counted once per message.
+     *
+     * Excludes: broadcast messages (BROADCAST_MESSAGES_RECEIVED), messages
+     * to other logical addresses, and frames dropped as malformed.
+     *
+     * Used for: measuring CEC traffic sent to the device, and with
+     * DIRECTED_MESSAGES_SENT, whether a peer is answering.
+     *
+     * How to use: difference two snapshots.
+     *
+     * Unit: messages. Kind: counter. Support: optional.
+     */
+    DIRECTED_MESSAGES_RECEIVED = 5,
+
+    /**
+     * @brief Broadcast messages received.
+     *
+     * Measures: valid messages to the broadcast address delivered to the
+     * registered listener through onMessageReceived(), counted once per
+     * message.
+     *
+     * Excludes: directed messages (DIRECTED_MESSAGES_RECEIVED), messages
+     * this device sent, and frames dropped as malformed.
+     *
+     * Used for: measuring CEC traffic on the bus as seen by the device.
+     *
+     * How to use: difference two snapshots.
+     *
+     * Unit: messages. Kind: counter. Support: optional.
+     */
+    BROADCAST_MESSAGES_RECEIVED = 6,
 }
