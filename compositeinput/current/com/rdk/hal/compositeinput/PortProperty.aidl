@@ -79,8 +79,8 @@ enum PortProperty {
      *
      * @deprecated Deprecated since 2026-11-11. No typed replacement.
      * Reason: the typed metrics count changes of SignalStatus only
-     * (Metric::SIGNAL_LOCKS, SIGNAL_DROPS and UNSUPPORTED_SIGNALS); no
-     * source asks for lock timing.
+     * (Metric::SIGNAL_LOCKS, SIGNAL_DROPS and UNSUPPORTED_SIGNALS) and the
+     * time in use (STARTED_DURATION_NS); no source asks for lock timing.
      */
     METRIC_SIGNAL_LOCK_TIME = 1000,
 
@@ -108,10 +108,11 @@ enum PortProperty {
      * Access: Read-only.
      * Reset by ICompositeInputController.resetMetrics().
      *
-     * @deprecated Deprecated since 2026-11-11. No typed replacement.
-     * Reason: the typed metrics count changes of SignalStatus only
-     * (Metric::SIGNAL_LOCKS, SIGNAL_DROPS and UNSUPPORTED_SIGNALS); no
-     * source asks for uptime; a client measures it from onStateChanged().
+     * @deprecated Deprecated since 2026-11-11. Use
+     * Metric::STARTED_DURATION_NS through ICompositeInputPort.getMetrics().
+     * Reason: the metric is typed, latched with a timestamp and counts
+     * from service initialisation, where this property resets with
+     * resetMetrics().
      */
     METRIC_UPTIME = 1002,
 
@@ -142,8 +143,8 @@ enum PortProperty {
      *
      * @deprecated Deprecated since 2026-11-11. No typed replacement.
      * Reason: the typed metrics count changes of SignalStatus only
-     * (Metric::SIGNAL_LOCKS, SIGNAL_DROPS and UNSUPPORTED_SIGNALS); no
-     * source asks for lock timing.
+     * (Metric::SIGNAL_LOCKS, SIGNAL_DROPS and UNSUPPORTED_SIGNALS) and the
+     * time in use (STARTED_DURATION_NS); no source asks for lock timing.
      */
     METRIC_LAST_SIGNAL_LOCK_TIME = 1004,
 

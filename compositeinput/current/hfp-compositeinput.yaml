@@ -45,6 +45,7 @@ compositeinput:
       - SIGNAL_LOCKS         # mandatory
       - SIGNAL_DROPS         # mandatory
       - UNSUPPORTED_SIGNALS  # mandatory
+      - STARTED_DURATION_NS  # mandatory
   ports:
     - id: 0
       name: "Front Panel Composite"
