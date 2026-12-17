@@ -20,7 +20,6 @@ package com.rdk.hal.hdmiinput;
 import com.rdk.hal.hdmiinput.HDCPProtocolVersion;
 import com.rdk.hal.hdmiinput.HDMIVersion;
 import com.rdk.hal.hdmiinput.VIC;
-import com.rdk.hal.hdmiinput.metrics.Episode;
 import com.rdk.hal.hdmiinput.metrics.Metric;
 
 /**
@@ -103,11 +102,4 @@ parcelable Capabilities {
      * any other member out of its snapshot.
      */
     Metric[] supportedMetrics;
-
-    /**
-     * The episodes this resource instance raises through
-     * onMetricEpisodeStarted() and onMetricEpisodeResolved(), as listed under
-     * metrics.supportedEpisodes in the HAL Feature Profile. No other member is raised.
-     */
-    Episode[] supportedEpisodes;
 }

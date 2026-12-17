@@ -51,7 +51,6 @@ The `IHDMIInputManager` provides discovery of port IDs and exposes global `Platf
 | **HAL.HDMIINPUT.4** | CEC remains active even in CLOSED state                   | Required for hotplug detection        |
 | **HAL.HDMIINPUT.5** | HPD is unasserted until `STARTED` state                   | Avoid false negotiation before config |
 | **HAL.HDMIINPUT.6** | Shall serve every metric listed under `metrics.supported` in the HAL Feature Profile through `getMetrics()`, in any state, counting from service initialisation. The list includes every metric marked mandatory. | See [metrics](#metrics). |
-| **HAL.HDMIINPUT.7** | Shall raise `onMetricEpisodeStarted()` when an episode of a supported metric starts and `onMetricEpisodeResolved()` when it ends, for every episode listed under `metrics.supportedEpisodes`, which includes every episode marked mandatory. | See [metrics](#metrics). |
 
 ---
 
@@ -74,9 +73,6 @@ The `IHDMIInputManager` provides discovery of port IDs and exposes global `Platf
 | `metrics/Metric.aidl` | Enum list of the metrics the HDMI input port serves. |
 | `metrics/MetricValue.aidl` | Parcelable pairing a `Metric` with its value. |
 | `metrics/MetricSnapshot.aidl` | Parcelable holding metric values latched at one instant. |
-| `metrics/Episode.aidl` | Enum list of the episodes the HDMI input port reports. |
-| `metrics/EpisodeStarted.aidl` | Parcelable carried by `onMetricEpisodeStarted()`. |
-| `metrics/EpisodeResolved.aidl` | Parcelable carried by `onMetricEpisodeResolved()`. |
 
 ---
 
@@ -191,24 +187,17 @@ sequenceDiagram
 
 ## Metrics
 
-`IHDMIInput.getMetrics()` returns the metrics asked for, latched at one instant with a `CLOCK_MONOTONIC_RAW` timestamp, and is callable in any state. Counters count from service initialisation and are never reset, so a session or interval figure is the difference of two snapshots. The rules common to every component are in the [HAL Metrics Pattern](../standards/hal_metrics_pattern.md); what each metric measures, excludes and is used for is in the Doxygen of `Metric.aidl`. The product lists what it supports under `metrics.supported` and `metrics.supportedEpisodes` in the HAL Feature Profile, and `getCapabilities()` reports the same lists at run time in `Capabilities`.
+`IHDMIInput.getMetrics()` returns the metrics asked for, latched at one instant with a `CLOCK_MONOTONIC_RAW` timestamp, and is callable in any state. Counters count from service initialisation and are never reset, so a session or interval figure is the difference of two snapshots. The rules common to every component are in the [HAL Metrics Pattern](../standards/hal_metrics_pattern.md); what each metric measures, excludes and is used for is in the Doxygen of `Metric.aidl`. Every metric is mandatory. The product lists them under `metrics.supported` in the HAL Feature Profile, and `getCapabilities()` reports the same list at run time in `Capabilities`.
 
 | Metric | Unit | Kind | Support | Meaning |
 |---|---|---|---|---|
-| `PACKET_ERRORS` | packets | counter | optional | HDMI packet errors detected. |
 | `CONNECTS` | connections | counter | mandatory | Source devices connected, as reported by `onConnectionStateChanged(true)` while the port is open. |
 | `DISCONNECTS` | disconnections | counter | mandatory | Source devices disconnected, as reported by `onConnectionStateChanged(false)` while the port is open. |
 | `UNSTABLE_SIGNALS` | entries | counter | mandatory | Entries into `SignalState::UNSTABLE` while STARTED, leaving out the start-up before the first lock. |
 
-Connections, disconnections and unstable signals are counts only and raise no episodes: `IHDMIInputControllerListener` already reports each change as it happens.
+The metrics are counts only and the port raises no metric episodes: `IHDMIInputControllerListener` already reports each change as it happens.
 
-Events are episodes only: nothing is raised per occurrence. `IHDMIInputEventListener.onMetricEpisodeStarted()` is raised once when an episode starts and `onMetricEpisodeResolved()` once when it ends, each naming the `Episode`. Both events carry `episodeCount`, the number of episodes of that id started since the service initialised, so a resolved event pairs with its started event. The resolved event adds the episode's `durationNs` and `occurrences`. The port carries no presentation time, so the events have no `presentationTimeNs`, and they carry no metric values: a client that wants them calls `getMetrics()`.
-
-| Episode | Support | Starts and ends |
-|---|---|---|
-| `PACKET_ERROR` | optional | Covers errors counted by PACKET_ERRORS. The episode starts at the first packet error when no such episode is open and ends when 1 second has passed without another. |
-
-The `METRIC_*` properties that these metrics replace are deprecated and remain readable.
+The `METRIC_PACKET_ERRORS` property is deprecated with no typed replacement and remains readable: no requirement asks for packet error counts, and Android's HDMI input HAL has none.
 
 ## State Machine / Lifecycle
 
