@@ -279,7 +279,7 @@ Runtime status and telemetry metrics are unified as `PortProperty` enum keys, re
 
 ### Telemetry Metric Keys (1000+), deprecated
 
-These keys are deprecated and remain readable. `METRIC_SIGNAL_DROPS` and `METRIC_SIGNAL_LOCK_COUNT` are replaced by the [metrics](#metrics) `SIGNAL_DROPS` and `SIGNAL_LOCKS`; the lock-time and uptime keys have no replacement.
+These keys are deprecated and remain readable. `METRIC_SIGNAL_DROPS`, `METRIC_SIGNAL_LOCK_COUNT` and `METRIC_UPTIME` are replaced by the [metrics](#metrics) `SIGNAL_DROPS`, `SIGNAL_LOCKS` and `STARTED_DURATION_NS`; the lock-time keys have no replacement.
 
 | Key                            | Type | Access    | Description                                           |
 | ------------------------------ | ---- | --------- | ----------------------------------------------------- |
@@ -298,13 +298,14 @@ All `METRIC_*` keys are reset atomically by `ICompositeInputController.resetMetr
 
 `ICompositeInputPort.getMetrics()` returns the metrics asked for, latched at one instant with a `CLOCK_MONOTONIC_RAW` timestamp, and is callable in any state. Counters count from service initialisation and are never reset, so a session or interval figure is the difference of two snapshots. The rules common to every component are in the [HAL Metrics Pattern](../standards/hal_metrics_pattern.md); what each metric measures, excludes and is used for is in the Doxygen of `Metric.aidl`. The product lists what it supports under `metrics.supported` in the HAL Feature Profile, and `getCapabilities()` reports the same list at run time in `PortCapabilities`.
 
-Each metric counts one kind of change of the port's `SignalStatus` while the port is `STARTED`. `ICompositeInputControllerListener.onSignalStatusChanged()` already reports each change as it happens, so the port raises no metric episodes; the counters say how often each change has happened. Every metric is mandatory.
+The signal metrics each count one kind of change of the port's `SignalStatus` while the port is `STARTED`, and `STARTED_DURATION_NS` gives the time they were counted over. `ICompositeInputControllerListener.onSignalStatusChanged()` already reports each change as it happens, so the port raises no metric episodes; the counters say how often each change has happened. Every metric is mandatory.
 
 | Metric | Unit | Kind | Support | Counts |
 |---|---|---|---|---|
 | `SIGNAL_LOCKS` | locks | counter | mandatory | Changes into `STABLE` from any other status: the signal has been locked. |
 | `SIGNAL_DROPS` | drops | counter | mandatory | Changes from `STABLE` to any other status: the lock has been lost. |
 | `UNSUPPORTED_SIGNALS` | changes | counter | mandatory | Changes into `NOT_SUPPORTED`: a signal is present but its type is not supported or its timing is out of range. |
+| `STARTED_DURATION_NS` | nanoseconds | counter | mandatory | Total time the port has been STARTED, including the current session; the denominator for rates. |
 
 The `METRIC_*` properties these metrics replace are deprecated and remain readable.
 

@@ -21,11 +21,12 @@ package com.rdk.hal.compositeinput.metrics;
 /**
  * @brief Metrics served by the composite input port.
  *
- * Read with ICompositeInputPort.getMetrics(). Each member counts changes of
- * the port's SignalStatus, as reported by
+ * Read with ICompositeInputPort.getMetrics(). The signal counters count
+ * changes of the port's SignalStatus, as reported by
  * ICompositeInputControllerListener.onSignalStatusChanged(): that callback
  * reports each change as it happens, and these counters say how often each
- * kind of change has happened. The port raises no metric episodes.
+ * kind of change has happened. STARTED_DURATION_NS gives the time they were
+ * counted over. The port raises no metric episodes.
  *
  * Values are append-only: a member is never renumbered or reused. Each
  * counter starts at zero when the service initialises, only rises, and is
@@ -66,7 +67,7 @@ enum Metric {
      * Used for: measuring the stability of the incoming signal.
      *
      * How to use: difference two snapshots, and divide by the difference
-     * of their timestampNs for drops per unit time.
+     * of STARTED_DURATION_NS for drops per unit of time in use.
      *
      * Unit: drops. Kind: counter. Support: mandatory.
      */
@@ -90,4 +91,23 @@ enum Metric {
      * Unit: changes. Kind: counter. Support: mandatory.
      */
     UNSUPPORTED_SIGNALS = 2,
+
+    /**
+     * @brief Total time the port has been STARTED.
+     *
+     * Measures: time the port spent in the STARTED state, summed over
+     * every session and including the elapsed part of a session still
+     * running at the latch.
+     *
+     * Excludes: time in any other state.
+     *
+     * Used for: normalising locks, drops and unsupported signals to the
+     * time the input was in use.
+     *
+     * How to use: difference two snapshots and use it as the
+     * denominator of per-time rates.
+     *
+     * Unit: nanoseconds. Kind: counter. Support: mandatory.
+     */
+    STARTED_DURATION_NS = 3,
 }
