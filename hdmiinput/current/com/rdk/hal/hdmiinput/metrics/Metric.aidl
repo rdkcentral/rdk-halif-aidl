@@ -21,33 +21,18 @@ package com.rdk.hal.hdmiinput.metrics;
 /**
  * @brief Metrics served by the HDMI input port.
  *
- * Read with IHDMIInput.getMetrics(). Values are append-only: a member is never
+ * Read with IHDMIInput.getMetrics(). Each member counts changes reported
+ * by IHDMIInputControllerListener: that listener reports each change as it
+ * happens, and these counters say how often each kind of change has
+ * happened. The port raises no metric episodes.
+ *
+ * Values are append-only: a member is never
  * renumbered or reused. Each counter starts at zero when the service
  * initialises, only rises, and is kept per resource instance.
  */
 @VintfStability
 @Backing(type = "int")
 enum Metric {
-    /**
-     * @brief HDMI packet errors detected.
-     *
-     * Measures: packets received on the port in which the receiver
-     * detected an error it could not correct, counted at the receiver
-     * while the port is STARTED.
-     *
-     * Excludes: errors corrected by the receiver, and packets received
-     * before the signal is stable after a hotplug or a mode change.
-     *
-     * Used for: judging the quality of the HDMI link and its cable.
-     *
-     * How to use: difference two snapshots and divide by the
-     * difference in timestampNs for an error rate. A run of errors is
-     * reported as an Episode::PACKET_ERROR episode.
-     *
-     * Unit: packets. Kind: counter. Support: optional.
-     */
-    PACKET_ERRORS = 0,
-
     /**
      * @brief HDMI source devices connected to the port.
      *
@@ -67,7 +52,7 @@ enum Metric {
      *
      * Unit: connections. Kind: counter. Support: mandatory.
      */
-    CONNECTS = 1,
+    CONNECTS = 0,
 
     /**
      * @brief HDMI source devices disconnected from the port.
@@ -88,7 +73,7 @@ enum Metric {
      *
      * Unit: disconnections. Kind: counter. Support: mandatory.
      */
-    DISCONNECTS = 2,
+    DISCONNECTS = 1,
 
     /**
      * @brief Entries into an unstable signal.
@@ -110,5 +95,5 @@ enum Metric {
      *
      * Unit: entries. Kind: counter. Support: mandatory.
      */
-    UNSTABLE_SIGNALS = 3,
+    UNSTABLE_SIGNALS = 2,
 }
