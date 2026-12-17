@@ -86,7 +86,6 @@ oneway interface IAudioOutputPortListener {
      */
     void onActiveOutputFormatChanged(in @nullable ActiveOutputFormat activeOutputFormat);
 
-
     /**
      * Raised once when an output-port episode (Episode::UNDERFLOW or
      * Episode::OVERFLOW) starts. onMetricEpisodeResolved() follows, with the

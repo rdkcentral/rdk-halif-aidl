@@ -36,9 +36,11 @@ parcelable MetricSnapshot {
     long timestampNs;
 
     /**
-     * One entry per metric that was requested, is supported and has a value.
-     * A metric the product does not support, or that has no value at this
-     * instant, has no entry. The order is not specified.
+     * One entry per metric that was requested, is supported and has a value;
+     * from IAudioMixer.getMetrics(), one such entry for each mixer input,
+     * told apart by MetricValue.inputIndex. A metric the product does not
+     * support, or that has no value at this instant, has no entry. The order
+     * is not specified.
      */
     MetricValue[] values;
 }

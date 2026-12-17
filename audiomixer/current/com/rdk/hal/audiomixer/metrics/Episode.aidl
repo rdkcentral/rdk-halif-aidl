@@ -51,8 +51,9 @@ enum Episode {
      *
      * Starts when the consumer of the output port needs audio and finds
      * none, under the conditions of Metric::UNDERFLOW_EPISODES, and ends
-     * when audio flows to it again. Each episode adds one to
-     * Metric::UNDERFLOW_EPISODES.
+     * when audio flows to it again, or earlier when no input is playing,
+     * the port is disabled, or the mixer is stopped or flushed. Each
+     * episode adds one to Metric::UNDERFLOW_EPISODES.
      *
      * durationNs runs from the started event to the resolved event;
      * occurrences is not used and is 0.
@@ -82,8 +83,11 @@ enum Episode {
      *
      * Starts when the mixer needs audio from the input and finds none,
      * under the conditions of Metric::INPUT_UNDERFLOW_EPISODES, and ends
-     * when audio is queued on the input again. Each episode adds one to
-     * Metric::INPUT_UNDERFLOW_EPISODES for that input.
+     * when audio is queued on the input again, or earlier when the source
+     * pauses, reaches end of stream, its routing changes, or the mixer is
+     * stopped or flushed. Starvation after playback resumes is a new
+     * episode. Each episode adds one to Metric::INPUT_UNDERFLOW_EPISODES
+     * for that input.
      *
      * durationNs runs from the started event to the resolved event;
      * occurrences is not used and is 0.

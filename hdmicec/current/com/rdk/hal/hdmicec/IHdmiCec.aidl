@@ -200,7 +200,6 @@ interface IHdmiCec {
      */
     MetricSnapshot getMetrics(in Metric[] metrics);
 
-
     /**
      * Gets the capabilities of the service.
      *

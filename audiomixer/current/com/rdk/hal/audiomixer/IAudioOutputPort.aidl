@@ -197,7 +197,6 @@ interface IAudioOutputPort {
      */
     @nullable ActiveOutputFormat getActiveOutputFormat();
 
-
     /**
      * Reads this output port's metrics, latched at one instant: the members of
      * Metric not named INPUT_*, each with MetricValue.inputIndex -1. Per-input
@@ -224,5 +223,4 @@ interface IAudioOutputPort {
      * @see Metric
      */
     MetricSnapshot getMetrics(in Metric[] metrics);
-
 }

@@ -110,7 +110,6 @@ parcelable OutputPortCapabilities {
      */
     boolean supportsDolbyAtmos;
 
-
     /**
      * The output-port metrics this port serves through
      * IAudioOutputPort.getMetrics(), as listed under metrics.supported in the
