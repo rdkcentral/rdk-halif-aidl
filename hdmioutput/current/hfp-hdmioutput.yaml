@@ -27,6 +27,16 @@
 hdmioutput:
   interfaceVersion: current  # Matches the version of the AIDL interface
 
+  # Metrics this product serves through IHDMIOutput.getMetrics(), for every
+  # resource instance; getCapabilities() reports the same list in
+  # Capabilities. Every metric is mandatory, so every product lists them all.
+  metrics:
+    supported:
+      - CONNECTS                      # mandatory
+      - DISCONNECTS                   # mandatory
+      - HDCP_AUTHENTICATIONS          # mandatory
+      - HDCP_AUTHENTICATION_FAILURES  # mandatory
+
   resources:
     # Each entry under 'resources' represents a logical HDMI output port.
     # Use multiple entries (e.g., id: 0, id: 1) if the platform supports more than one HDMI output.

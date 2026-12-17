@@ -26,6 +26,7 @@ import com.rdk.hal.hdmioutput.HDMIVersion;
 import com.rdk.hal.hdmioutput.HDROutputMode;
 import com.rdk.hal.hdmioutput.PixelFormat;
 import com.rdk.hal.hdmioutput.VIC;
+import com.rdk.hal.hdmioutput.metrics.Metric;
 
 /**
  *  @brief     HDMI output port device capabilities definition.
@@ -133,4 +134,11 @@ parcelable Capabilities {
      * QFT is based on Fast VActive signaling.
      */
     boolean supportsQFT;
+
+    /**
+     * The metrics this resource instance serves through getMetrics(), as listed
+     * under metrics.supported in the HAL Feature Profile. getMetrics() leaves
+     * any other member out of its snapshot.
+     */
+    Metric[] supportedMetrics;
 }

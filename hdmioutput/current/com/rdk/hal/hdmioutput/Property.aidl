@@ -108,6 +108,11 @@ enum Property {
      *
      * Type: Integer
      * Access: Read-only.
+     *
+     * @deprecated Deprecated since 2026-12-17, with no replacement.
+     * Reason: the placeholder never defined a metric; the typed metrics
+     * (Metric::CONNECTS, DISCONNECTS, HDCP_AUTHENTICATIONS and
+     * HDCP_AUTHENTICATION_FAILURES) are read with IHDMIOutput.getMetrics().
      */
     METRIC_xxx = 1000
 }
