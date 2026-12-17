@@ -196,6 +196,11 @@ sequenceDiagram
 | Metric | Unit | Kind | Support | Meaning |
 |---|---|---|---|---|
 | `PACKET_ERRORS` | packets | counter | optional | HDMI packet errors detected. |
+| `CONNECTS` | connections | counter | mandatory | Source devices connected, as reported by `onConnectionStateChanged(true)` while the port is open. |
+| `DISCONNECTS` | disconnections | counter | mandatory | Source devices disconnected, as reported by `onConnectionStateChanged(false)` while the port is open. |
+| `UNSTABLE_SIGNALS` | entries | counter | mandatory | Entries into `SignalState::UNSTABLE` while STARTED, leaving out the start-up before the first lock. |
+
+Connections, disconnections and unstable signals are counts only and raise no episodes: `IHDMIInputControllerListener` already reports each change as it happens.
 
 Events are episodes only: nothing is raised per occurrence. `IHDMIInputEventListener.onMetricEpisodeStarted()` is raised once when an episode starts and `onMetricEpisodeResolved()` once when it ends, each naming the `Episode`. Both events carry `episodeCount`, the number of episodes of that id started since the service initialised, so a resolved event pairs with its started event. The resolved event adds the episode's `durationNs` and `occurrences`. The port carries no presentation time, so the events have no `presentationTimeNs`, and they carry no metric values: a client that wants them calls `getMetrics()`.
 

@@ -35,6 +35,9 @@ hdmiinput:
   metrics:
     supported:
       - PACKET_ERRORS  # optional
+      - CONNECTS  # mandatory
+      - DISCONNECTS  # mandatory
+      - UNSTABLE_SIGNALS  # mandatory
     supportedEpisodes:
       - PACKET_ERROR  # optional
 
