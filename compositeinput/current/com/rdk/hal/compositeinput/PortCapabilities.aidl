@@ -21,7 +21,6 @@ package com.rdk.hal.compositeinput;
 
 import com.rdk.hal.compositeinput.PortProperty;
 import com.rdk.hal.compositeinput.PropertyMetadata;
-import com.rdk.hal.compositeinput.metrics.Episode;
 import com.rdk.hal.compositeinput.metrics.Metric;
 
 /**
@@ -54,16 +53,9 @@ parcelable PortCapabilities {
     @nullable PropertyMetadata[] propertyMetadata;
 
     /**
-     * The metrics this resource instance serves through getMetrics(), as
-     * listed under metrics.supported in the HAL Feature Profile. getMetric()
-     * throws EX_UNSUPPORTED_OPERATION for any other member.
+     * The metrics this resource instance serves through getMetrics(), as listed
+     * under metrics.supported in the HAL Feature Profile. getMetrics() leaves
+     * any other member out of its snapshot.
      */
     Metric[] supportedMetrics;
-
-    /**
-     * The episodes this resource instance raises through
-     * onMetricEpisodeStarted() and onMetricEpisodeResolved(), as listed under
-     * metrics.supportedEpisodes in the HAL Feature Profile. No other member is raised.
-     */
-    Episode[] supportedEpisodes;
 }
