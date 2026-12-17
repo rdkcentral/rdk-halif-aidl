@@ -23,7 +23,9 @@ import com.rdk.hal.audiomixer.metrics.Metric;
  * @brief One metric and its value.
  *
  * The value carries its own identifier, so a caller matches entries by id and
- * never by position.
+ * never by position. Values read with IAudioMixer.getMetrics() repeat each id
+ * once per mixer input, so the caller matches them by id and inputIndex
+ * together.
  */
 @VintfStability
 parcelable MetricValue {

@@ -294,5 +294,4 @@ interface IHDMIInput {
      * @see Metric
      */
     MetricSnapshot getMetrics(in Metric[] metrics);
-
 }

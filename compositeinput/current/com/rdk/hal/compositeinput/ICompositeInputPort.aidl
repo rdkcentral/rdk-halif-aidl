@@ -259,5 +259,4 @@ interface ICompositeInputPort {
      * @see Metric
      */
     MetricSnapshot getMetrics(in Metric[] metrics);
-
 }

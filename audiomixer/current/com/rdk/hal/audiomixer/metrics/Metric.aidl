@@ -66,9 +66,9 @@ enum Metric {
     /**
      * @brief Total time spent in underflow at the output port.
      *
-     * Measures: time from each output-port underflow starting to audio
-     * flowing to the consumer again, summed over all episodes and
-     * including the elapsed part of an episode still open at the latch.
+     * Measures: time from each output-port underflow starting to the end
+     * of its Episode::UNDERFLOW, summed over all episodes and including
+     * the elapsed part of an episode still open at the latch.
      *
      * Excludes: as UNDERFLOW_EPISODES.
      *
@@ -150,8 +150,8 @@ enum Metric {
     /**
      * @brief Total time spent in underflow at a mixer input.
      *
-     * Measures: time from each input underflow starting to audio being
-     * queued on that input again, summed over all episodes and including
+     * Measures: time from each input underflow starting to the end of its
+     * Episode::INPUT_UNDERFLOW, summed over all episodes and including
      * the elapsed part of an episode still open at the latch.
      *
      * Excludes: as INPUT_UNDERFLOW_EPISODES.
