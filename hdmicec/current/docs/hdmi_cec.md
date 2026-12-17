@@ -222,13 +222,13 @@ sequenceDiagram
 
 | Metric | Unit | Kind | Support | Meaning |
 |---|---|---|---|---|
-| `DIRECTED_MESSAGES_SENT` | messages | counter | optional | Directed messages sent. |
-| `BROADCAST_MESSAGES_SENT` | messages | counter | optional | Broadcast messages sent. |
-| `DIRECTED_MESSAGES_ACKED` | messages | counter | optional | Directed messages acknowledged. |
-| `BROADCAST_MESSAGES_ACKED` | messages | counter | optional | Broadcast messages not rejected. |
-| `ARBITRATION_FAILURES` | attempts | counter | optional | Bus arbitrations lost. |
-| `DIRECTED_MESSAGES_RECEIVED` | messages | counter | optional | Directed messages received. |
-| `BROADCAST_MESSAGES_RECEIVED` | messages | counter | optional | Broadcast messages received. |
+| `DIRECTED_MESSAGES_SENT` | messages | counter | mandatory | Directed messages sent. |
+| `BROADCAST_MESSAGES_SENT` | messages | counter | mandatory | Broadcast messages sent. |
+| `DIRECTED_MESSAGES_ACKED` | messages | counter | mandatory | Directed messages acknowledged. |
+| `BROADCAST_MESSAGES_ACKED` | messages | counter | mandatory | Broadcast messages not rejected. |
+| `ARBITRATION_FAILURES` | attempts | counter | mandatory | Bus arbitrations lost to another initiator, retries included. Not NACKs: a message that was sent but not acknowledged is not counted. |
+| `DIRECTED_MESSAGES_RECEIVED` | messages | counter | mandatory | Directed messages received. |
+| `BROADCAST_MESSAGES_RECEIVED` | messages | counter | mandatory | Broadcast messages received. |
 
 The `METRIC_*` properties that these metrics replace are deprecated and remain readable.
 
