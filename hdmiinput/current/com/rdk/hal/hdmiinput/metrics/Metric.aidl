@@ -47,4 +47,68 @@ enum Metric {
      * Unit: packets. Kind: counter. Support: optional.
      */
     PACKET_ERRORS = 0,
+
+    /**
+     * @brief HDMI source devices connected to the port.
+     *
+     * Measures: changes of the debounced connection state from
+     * disconnected to connected, as reported by
+     * IHDMIInputControllerListener.onConnectionStateChanged(true), while
+     * the port is open.
+     *
+     * Excludes: the report raised during OPENING, which gives the current
+     * state rather than a change, and bounces the HAL debounces away.
+     *
+     * Used for: spotting loose cables, connectors and sources that
+     * hotplug repeatedly, and pairing with DISCONNECTS.
+     *
+     * How to use: difference two snapshots for the connections in an
+     * interval.
+     *
+     * Unit: connections. Kind: counter. Support: mandatory.
+     */
+    CONNECTS = 1,
+
+    /**
+     * @brief HDMI source devices disconnected from the port.
+     *
+     * Measures: changes of the debounced connection state from connected
+     * to disconnected, as reported by
+     * IHDMIInputControllerListener.onConnectionStateChanged(false), while
+     * the port is open.
+     *
+     * Excludes: the report raised during OPENING, which gives the current
+     * state rather than a change, and bounces the HAL debounces away.
+     *
+     * Used for: spotting loose cables, connectors and sources that
+     * hotplug repeatedly.
+     *
+     * How to use: difference two snapshots for the disconnections in an
+     * interval.
+     *
+     * Unit: disconnections. Kind: counter. Support: mandatory.
+     */
+    DISCONNECTS = 2,
+
+    /**
+     * @brief Entries into an unstable signal.
+     *
+     * Measures: changes of the signal state into SignalState::UNSTABLE,
+     * as reported by IHDMIInputControllerListener.onSignalStateChanged(),
+     * while the port is STARTED. Includes unstable periods around a mode
+     * change by the source.
+     *
+     * Excludes: the unstable signal between a connection, or the start
+     * of STARTED, and the first SignalState::LOCKED that follows it.
+     *
+     * Used for: diagnosing a marginal link. An unstable signal with the
+     * source still connected points at the cable, its connection or the
+     * port.
+     *
+     * How to use: difference two snapshots for the entries in an
+     * interval; compare with onVIChanged() to set mode changes aside.
+     *
+     * Unit: entries. Kind: counter. Support: mandatory.
+     */
+    UNSTABLE_SIGNALS = 3,
 }
