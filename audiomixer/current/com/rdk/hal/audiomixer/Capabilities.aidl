@@ -20,6 +20,8 @@ package com.rdk.hal.audiomixer;
 
 import com.rdk.hal.audiomixer.MixerInput;
 import com.rdk.hal.audiomixer.Property;
+import com.rdk.hal.audiomixer.metrics.Episode;
+import com.rdk.hal.audiomixer.metrics.Metric;
 
 /**
  * @brief Capabilities structure for Audio Mixer.
@@ -72,4 +74,20 @@ parcelable Capabilities {
      *          Although optional, this field is intended to aid debugging, logging, and platform introspection.
      */
     @nullable @utf8InCpp String name;
+
+    /**
+     * The per-input metrics this mixer serves through IAudioMixer.getMetrics(),
+     * as listed under metrics.supported in the HAL Feature Profile: the INPUT_*
+     * members. getMetrics() leaves any other member out of its snapshot.
+     */
+    Metric[] supportedMetrics;
+
+    /**
+     * The input episodes this mixer raises through
+     * IAudioMixerEventListener.onMetricEpisodeStarted() and
+     * onMetricEpisodeResolved(), as listed under metrics.supportedEpisodes in
+     * the HAL Feature Profile: INPUT_UNDERFLOW and INPUT_OVERFLOW. No other
+     * member is raised there.
+     */
+    Episode[] supportedEpisodes;
 }

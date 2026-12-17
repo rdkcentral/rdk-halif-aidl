@@ -19,7 +19,6 @@
 package com.rdk.hal.hdmiinput.metrics;
 
 import com.rdk.hal.hdmiinput.metrics.Episode;
-import com.rdk.hal.hdmiinput.metrics.MetricSnapshot;
 
 /**
  * @brief The episode reported by the matching EpisodeStarted has ended.
@@ -39,10 +38,12 @@ parcelable EpisodeResolved {
     long timestampNs;
 
     /**
-     * Presentation time, in nanoseconds, of the frame concerned, as defined on
-     * the Episode member, or -1 where there is none.
+     * Episodes of this id started on this resource instance since the service
+     * initialised, this one included. It rises by one at each started event,
+     * and the resolved event carries the same value as its started event.
      */
-    long presentationTimeNs;
+    long episodeCount;
+
 
     /**
      * Length of the episode in nanoseconds, measured on CLOCK_MONOTONIC_RAW as
@@ -53,12 +54,5 @@ parcelable EpisodeResolved {
     /**
      * Occurrences in the episode, as defined on the Episode member.
      */
-    long count;
-
-    /**
-     * Every metric the product supports, latched at timestampNs: the values
-     * getMetrics() with an empty array would have returned at that instant, so
-     * the event needs no second read.
-     */
-    MetricSnapshot metrics;
+    long occurrences;
 }

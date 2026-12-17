@@ -88,8 +88,9 @@ oneway interface IAudioOutputPortListener {
 
 
     /**
-     * Raised once when an episode starts. onMetricEpisodeResolved() follows,
-     * with the same Episode, when it ends.
+     * Raised once when an output-port episode (Episode::UNDERFLOW or
+     * Episode::OVERFLOW) starts. onMetricEpisodeResolved() follows, with the
+     * same Episode, when it ends.
      *
      * Episodes are the only metric events: nothing is raised per occurrence,
      * and per-occurrence figures are read with IAudioOutputPort.getMetrics().

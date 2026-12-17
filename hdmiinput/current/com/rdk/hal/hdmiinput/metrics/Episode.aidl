@@ -41,10 +41,8 @@ enum Episode {
      * starts at the first packet error when no such episode is open
      * and ends when 1 second has passed without another.
      *
-     * durationNs runs from the first error to the last; count is the
+     * durationNs runs from the first error to the last; occurrences is the
      * packets in error.
-     *
-     * presentationTimeNs is not used by the HDMI input port and is -1.
      *
      * Support: optional.
      */

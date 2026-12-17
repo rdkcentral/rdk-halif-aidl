@@ -112,16 +112,19 @@ parcelable OutputPortCapabilities {
 
 
     /**
-     * The metrics this resource instance serves through getMetrics(), as
-     * listed under metrics.supported in the HAL Feature Profile. getMetric()
-     * throws EX_UNSUPPORTED_OPERATION for any other member.
+     * The output-port metrics this port serves through
+     * IAudioOutputPort.getMetrics(), as listed under metrics.supported in the
+     * HAL Feature Profile. getMetrics() leaves any other member out of its
+     * snapshot.
      */
     Metric[] supportedMetrics;
 
     /**
      * The episodes this resource instance raises through
-     * onMetricEpisodeStarted() and onMetricEpisodeResolved(), as listed under
-     * metrics.supportedEpisodes in the HAL Feature Profile. No other member is raised.
+     * onMetricEpisodeStarted() and onMetricEpisodeResolved() on
+     * IAudioOutputPortListener (UNDERFLOW and OVERFLOW), as listed under
+     * metrics.supportedEpisodes in the HAL Feature Profile. No other member is
+     * raised.
      */
     Episode[] supportedEpisodes;
 }
