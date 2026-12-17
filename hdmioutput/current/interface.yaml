@@ -2,6 +2,7 @@ aidl_interface:
   name: hdmioutput
   srcs:
     - com/rdk/hal/hdmioutput/*.aidl
+    - com/rdk/hal/hdmioutput/metrics/*.aidl
   imports: []
   stability: vintf
   layout: module-local
