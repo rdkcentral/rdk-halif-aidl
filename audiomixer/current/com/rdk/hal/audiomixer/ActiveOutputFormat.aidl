@@ -38,7 +38,6 @@ import com.rdk.hal.audiomixer.OutputFormat;
  *           PCM rendered from the same Atmos source.
  *
  * @author    Gerald Weatherup
- * @copyright Copyright 2026 RDK Management
  */
 @VintfStability
 parcelable ActiveOutputFormat {
