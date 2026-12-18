@@ -259,6 +259,42 @@ A video plane can only be mapped to one video source at a time, and any attempt 
 
 Mapping is a display-side operation and a video source keeps running across a mapping change. Unmapping a Video Sink leaves its session state, frame queue and AV Clock synchronisation untouched, which is what allows a source to be unmapped, swapped between planes and remapped while playing. Video Sink behaviour with no plane mapped is covered in [Video Sink](../videosink/video_sink.md).
 
+### Aspect Ratio and Overscan
+
+The aspect ratio of a video frame depends on both its stored dimensions and the shape of its pixels:
+
+| Term | Meaning |
+|------|---------|
+| Storage aspect ratio (SAR) | Stored frame width divided by frame height. For example, a 720 × 576 frame has a SAR of 5:4. |
+| Pixel aspect ratio (PAR) | Pixel width divided by pixel height. Pixels need not be square. |
+| Display aspect ratio (DAR) | Displayed image width divided by image height. Calculate it as `SAR × PAR`; for example, `5:4 × 16:15 = 4:3`. |
+
+Source metadata can also identify the active part of a frame. Depending on the source, this may include Active Format Description (AFD) or bar data. The interpretation of this metadata belongs to the source and output-format processing; it is distinct from the Plane Control aspect-ratio property.
+
+The `ASPECT_RATIO` property selects how a video frame is fitted to its plane:
+
+| Value | Behaviour |
+|-------|-----------|
+| `FULL_WITH_ASPECT` | Show the complete frame without distorting its proportions. Letterbox or pillarbox bars may be needed. |
+| `FULL_STRETCH` | Fill the plane with the complete frame; this may distort its proportions. |
+| `ZOOM_WITH_ASPECT` | Fill the plane without distorting proportions; some of the frame may be cropped. |
+
+The following examples show a 4:3 MPEG source with AFD 0 rendered in 4:3 and 16:9 displays under the three policies. Reproduced with permission from Lucien Kennedy-Lamb's *EntOS Audio & Video - Aspect Ratio & Overscan HLA*.
+
+| Aspect-ratio mode | Example |
+|-------------------|---------|
+| `FULL_WITH_ASPECT` (normal/auto) | ![MPEG 4:3 AFD 0 shown on 4:3 and 16:9 displays in normal/auto mode; the 16:9 display uses pillarbox bars.](images/luc_aspect_auto_4_3.jpg) |
+| `FULL_STRETCH` (16:9 fill) | ![MPEG 4:3 AFD 0 shown on 4:3 and 16:9 displays in 16:9 fill mode; the 16:9 display stretches the image.](images/luc_aspect_stretch_4_3.jpg) |
+| `ZOOM_WITH_ASPECT` (zoom) | ![MPEG 4:3 AFD 0 shown on 4:3 and 16:9 displays in zoom mode; the 16:9 display fills the screen by cropping the image.](images/luc_aspect_zoom_4_3.jpg) |
+
+`OVERSCAN` is a read-write integer percentage applied equally to all edges of a video plane. A value of `0` displays the full image; the property applies only to `VIDEO` planes. The HAL definition does not specify a supported range or a universal percentage-to-pixel conversion, so clients must use the behaviour documented by the platform implementation.
+
+Some video pipelines define an overscan value per edge. For example, cropping 3% from each edge leaves 94% of the frame width and height visible. This is an example of a pipeline convention, not a conversion rule guaranteed by the Plane Control API.
+
+![Example of a per-edge overscan crop: three per cent removed from each edge leaves 94 per cent of the frame width and height visible.](images/overscan_per_edge.svg)
+
+Source metadata interpretation, the order in which processing stages are applied, and supported overscan values are platform-dependent. HDMI aspect-ratio signalling and sink capabilities are described in [HDMI Output](../hdmioutput/hdmi_output.md).
+
 A call to the `setVideoSourceDestinationPlaneMapping()` allows for multiple sources and planes to be mapped and can perform complex operations such as plane swapping between main and PIP video.
 
 The sequence of calls below shows how main video and PIP video can be mapped separately and then swapped.
