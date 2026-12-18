@@ -75,6 +75,9 @@ videodecoder:                   # Component object begins
               - profile: H264_HIGH
                 maxLevel: H264_LEVEL_4_1
                 maxBitrateInBps: 50000000
+              - profile: H264_HIGH_10
+                maxLevel: H264_LEVEL_4_2
+                maxBitrateInBps: 50000000
             maxFrameRate: 60
             maxFrameWidth: 1920
             maxFrameHeight: 1080
@@ -82,6 +85,10 @@ videodecoder:                   # Component object begins
               - YCBCR420
             supportedDynamicRanges:
               - SDR
+              - HLG
+              - HDR10
+              - HDR10_PLUS
+              - DOLBY_VISION
         - H265_HEVC:
             profiles:
               - profile: H265_MAIN
