@@ -39,6 +39,7 @@ enum CodecLevel {
     H264_LEVEL_3_1 = 101, //!< Higher bitrate HD support
     H264_LEVEL_4 = 102,   //!< Supports Full HD (1080p) broadcasting
     H264_LEVEL_4_1 = 103, //!< Used for Blu-ray and digital TV
+    H264_LEVEL_4_2 = 107, //!< 1080p at up to 60 fps (value appended to preserve existing numbering)
     H264_LEVEL_5 = 104,   //!< Supports 4K broadcasting
     H264_LEVEL_5_1 = 105, //!< High-bitrate 4K support
     H264_LEVEL_5_2 = 106, //!< Advanced 4K applications
