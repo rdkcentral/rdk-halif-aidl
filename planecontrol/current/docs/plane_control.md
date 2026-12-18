@@ -279,29 +279,21 @@ The `ASPECT_RATIO` property selects how a video frame is fitted to its plane:
 | `FULL_STRETCH` | Fill the plane with the complete frame; this may distort its proportions. |
 | `ZOOM_WITH_ASPECT` | Fill the plane without distorting proportions; some of the frame may be cropped. |
 
-The following illustration compares the three policies. It is conceptual: the resulting geometry depends on the source and plane dimensions.
+The following examples show a 4:3 MPEG source with AFD 0 rendered in 4:3 and 16:9 displays under the three policies. Reproduced with permission from Lucien Kennedy-Lamb's *EntOS Audio & Video - Aspect Ratio & Overscan HLA*.
 
-```mermaid
-flowchart LR
-    Frame["Video frame<br/>source aspect ratio"] --> Policy{"ASPECT_RATIO"}
-    Policy -->|FULL_WITH_ASPECT| Fit["Show all content<br/>preserve proportions<br/>bars may appear"]
-    Policy -->|FULL_STRETCH| Stretch["Show all content<br/>fill plane<br/>distortion may occur"]
-    Policy -->|ZOOM_WITH_ASPECT| Zoom["Fill plane<br/>preserve proportions<br/>crop may occur"]
-```
+| Aspect-ratio mode | Example |
+|-------------------|---------|
+| `FULL_WITH_ASPECT` (normal/auto) | ![MPEG 4:3 AFD 0 shown on 4:3 and 16:9 displays in normal/auto mode; the 16:9 display uses pillarbox bars.](images/luc_aspect_auto_4_3.jpg) |
+| `FULL_STRETCH` (16:9 fill) | ![MPEG 4:3 AFD 0 shown on 4:3 and 16:9 displays in 16:9 fill mode; the 16:9 display stretches the image.](images/luc_aspect_stretch_4_3.jpg) |
+| `ZOOM_WITH_ASPECT` (zoom) | ![MPEG 4:3 AFD 0 shown on 4:3 and 16:9 displays in zoom mode; the 16:9 display fills the screen by cropping the image.](images/luc_aspect_zoom_4_3.jpg) |
 
 `OVERSCAN` is a read-write integer percentage applied equally to all edges of a video plane. A value of `0` displays the full image; the property applies only to `VIDEO` planes. The HAL definition does not specify a supported range or a universal percentage-to-pixel conversion, so clients must use the behaviour documented by the platform implementation.
 
 Some video pipelines define an overscan value per edge. For example, cropping 3% from each edge leaves 94% of the frame width and height visible. This is an example of a pipeline convention, not a conversion rule guaranteed by the Plane Control API.
 
-```mermaid
-flowchart LR
-    Source["Source frame<br/>dimensions and pixel shape"] --> Active["Active image region<br/>optional source metadata"]
-    Active --> Fit["Fit frame to plane<br/>ASPECT_RATIO"]
-    Fit --> Crop["Optional edge crop<br/>OVERSCAN"]
-    Crop --> Display["Displayed video plane"]
-```
+![Example of a per-edge overscan crop: three per cent removed from each edge leaves 94 per cent of the frame width and height visible.](images/overscan_per_edge.svg)
 
-This second diagram is also conceptual. Source metadata interpretation, the order in which processing stages are applied, and supported overscan values are platform-dependent. HDMI aspect-ratio signalling and sink capabilities are described in [HDMI Output](../hdmioutput/hdmi_output.md).
+Source metadata interpretation, the order in which processing stages are applied, and supported overscan values are platform-dependent. HDMI aspect-ratio signalling and sink capabilities are described in [HDMI Output](../hdmioutput/hdmi_output.md).
 
 A call to the `setVideoSourceDestinationPlaneMapping()` allows for multiple sources and planes to be mapped and can perform complex operations such as plane swapping between main and PIP video.
 
