@@ -189,7 +189,8 @@ compatible version.
 
 The existing [halcompat.h](../../common/0.3.0.0/halcompat.h) provides a compatibility guard. It compares the
 selected binding with the server's reported version; it does not load another binding or adapt an incompatible
-interface.
+interface. The guard is needed only for pre-v1 components: once a component is frozen, middleware does not require
+`halcompat.h` and uses the standard `getInterfaceVersion()` check instead.
 
 # Example: Supporting Bootreason 0.1.0.0 and 0.2.0.0 in One Process
 

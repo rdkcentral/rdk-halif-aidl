@@ -130,16 +130,16 @@ A build pinned to `0.2.0.0` does not require an exact `0.2.0.0` server.
 **How far the two pins may differ depends on the era.** While a component is
 `0.x`, a major bump is a breaking change, so middleware and vendor must be
 **aligned on the major** — which couples their release cadences to each other.
-Within the same major, the era-0 guard also requires the service not to be
-older than the client's selected binding. After a component adopts frozen-AIDL
+Within the same major, an older service is compatible with a newer client that
+gates the later additions. After a component adopts frozen-AIDL
 discipline the interface is additive-only, and the vendor can hold a major while
 the middleware versions independently.
 
 Compatibility is checked at runtime rather than assumed. While a component is
 in era `0`, [`halcompat::isCompatible()`](../../../halcompat/current/include/halcompat.h)
 is the required guard that refuses a mismatched pairing. Once a component is
-frozen, `halcompat.h` is optional: the client may keep using it or read
-`getInterfaceVersion()` and gate later additions on it, as on Android. The rules are documented in
+frozen, `halcompat.h` is not required: the client reads `getInterfaceVersion()`
+and gates later additions on it, as on Android. The rules are documented in
 [Client Usage of Stable AIDL](../../whitepapers/client_usage_of_stable_aidl.md)
 and the [Versioning Guide](../../standards/versioning-guide.md).
 

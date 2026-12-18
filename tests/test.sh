@@ -1112,7 +1112,7 @@ test_13() {
 
     restore() {
         rm -f "$iface_dir/.hash"
-        git checkout -- "$iface_dir/interface.yaml"
+        git checkout -- "$iface_dir/interface.yaml" ./bootreason/metadata.yaml
         cmake -S . -B "$build_dir" -DBUILD_MODULES_MODE=ON -DINTERFACE_TARGET=bootreason >/dev/null 2>&1
         cmake --build "$build_dir" -- -j"$(nproc)" >/dev/null 2>&1
     }
@@ -1156,6 +1156,17 @@ test_13() {
         echo "❌ Configure accepted a non-numeric version"; result=1
     else
         echo "✅ Rejected"
+    fi
+
+    echo "==> A development build of a frozen component reports the next ordinal"
+    rm -f "$iface_dir/.hash"
+    git checkout -- "$iface_dir/interface.yaml"
+    sed -i 's/^version: .*/version: 1.0.3.0/' ./bootreason/metadata.yaml
+    if configure && cmake --build "$build_dir" -- -j"$(nproc)" >>"$log" 2>&1 \
+        && grep -q 'VERSION = 5;' "$gen_inc" && grep -q 'HASH = "notfrozen"' "$gen_inc"; then
+        echo "✅ Released 1.0.3.0 (ordinal 4): development build reports 5"
+    else
+        echo "❌ Development build of a frozen component does not report the next ordinal"; tail -10 "$log"; result=1
     fi
 
     restore

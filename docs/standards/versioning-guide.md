@@ -24,7 +24,7 @@ bumping the major.
 | --- | --- | --- |
 | **Unfrozen** | `current/` | **None.** Reports hash `"notfrozen"`. Changes land continuously; nothing is pinned. |
 | **Specification** | `0.x.y.z` | **Backwards-compatible within a major.** A client built against `0.m.a.b` works against any server at `0.m.a.b` or later with the same major `m`. A breaking change bumps the major, and different majors do not interoperate. |
-| **Frozen (strict AIDL)** | `1.x.y.z` | **Permanent and additive-only.** A client built against `1.a.b.c` works against any server at `1.a.b.c` or later, forever. A breaking change is not expressible. |
+| **Frozen (strict AIDL)** | `1.0.<minor>.0` | **Permanent and additive-only.** Only `minor` ever moves. A client built against `1.0.a.0` works against any server at `1.0.a.0` or later, forever. A breaking change is not expressible. |
 
 Everything else in this guide follows from that table. A component never
 breaks a client within a major; the freeze makes that promise permanent by
@@ -43,7 +43,7 @@ A release version has four fields:
 | `era` | `0` = **specification phase**: backwards-compatible within a major; breaking changes bump the major. `1` = the component has frozen under strict AIDL discipline: **breaking changes are no longer possible, ever**. |
 | `major` | Bumped for a **breaking** change. Only ever bumps in era `0` — see [The Freeze Is the Promise](#the-freeze-is-the-promise). |
 | `minor` | Bumped for a **backwards-compatible addition** (new methods/fields/enum values, appended). |
-| `bugfix` | Bumped for respins that leave the interface surface untouched — documentation/comment edits and other trivial non-interface fixes (the `documentation` label tier). |
+| `bugfix` | Bumped for respins that leave the interface surface untouched — documentation/comment edits and other trivial non-interface fixes (the `documentation` label tier). Era `0` only: after the freeze such a respin bumps `minor`, see [The Freeze Is the Promise](#the-freeze-is-the-promise). |
 
 ## The Specification Phase Promises Compatibility Within a Major
 
@@ -79,32 +79,57 @@ Therefore:
 
 | # | Rule |
 | --- | --- |
-| **1** | Within a major, a server at the same or a later release serves a client built against an earlier release of that major. |
+| **1** | Within a major, a server at the same or a later release serves a client built against an earlier release of that major. A server at an earlier release serves a later client that gates what was added after it. |
 | **2** | A breaking change — structural or semantic — shall bump the major. |
-| **3** | A client and a service shall be built against the **same major**. A client verifies at connection that the service's major matches and that its release is not older than the client's. |
+| **3** | A client and a service shall be built against the **same major**. A client verifies at connection that the service's major matches, and gates every method added after the oldest release it supports. |
 | **4** | What the freeze adds is permanence: a specification-phase component may still bump its major, and a frozen one never can. |
 
 ## The Freeze Is the Promise
 
 Freezing `1.0.0.0` is the moment a component signs up to never break again.
 The within-a-major promise of the specification phase becomes permanent.
-From then on:
+From then on **only `minor` changes**: every release is `1.0.<minor>.0`, with
+`major` and `bugfix` fixed at `0`.
 
 - Every change is additive, exactly as
   [Android AIDL versioning](https://source.android.com/docs/core/architecture/aidl/aidl-versioning)
-  requires. Additions bump `minor`; documentation respins bump `bugfix`.
+  requires, and every release bumps `minor` — a documentation-only respin
+  too, because the contract hash covers comments and a frozen version can
+  never carry two hashes. `bugfix` stays `0`.
 - **`major` never bumps again** — it stays `0` for the rest of the component's
-  life, so frozen releases run `1.0.0.0` → `1.0.1.0` → `1.0.2.0`, which is this
-  repository's spelling of AIDL's `1`, `2`, `3` frozen-version integers. In
+  life, so frozen releases run `1.0.0.0` → `1.0.1.0` → `1.0.2.0`, and the
+  service reports exactly Android's frozen-version integers: `1`, `2`, `3`
+  (see [Version Encoding](#version-encoding)). In
   era 1 a breaking change is not a bump, it is a refusal: the release audit
   rejects it. A genuinely incompatible redesign requires a **new interface
   component** (e.g. `IBootReason` → `IBootNew`); the old one keeps working and
   clients migrate at their own pace.
-- A client built against any `1.a.b.c` works against every later `1.x.y.z`
+- A client built against any `1.0.a.0` works against every later `1.0.x.0`
   server. Ordering alone is sufficient, which is the entire benefit of strict
   AIDL.
 
 Declare era 1 only when the component is ready for that. There is no way back.
+
+## Compatibility Matrix
+
+For any two frozen releases of the same component, or any two pre-`1.0.0.0`
+releases that share a major:
+
+| | Older service | Same version | Newer service |
+|---|---|---|---|
+| **Older client** | Works. | Works. | Works — the client cannot reach the additions, provided the service never volunteers them. |
+| **Newer client** | Works **only if** the client gates every post-baseline call and tolerates `STATUS_UNKNOWN_TRANSACTION`. | Works. | Works. |
+
+Two boundaries fall outside the matrix. A **major** bump before the freeze
+ends any pairing, so a `0.1.*` client and a `0.2.*` server are incompatible.
+And the **era** transition at the freeze is a boundary too: a client built
+against `0.x` headers must be rebuilt against the `1.x` headers. In both cases
+`halcompat::isCompatible()` fails and the client must refuse rather than
+degrade.
+
+The obligations that make the matrix hold are in the
+[HAL Service Implementation Guidelines](hal_service_implementation_guidelines.md)
+and [AIDL Client Patterns](client-patterns.md#client-obligations).
 
 ## What a Service Reports
 
@@ -113,8 +138,9 @@ snapshot is frozen by the release flow:
 
 | State | `getInterfaceVersion()` | `getInterfaceHash()` |
 | --- | --- | --- |
-| Frozen snapshot | the release version, encoded as an int (below) | the toolchain contract hash of the snapshot's AIDL (the committed `<version>/.hash`) |
-| Development build (`current/`) | generator default | `"notfrozen"` |
+| Frozen snapshot | the release, encoded as an int (below) | the toolchain contract hash of the snapshot's AIDL (the committed `<version>/.hash`) |
+| Development build (`current/`), before the freeze | `1` | `"notfrozen"` |
+| Development build (`current/`), after the freeze | the last frozen ordinal + 1, as on Android | `"notfrozen"` |
 
 The **hash is the contract identity** — it identifies exactly one frozen
 surface. The version is an ordering, and in both eras the ordering is what a
@@ -129,28 +155,35 @@ frozen before that stamping existed reports the development defaults
 
 ### Version Encoding
 
-`getInterfaceVersion()` returns the release version packed into an `int32`
-with fixed field widths **1-2-2-1** (era, major, minor, bugfix):
+What `getInterfaceVersion()` returns depends on the era, and the value range
+alone tells the two apart:
+
+| Era | Releases | `getInterfaceVersion()` | Range |
+| --- | --- | --- | --- |
+| `1` (frozen) | `1.0.<minor>.0` | the **Android ordinal** `minor + 1` | `1`–`999` |
+| `0` (specification) | `0.<major>.<minor>.<bugfix>` | the release packed with field widths **2-2-1** | `1000`–`99999` |
 
 | Release | `getInterfaceVersion()` |
 | --- | --- |
+| 1.0.0.0 | `1` (Android V1) |
+| 1.0.1.0 | `2` |
+| 1.0.3.0 | `4` |
 | 0.1.0.0 | `1000` |
 | 0.1.0.1 | `1001` |
-| 0.2.0.0 | `2000` |
-| 0.10.0.0 | `10000` |
+| 0.2.1.0 | `2010` |
 | 0.99.99.9 | `99999` (era-0 maximum) |
-| 1.0.0.0 | `100000` |
-| 1.0.1.0 | `100010` |
-| 1.2.3.4 | `102034` (arithmetic only — `major` never bumps in era 1) |
 
-To decode: zero-pad to 6 digits and read `E|MM|NN|B` —
-`era = v / 100000`, `major = (v / 1000) % 100`, `minor = (v / 10) % 100`,
-`bugfix = v % 10`.
+To decode an era-0 value: `major = (v / 1000) % 100`,
+`minor = (v / 10) % 100`, `bugfix = v % 10`. An era-1 value is the frozen
+version number itself; the release is `1.0.<v - 1>.0`.
 
-The same encoding is used in every era, so the value is monotonic across a
-component's entire history and never goes backwards. Field limits are
-`major`/`minor` ≤ 99 and `bugfix` ≤ 9 — a tenth doc-only respin of the same
-minor therefore forces a minor bump.
+The version starts again at `1` when a component freezes, exactly as on
+Android. Nothing orders across the freeze, because the freeze is already a
+compatibility boundary: a client built against era-0 headers is rebuilt
+against era-1 headers. Field limits are era-0 `major`/`minor` ≤ 99 and
+`bugfix` ≤ 9 (a tenth doc-only respin of the same minor forces a minor bump),
+`major` ≥ 1 in era 0, and `minor` ≤ 998 in era 1. A release outside them is
+not encodable, and `scripts/release.sh` leaves it unfrozen.
 
 ## Client Compatibility Checks
 
@@ -160,17 +193,22 @@ A runtime compatibility check is **mandatory** in two situations:
 2. while the next version is being designed against an unfrozen `current/`.
 
 `halcompat.h` (`halcompat/current/include/halcompat.h`, installed by the
-`halcompat` component) is **required** in those two situations. Once a
-component has frozen a proper Stable AIDL interface it is **optional**: clients
-may keep using `halcompat.h`, or use the standard `getInterfaceVersion()`
-check, exactly as on Android.
+`halcompat` component) is **required** in those two situations, and only in
+them.
+
+!!! important "`halcompat.h` is not required once a component is frozen"
+    From `1.0.0.0` onward a client does **not** need `halcompat.h`. It uses the
+    standard Stable AIDL check — read `getInterfaceVersion()` once and gate
+    later additions on it — exactly as on Android. A client may keep using
+    `halcompat.h` after the freeze, but no rule, review or test may require it.
 
 ### Before the freeze: `halcompat.h`
 
 Against a `0.x.y.z` component, or a development build of `current/`, the client
-checks once at connection that the service exists, shares the client's major,
-and is at or above the release the client was built against. It refuses rather
-than degrades when it is not:
+checks once at connection that the service exists, is frozen, and shares the
+client's major. It refuses rather than degrades when it does not. An older
+release of the same major is compatible; the client gates what was added after
+it:
 
 ```cpp
 #include <halcompat.h>
@@ -182,7 +220,7 @@ namespace hc = com::rdk::hal::halcompat;
 auto service = hc::getService<IBootReason>();
 
 if (!hc::isCompatible(service)) {
-    // Absent, unfrozen, a different major, or older than this client.
+    // Absent, unfrozen, a different major, or a mislabelled build.
     // hc::isCompatible(service, /*allowUnfrozen=*/true) on dev images.
     return false;
 }
@@ -199,17 +237,18 @@ release that introduced a method; a gate never crosses a major, and
 
 | Server | Rule |
 | --- | --- |
-| Era 0 (`0.x.y.z`) | **Same major, same or newer release.** The server's major must equal the client's, and its version must be at or above the client's compiled-in version. |
+| Era 0 (`0.x.y.z`) | **Same major.** The server's major must equal the client's. Its release may be older or newer; methods added after the server's release are gated with `atLeast()`. |
+| Era 1 (`1.0.x.0`) | **Any frozen release.** The major never bumps, so every era-1 server is compatible; gating handles the additions. |
+| Same release as the client | The server's `getInterfaceHash()` must equal the client's compiled-in hash. A mismatch is a modified or mislabelled build. |
 | Cross-era | Never compatible. A client built against era-0 headers must be rebuilt against the era-1 headers. |
 | `getInterfaceHash() == "notfrozen"` | A development build with no compatibility promise. A production client treats it as a mismatch; a development image may opt in. |
 
 ### After the freeze: `getInterfaceVersion()`
 
 Once both sides are frozen the major can no longer change, so the
-additive-only rules make a server at or above the client's baseline compatible
-by construction. The remaining question is "is the method I want present",
+additive-only rules make every frozen server compatible by construction. The remaining question is "is the method I want present",
 which the client answers with the standard Stable AIDL version check. The
-version is reported in the encoding above, so release `1.0.2.0` is `100020`:
+version is reported as the Android ordinal, so release `1.0.2.0` is `3`:
 
 ```cpp
 #include <binder/IServiceManager.h>
@@ -229,7 +268,7 @@ const int32_t version = service->getInterfaceVersion();
 
 service->existingMethod();             // present since 1.0.0.0
 
-if (version >= 100020) {               // release 1.0.2.0 added the API
+if (version >= 3) {                    // release 1.0.2.0 (V3) added the API
     service->newMethod();
 }
 ```
@@ -241,10 +280,9 @@ method does not exist" (see
 
 Clients that prefer to keep `halcompat.h` after the freeze may do so:
 `halcompat::atLeast(service, 1, 0, 2)` expresses the same gate as
-`version >= 100020`. Note that `halcompat::isCompatible()` accepts only a
-server at or above the version the client was compiled against, so a client
-that must also work with an older frozen service gates on `atLeast()` or
-`getInterfaceVersion()` instead.
+`version >= 3`, and `halcompat::isCompatible()` accepts every frozen
+server, older or newer, refusing only an absent, unfrozen or pre-freeze one, or
+one whose hash contradicts its release.
 
 ## Allowed and Prohibited Changes
 
@@ -272,9 +310,10 @@ Breaking (bump **major**; era `0` only — impossible once era `1` is declared):
   while leaving its declaration identical (the audit cannot detect this; the
   change request shall declare it)
 
-Surface-untouched (bump **bugfix**): documentation and comment changes plus
-trivial non-interface fixes — anything that leaves the declared interface
-surface identical.
+Surface-untouched (bump **bugfix** in era `0`, **minor** in era `1`):
+documentation and comment changes plus trivial non-interface fixes — anything
+that leaves the declared interface surface identical. After the freeze the
+contract hash still changes, so the release takes the next ordinal.
 
 ### Why an added union arm is breaking
 
@@ -340,11 +379,11 @@ version disagrees with what the AIDL actually changed (see the
 [versioning SOP](../governance/versioning-sop.md) for the full audit
 procedure):
 
-| `diff-surface` class | Era `0.x.y.z` requires | Era `1.x.x.x` requires |
+| `diff-surface` class | Era `0.x.y.z` requires | Era `1.0.x.0` requires |
 | --- | --- | --- |
 | `breaking` | **major** bump — permitted, and expected. | **release fails** — not allowed |
 | `major` (additive) | **minor** bump | **minor** bump |
-| `none`, sources differ | **bugfix** bump | **bugfix** bump |
+| `none`, sources differ | **bugfix** bump | **minor** bump (the next ordinal: the hash changed) |
 | `none`, sources identical | no snapshot | no snapshot |
 
 ## Development and Release Workflow
@@ -417,7 +456,8 @@ major keeps those clients working; removal across a major does not. See
   and check it at connection. Gate methods added after the client's baseline,
   but never across a major.
 - Declare era `1` only when the component is ready to never break again.
-- Use `halcompat.h` before the freeze; after it, `halcompat.h` is optional.
+- Use `halcompat.h` before the freeze. After it, `halcompat.h` is not required:
+  use `getInterfaceVersion()`, as on Android.
   Gate methods added after the client's baseline on `getInterfaceVersion()` or
   `halcompat::atLeast()`, never on probing calls.
 - Treat `"notfrozen"` from a production service as a deployment error.
@@ -426,6 +466,9 @@ major keeps those clients working; removal across a major does not. See
 ## References
 
 - **Interface design and extension rules:** [Permitted Interface Changes](../whitepapers/rdk_aidl_hal_versioning.md#4-permitted-interface-changes)
+  and the [AIDL Interface Specification Guidelines](aidl_interface_guidelines.md)
+- **Service and client runtime obligations:** [HAL Service Implementation Guidelines](hal_service_implementation_guidelines.md)
+  and [AIDL Client Patterns](client-patterns.md#client-obligations)
 - **Semantic versioning primer:** [semantic_versioning.md](semantic_versioning.md)
 - **Worked client example:** [`examples/aidl_versioning/client/`](https://github.com/rdkcentral/rdk-halif-aidl/tree/develop/examples/aidl_versioning/client) — version/hash discovery with the cpp backend
 - **Stable-AIDL client usage:** [client_usage_of_stable_aidl.md](../whitepapers/client_usage_of_stable_aidl.md)

@@ -354,11 +354,25 @@ endfunction()
 # Determine the version and hash that the generated getInterfaceVersion() and getInterfaceHash() report.
 #
 # A release freezes an interface by writing the contract hash to ".hash" and a positive integer "version:" to
-# interface.yaml. Without them the interface is not frozen: version 1 and hash "notfrozen". Pinning a version on a
-# contract without a hash is invalid.
+# interface.yaml. Without them the interface is not frozen and reports hash "notfrozen". Its version then follows
+# Android: once the component has frozen (its metadata.yaml records a released 1.0.<minor>.0, Android ordinal
+# minor+1), a development build reports the next ordinal, minor+2, so its gates for in-progress methods are open.
+# Before the freeze it reports 1. Pinning a version on a contract without a hash is invalid.
 function(_aidl_interface_identity module interface_dir out_version out_hash)
     set(_version 1)
     set(_hash "notfrozen")
+
+    get_filename_component(_metadata "${interface_dir}/../metadata.yaml" ABSOLUTE)
+    if(EXISTS "${_metadata}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_metadata}")
+        file(STRINGS "${_metadata}" _released REGEX "^version:")
+        if(_released MATCHES "^version:[ \t]*1\\.0\\.([0-9]+)\\.0[ \t]*$")
+            math(EXPR _version "${CMAKE_MATCH_1} + 2")
+            if(_version GREATER 999)
+                message(FATAL_ERROR "${module}: frozen ordinal ${_version} leaves the era-1 range (1-999)")
+            endif()
+        endif()
+    endif()
 
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${interface_dir}/interface.yaml")
     if(EXISTS "${interface_dir}/.hash")

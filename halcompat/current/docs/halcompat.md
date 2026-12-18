@@ -1,8 +1,16 @@
 # HAL Compatibility Helper
 
 `halcompat.h` is the header-only client adapter for RDK HAL AIDL services. A
-client resolves a service and decides compatibility through it, and never calls
-`getInterfaceVersion()` or `getInterfaceHash()` itself. The compatibility rules
+client resolves a service and decides compatibility through it.
+
+!!! important "Required only before the freeze"
+    `halcompat.h` is required while a component is in the specification phase
+    (`0.x.y.z`) or a client is built against an unfrozen `current/`. Once the
+    component is frozen at `1.0.0.0`, it is **not required**: clients use the
+    standard Stable AIDL `getInterfaceVersion()` check, exactly as on Android.
+    A client may keep using `halcompat.h` after the freeze, but nothing may
+    require it.
+ The compatibility rules
 it applies are defined in the
 [AIDL Versioning Guide](../standards/versioning-guide.md#client-compatibility-checks);
 the adapter pattern it implements is the
@@ -26,7 +34,7 @@ sequenceDiagram
     HAL-->>halcompat: hash
     halcompat->>HAL: getInterfaceVersion()
     HAL-->>halcompat: version
-    halcompat-->>Client: compatible with I::VERSION, or not
+    halcompat-->>Client: same family as I::VERSION, or not
 
     Client->>halcompat: atLeast(service, era, major, minor)
     halcompat-->>Client: server release >= feature release, or not
@@ -78,8 +86,8 @@ generated interface type `I` as their template parameter.
 | Function | Returns | Behaviour |
 |---|---|---|
 | `getService<I>()` | `android::sp<I>` | Resolves `I::serviceName()` through `checkService()`. Null when the service is not registered; it does not wait. |
-| `isCompatible(service, allowUnfrozen = false)` | `bool` | `false` for a null service or a failed hash RPC. A `"notfrozen"` hash returns `allowUnfrozen`. Otherwise applies the era predicate to the server's `getInterfaceVersion()` against the client's compiled `I::VERSION`. |
-| `atLeast(service, era, major, minor = 0, bugfix = 0, allowUnfrozen = false)` | `bool` | `true` when the server's release is the named release or newer within the client's compatible range. Gates name additive releases: a cross-major gate in era 0 is never reached because `isCompatible()` fails first. |
+| `isCompatible(service, allowUnfrozen = false)` | `bool` | `false` for a null service or a failed hash or version RPC. A `"notfrozen"` hash returns `allowUnfrozen`. Otherwise `true` when the server is in the same family as the client's compiled `I::VERSION` — both frozen ordinals (`1`–`999`), or pre-freeze values (`1000` and up) with the same major — whether its release is older or newer. A server at exactly `I::VERSION` must also report `I::HASHVALUE`. A client compiled against unfrozen headers (`I::HASHVALUE` is `"notfrozen"`) also returns `allowUnfrozen`. |
+| `atLeast(service, era, major, minor = 0, bugfix = 0, allowUnfrozen = false)` | `bool` | `true` when the server's release is the named release or newer, within that release's family. Name the release, not the number the service reports: `atLeast(service, 1, 0, 3)` opens for Android ordinal `4` and above, `atLeast(service, 0, 2, 1)` for packed `2010` within major `2`. Gate every method added after the oldest release the client supports. A cross-major gate in era 0 is never reached because `isCompatible()` fails first. |
 
 ```cpp
 #include <halcompat.h>
@@ -90,7 +98,7 @@ namespace hc = com::rdk::hal::halcompat;
 
 auto service = hc::getService<IBootReason>();
 if (!hc::isCompatible(service)) {
-    return;                              // absent, unfrozen, or incompatible
+    return;                              // absent, unfrozen, or another family
 }
 if (hc::atLeast(service, 0, 2, 1)) {     // release 0.2.1.0 added newMethod()
     service->newMethod();
