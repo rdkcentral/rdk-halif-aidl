@@ -1,0 +1,116 @@
+# Copyright 2026 RDK Management
+# Licensed under the Apache License, Version 2.0
+# SPDX-License-Identifier: Apache-2.0
+#
+# Pictures for "Presentation: Testing end to end".
+#   python3 scripts/brick-model/brickdraw.py scripts/brick-model/testing-end-to-end.yaml \
+#       docs/whitepapers/images/brick-model --png
+
+pictures:
+  - name: p60-testing-kit
+    title: "What it is: four parts, one job"
+    subtitle: "Prove a brick works at every rung of the ladder, run the same way by anyone, on a booked device."
+    flow: false
+    panels:
+      - head: On the device
+        fill: lilac
+        show:
+          - {kind: brick, label: my brick, colour: yellow, plate: 0.7}
+          - {kind: text, lines: ["purple plate: the brick's test suite"], colour: purple, weight: bold, font: 21}
+        caption: {head: "ut-core, ut-control", lines: ["the test framework built into", "every suite binary"]}
+      - head: On the test host
+        show:
+          - {kind: box, lines: ["python_raft", "rack config, consoles,", "power, remote, capture"]}
+          - {kind: box, lines: ["ut-raft", "drives the suite menu"]}
+        caption: {head: "ut-raft, python_raft", lines: ["drive the suite and", "the device's consoles"]}
+      - head: The front door
+        show:
+          - {kind: sheet, head: "test.xts", rows: [["build", "the suite"], ["test core", "L1 to L3"], ["test layer", "L4"]]}
+        caption: {head: "xts", lines: ["one command runner for", "people, CI and AI agents"]}
+      - head: The booking desk
+        fill: cream
+        badge: gold
+        show:
+          - {kind: stack, walls: [[green, vendor], [blue, middleware]]}
+        caption: {head: "XTS allocator", lines: ["books a device for a run,", "and takes it back"]}
+    footer: "Together they run a brick's tests from L1 on the build host to L5 at the wall gate."
+
+  - name: p61-big-picture
+    title: "The big picture: one test run, end to end"
+    widths: [1.35, 1, 1, 1, 1]
+    subtitle: "Who runs it, the one command they type, the box it runs on, and the brick it tests."
+    panels:
+      - head: Who runs it
+        show:
+          - kind: people
+            who:
+              - {name: Developer, note: "L1 to L4, before commit"}
+              - {name: Release Manager, note: "L5, at the wall gate"}
+              - {name: CI job, note: "on every pull request"}
+              - {name: AI agent, note: "planned, xts_core #84", planned: true}
+        caption: {head: "Anyone", lines: ["the same way", "every time"]}
+      - head: xts
+        show:
+          - {kind: box, lines: ["xts ut-core", "test core"], height: 120}
+        caption: {head: "One front door", lines: ["each framework", "brings its commands"]}
+      - head: Book a box
+        fill: cream
+        badge: gold
+        show:
+          - {kind: stack, walls: [[green, vendor], [blue, middleware]], size: 22}
+        caption: {head: "XTS allocator", lines: ["a device in a rack,", "or a vDevice (#42)"]}
+      - head: Drive it
+        show:
+          - {kind: box, lines: ["ut-raft", "python_raft"], height: 120}
+        caption: {head: "From the test host", lines: ["the suite menu,", "over a console"]}
+      - head: Test it
+        fill: lilac
+        tick: true
+        show:
+          - {kind: brick, label: my brick, colour: yellow, plate: 0.7, size: 22}
+        caption: {head: "On the device", lines: ["the suite binary:", "ut-core + ut-control"]}
+    footer: "Planned: one results file for every run (ut-core #273) and a test record on every pull request (ut-core #276)."
+
+  - name: p62-xts-front-door
+    title: "xts: one front door to testing"
+    subtitle: "Commands live in .xts files. Every framework brings its own; everyone runs them the same way."
+    panels:
+      - head: A .xts file
+        show:
+          - {kind: sheet, head: "test.xts", rows: [["build", "the suite binary"], ["test core", "L1 to L3"], ["test layer", "L4"], ["deploy", "to the target"]]}
+        caption: {head: "Named commands", lines: ["the file says what each runs;", "xts validate checks it"]}
+      - head: Each framework brings one
+        show:
+          - {kind: box, lines: ["ut-core.xts"], height: 76}
+          - {kind: box, lines: ["raft.xts"], height: 76}
+          - {kind: box, lines: ["allocator.xts", "served by the allocator"]}
+        caption: {head: "Add it once", lines: ["xts alias add <file or URL>;", "its commands appear in xts"]}
+      - head: Anyone runs it
+        show:
+          - kind: people
+            who:
+              - {name: Developer, note: "on the desk"}
+              - {name: CI job, note: "the same command"}
+              - {name: AI agent, note: "planned, over MCP (#84)", planned: true}
+        caption: {head: "The same command", lines: ["the same result,", "whoever runs it"]}
+
+  - name: p63-allocator
+    title: "The allocator: book a box, use it, give it back"
+    subtitle: "One booking system for every test device. Bookings expire, so no box is lost to a forgotten run."
+    panels:
+      - head: Book
+        show:
+          - {kind: sheet, head: "xts allocator alloc", rows: [["box", "Cisco@TestRack1/Slot1"], ["for", "2 h"], ["held by", "you"]]}
+        caption: {head: "Booked to you", lines: ["a free box of that platform;", "the booking has an end time"]}
+      - head: Use
+        fill: cream
+        badge: gold
+        tick: true
+        show:
+          - {kind: stack, walls: [[green, vendor], [blue, middleware]], lid: purple, size: 26}
+        caption: {head: "Tests run on it", lines: ["a heartbeat keeps the test alive;", "a hung test is caught"]}
+      - head: Give back
+        show:
+          - {kind: box, lines: ["xts allocator release_me", "back to free"], height: 120}
+        caption: {head: "Free for the next run", lines: ["or the booking ends: the box", "resets and an admin frees it"]}
+    footer: "Planned for AI agents: an agent role, JSON output and renewing a booking (xts_allocator_server #37 to #42)."
