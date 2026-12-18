@@ -383,3 +383,5 @@ The HAL implementation should perform deinterlacing in the vendor layer before p
 ### Video Scaling
 
 Video scaling, positioning, and aspect-ratio control are not exposed on this interface. Composite input video, once presented via `start()`, is scaled and positioned by the display pipeline through the planecontrol HAL (`com.rdk.hal.planecontrol`). Clients migrating from the legacy `dsCompositeInScaleVideo()` API should configure the video plane via `IPlaneControl` rather than looking for an equivalent method on this interface.
+
+To bind composite video to a plane, call `IPlaneControl.setVideoSourceDestinationPlaneMapping()` with a `SourcePlaneMapping` whose `sourceType` is `SourceType.COMPOSITE`. The port returns no plane handle.
