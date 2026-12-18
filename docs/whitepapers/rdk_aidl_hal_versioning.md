@@ -17,10 +17,10 @@ therefore apply, with three RDK-specific differences:
 - **RDK uses VINTF stability, but not VINTF manifests or compatibility matrices.** Interfaces are built with VINTF
   stability, but there are no device manifests, Framework Compatibility Matrix or Target FCM Version, and none are
   planned. Platform compatibility is expressed through release baselines instead.
-- **`halcompat.h` is required before the freeze and optional after it.** Before a component freezes, `halcompat.h`
-  guards against pairing middleware and vendor code from different majors, or a vendor service older than the
-  middleware. After the freeze, clients may keep using it or use the standard `getInterfaceVersion()` check, exactly
-  as on Android.
+- **`halcompat.h` is required before the freeze and not required after it.** Before a component freezes,
+  `halcompat.h` guards against pairing middleware and vendor code from different majors. Once the component is frozen,
+  clients use the standard `getInterfaceVersion()` check, exactly as on Android; keeping `halcompat.h` is allowed but
+  never required.
 
 Once a component is frozen, the Android rules apply unchanged: a newer vendor implementation serves older middleware
 clients, one implementation carries the accumulated contract, and interface compatibility remains separate from
@@ -93,7 +93,7 @@ Every RDK HAL component is developed in `<component>/current/` and released as i
 |---|---|---|
 | **Unfrozen** | `current/` | **None.** Reports the hash `"notfrozen"`. |
 | **Specification** | `0.x.y.z` | **Backwards-compatible within a major.** A client built against `0.m.a.b` works with any server at `0.m.a.b` or later in the same major. A breaking change bumps the major. |
-| **Frozen** | `1.x.y.z` | **Permanent and additive-only.** A client built against `1.a.b.c` works with any server at `1.a.b.c` or later. |
+| **Frozen** | `1.0.<minor>.0` | **Permanent and additive-only.** Only `minor` moves. A client built against `1.0.a.0` works with any server at `1.0.a.0` or later. |
 
 The Android document describes the frozen state. In RDK, the same rules already apply within each major of the
 specification phase; what the freeze adds is that the major can no longer bump.
@@ -108,8 +108,9 @@ behaviour as well as the declared surface:
 - When review re-shapes a design, the release that carries it bumps the major.
 - The service and client obligations of Sections 5 to 7 apply between releases of the same major.
 
-The `major`, `minor` and `bugfix` fields therefore carry the same contract in era `0` as in era `1`, with the single
-difference that era `0` may still bump `major`.
+The `major`, `minor` and `bugfix` fields therefore carry the same contract in era `0` as in era `1`, except that after
+the freeze only `minor` moves: `major` can no longer bump, and a documentation-only respin bumps `minor` instead of
+`bugfix`.
 
 ---
 
@@ -126,21 +127,24 @@ An RDK release version has four fields:
 | `era` | `0` = specification phase; `1` = frozen under strict AIDL rules. |
 | `major` | Bumped for a breaking change. Only ever bumps in era `0`. |
 | `minor` | Bumped for a backward-compatible addition. |
-| `bugfix` | Bumped for documentation-only or other surface-neutral respins. |
+| `bugfix` | Bumped for documentation-only or other surface-neutral respins before the freeze. After it, such a respin bumps `minor`. |
 
-After freezing, `major` stays `0` and `minor` becomes the version counter. RDK's frozen releases therefore correspond
-to Android's frozen AIDL version integers:
+After freezing, `major` stays `0` and `minor` becomes the version counter; every release bumps it, including a
+documentation-only respin, because the contract hash covers comments. RDK's frozen releases therefore correspond to
+Android's frozen AIDL version integers, and the service reports exactly those integers:
 
-| Android Stable AIDL | RDK release |
-|---|---|
-| V1 | `1.0.0.0` |
-| V2 | `1.0.1.0` |
-| V3 | `1.0.2.0` |
+| Android Stable AIDL | RDK release | `getInterfaceVersion()` |
+|---|---|---|
+| V1 | `1.0.0.0` | `1` |
+| V2 | `1.0.1.0` | `2` |
+| V3 | `1.0.2.0` | `3` |
 
-`getInterfaceVersion()` reports the release packed into an integer (`era × 100000 + major × 1000 + minor × 10 +
-bugfix`), so `0.2.0.0` reports `2000` and `1.0.1.0` reports `100010`. `getInterfaceHash()` reports the contract hash of
-the frozen snapshot, or `"notfrozen"` for a development build. In the specification phase the version ordering is
-meaningful within a major; across a major it is not.
+Before the freeze there is no Android equivalent, and `getInterfaceVersion()` reports the release packed into an
+integer (`major × 1000 + minor × 10 + bugfix`), so `0.2.0.0` reports `2000`. Packed values start at `1000` and ordinals
+stay below it, so the value alone tells the eras apart; the version starts again at `1` at the freeze, as on Android.
+`getInterfaceHash()` reports the contract hash of the frozen snapshot, or `"notfrozen"` for a development build, which
+reports `1` before the freeze and the last frozen version + 1 after it. In the specification phase the version
+ordering is meaningful within a major; across a major it is not.
 
 ---
 
@@ -238,8 +242,8 @@ For a frozen component, middleware built against `1.0.2.0` may meet a vendor ser
 implement the later methods. Calling such a method returns `UNKNOWN_TRANSACTION`.
 
 As on Android, middleware queries the remote version and calls a method only when the server's reported version
-includes it. The version is reported in the RDK encoding described in Section 3, so `1.0.1.0` is
-`100010` and `1.0.2.0` is `100020`:
+includes it. The version is Android's frozen-version integer described in Section 3, so `1.0.1.0` is `2` and
+`1.0.2.0` is `3`:
 
 ```cpp
 #include <binder/IServiceManager.h>
@@ -259,15 +263,16 @@ const int32_t version = service->getInterfaceVersion();
 
 service->existingMethod();             // present since 1.0.0.0
 
-if (version >= 100020) {               // added in release 1.0.2.0
+if (version >= 3) {                    // added in release 1.0.2.0 (V3)
     service->newMethod();
 }
 ```
 
 The version shall be read once per connection and re-read after a reconnection or service restart.
 `halcompat.h` is not required here: once both sides are frozen, the additive rules make version ordering sufficient.
-Clients may still use it after the freeze, in which case `halcompat::atLeast(service, 1, 0, 2)` expresses the same gate.
-`halcompat::isCompatible()` accepts only a server at or above the version the client was compiled against; a client that must also work with an older frozen service gates on `halcompat::atLeast()` or `getInterfaceVersion()` instead.
+Clients may still choose to use it after the freeze, in which case `halcompat::atLeast(service, 1, 0, 2)` expresses the same gate.
+`halcompat::isCompatible()` accepts every frozen server, older or newer than the client's binding, so it can guard the
+connection while `halcompat::atLeast()` gates the additions.
 
 Middleware shall also distinguish `UNKNOWN_TRANSACTION` (the method does not exist) from `EX_UNSUPPORTED_OPERATION`
 (the method exists but the platform does not offer the feature) and from any other failure.
@@ -287,7 +292,7 @@ While a component is at `0.x.y.z`, the rules of Sections 5 to 7 apply between re
 
 | Rule | Requirement |
 |---|---|
-| Same major | Middleware and the vendor service shall be built against the same major, and middleware shall verify at connection that the service's major matches and its release is not older than the middleware's. |
+| Same major | Middleware and the vendor service shall be built against the same major, and middleware shall verify at connection that the service's major matches. An older release of the major is served by gating the later additions. |
 | No cross-major gates | Middleware shall not gate across a major of a `0.x.y.z` component; within the major it gates later additions as for a frozen component. |
 | Semantic changes bump the major | A change to documented behaviour, even with no declaration change, shall bump the major. |
 | Pinned libraries | A production client shall link a pinned snapshot library, never `current`. |
@@ -297,7 +302,7 @@ While a component is at `0.x.y.z`, the rules of Sections 5 to 7 apply between re
 
 `halcompat.h` (installed by the `halcompat` component) exists for this phase. It lets middleware detect, at
 connection, that the vendor service is absent, is a development build reporting `"notfrozen"`, belongs to a different
-major, or is older than the middleware, and then refuse rather than degrade:
+major, or reports a hash that contradicts its release, and then refuse rather than degrade:
 
 ```cpp
 #include <halcompat.h>
@@ -309,13 +314,13 @@ namespace hc = com::rdk::hal::halcompat;
 auto service = hc::getService<IBootReason>();
 
 if (!hc::isCompatible(service)) {
-    // Absent, unfrozen, a different major or older than this client: refuse.
+    // Absent, unfrozen, a different major or a mislabelled build: refuse.
     return false;
 }
 ```
 
-`halcompat.h` is required in this phase. Once a component has frozen a proper Stable AIDL interface it becomes
-optional: clients may continue to use it or use the standard version check described in Section 7.
+`halcompat.h` is required in this phase. Once a component has frozen a proper Stable AIDL interface it is no longer
+required: clients use the standard version check described in Section 7, and may keep `halcompat.h` only by choice.
 
 ---
 
@@ -396,16 +401,12 @@ The relevant question is not whether `bootreason` has since gained `1.0.1.0` and
 > Does Middleware M+2 support baseline B, and does it handle every interface version that baseline B declares?
 
 For a frozen component, middleware built against `1.0.2.0` can serve this vendor layer if every post-`1.0.0.0` call is
-gated with `getInterfaceVersion()` or `halcompat::atLeast()`. An unconditional
-`halcompat::isCompatible()` check against the compiled `1.0.2.0` binding would
-still reject that older service; it is not the fallback policy.
+gated with `getInterfaceVersion()` or `halcompat::atLeast()`. `halcompat::isCompatible()` accepts that older service:
+it is in the same family as the compiled `1.0.2.0` binding.
 
-For a specification-phase component, the required `halcompat::isCompatible()`
-guard rejects a service older than the compiled binding, even within the same
-major. Supporting a vendor baseline at `0.1.0.0` therefore requires selecting
-a compatible binding no newer than that service; building against `0.1.2.0`
-and gating calls does not bypass the guard. Cross-major pairings remain
-incompatible.
+For a specification-phase component the same holds within a major. Middleware built against `0.1.2.0` passes the
+required `halcompat::isCompatible()` guard against a `0.1.0.0` vendor service, and gates the calls added by `0.1.1.0`
+and `0.1.2.0`. Cross-major pairings remain incompatible.
 
 ---
 
@@ -522,7 +523,8 @@ Never edit a released `<component>/<version>/` directory. Fixes go into `current
 ### Rule 4: Pair specification-phase components by major
 
 Build middleware and vendor code against the same major of a `0.x.y.z` component, and verify at connection that the
-vendor service is in that major and not older than the middleware. Never write fallbacks across a major.
+vendor service is in that major. Gate every method added after the oldest release the middleware supports, and never
+write fallbacks across a major.
 
 ### Rule 5: Link one version per process
 
@@ -530,8 +532,8 @@ Several snapshot libraries may be installed on an image, but each process links 
 
 ### Rule 6: Use the right check for the phase
 
-Before the freeze, use `halcompat.h` to refuse any pairing from a different major or an older release, and gate
-additions within the major with `halcompat::atLeast()`. After the freeze, gate additions with `getInterfaceVersion()`
+Before the freeze, use `halcompat.h` to refuse any pairing from a different major, and gate additions within the
+major with `halcompat::atLeast()`. After the freeze, gate additions with `getInterfaceVersion()`
 or, optionally, `halcompat::atLeast()`. In both phases keep those checks in one place in the client rather than
 scattered through the code.
 

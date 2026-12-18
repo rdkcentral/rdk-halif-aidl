@@ -31,7 +31,8 @@ The patterns and examples align with the interface style used in this repository
    same major version as the client; the repository ships `halcompat.h`
    (`halcompat/current/include/halcompat.h`) as the guard that is required in that specification phase, and its
    `atLeast()` helper gates additions within the major. After the freeze (`1.0.0.0` and later) the major can no longer
-   change, `halcompat.h` is optional, and version ordering alone is sufficient.
+   change, version ordering alone is sufficient, and `halcompat.h` is **not required**: the adapter wraps the
+   standard `getInterfaceVersion()` check, as `FooClient` does.
 
 ---
 
