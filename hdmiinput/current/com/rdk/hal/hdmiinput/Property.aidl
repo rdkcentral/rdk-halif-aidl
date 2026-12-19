@@ -47,6 +47,12 @@ enum Property {
      * Type: Integer
      * Special Value: -1 if not implemented by the vendor.
      * Access: Read-only
+     *
+     * @deprecated Deprecated since 2026-11-11. No typed replacement.
+     * Reason: no requirement asks for packet error counts and Android's
+     * HDMI input HAL has none; the typed metrics count connections,
+     * disconnections and unstable signals (Metric::CONNECTS, DISCONNECTS
+     * and UNSTABLE_SIGNALS).
      */
     METRIC_PACKET_ERRORS = 1000
 

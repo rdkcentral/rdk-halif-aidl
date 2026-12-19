@@ -20,6 +20,8 @@ package com.rdk.hal.deepsleep;
 import com.rdk.hal.deepsleep.Capabilities;
 import com.rdk.hal.deepsleep.KeyCode;
 import com.rdk.hal.deepsleep.WakeUpTrigger;
+import com.rdk.hal.deepsleep.metrics.Metric;
+import com.rdk.hal.deepsleep.metrics.MetricSnapshot;
 
 /**
  *  @brief     Deep Sleep HAL interface.
@@ -126,4 +128,29 @@ interface IDeepSleep {
      * @see setWakeUpTimer()
      */
     int getWakeUpTimer();
+
+    /**
+     * Reads metrics, latched at one instant.
+     *
+     * Callable at any time, including from another thread while
+     * enterDeepSleep() is blocked. The values returned are those of the
+     * service since it initialised.
+     *
+     * Counters only rise and no call resets them. A figure for an interval
+     * is the difference of two snapshots. A counter lower than in an
+     * earlier snapshot means the service restarted; the later snapshot is
+     * then the new baseline.
+     *
+     * @param[in] metrics    The metrics wanted. An empty array asks for every
+     * metric the product supports.
+     *
+     * @returns The latch time and one entry per requested metric that is
+     * supported and has a value. A metric that is not supported, or has no
+     * value at present, is left out; it is not an error.
+     *
+     * @exception binder::Status::Exception::EX_NONE for success.
+     *
+     * @see Metric
+     */
+    MetricSnapshot getMetrics(in Metric[] metrics);
 }

@@ -20,6 +20,7 @@ package com.rdk.hal.hdmiinput;
 import com.rdk.hal.hdmiinput.HDCPProtocolVersion;
 import com.rdk.hal.hdmiinput.HDMIVersion;
 import com.rdk.hal.hdmiinput.VIC;
+import com.rdk.hal.hdmiinput.metrics.Metric;
 
 /**
  *  @brief     HDMI input port device capabilities definition.
@@ -94,4 +95,11 @@ parcelable Capabilities {
      * Indicates support for enhanced audio return channel (eARC).
      */
     boolean supportsEARC;
+
+    /**
+     * The metrics this resource instance serves through getMetrics(), as listed
+     * under metrics.supported in the HAL Feature Profile. getMetrics() leaves
+     * any other member out of its snapshot.
+     */
+    Metric[] supportedMetrics;
 }

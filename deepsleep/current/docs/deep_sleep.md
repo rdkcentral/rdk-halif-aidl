@@ -56,6 +56,7 @@ It operates at the HAL layer and is used by middleware components responsible fo
 | **HAL.DeepSleep.3** | The HAL shall support timer-based wake-up via `setWakeUpTimer()`  | Requires `TIMER` trigger in capabilities; must wake within ±5 seconds |
 | **HAL.DeepSleep.4** | The HAL shall report keycode if the wake-up was RCU-based         | Linux input keycode                                                   |
 | **HAL.DeepSleep.5** | The HAL shall ensure `preconfiguredTriggers[]` are always enabled | Even if not explicitly listed by client                               |
+| **HAL.DeepSleep.6** | Shall serve every metric listed under `metrics.supported` in the HAL Feature Profile through `getMetrics()`, at any time, counting from service initialisation. Every metric is mandatory. | See [metrics](#metrics). |
 
 ---
 
@@ -67,6 +68,9 @@ It operates at the HAL layer and is used by middleware components responsible fo
 | `Capabilities.aidl`  | Parcelable reporting supported and preconfigured triggers |
 | `KeyCode.aidl`       | Parcelable reporting Linux key code from wake-up trigger  |
 | `WakeUpTrigger.aidl` | Enum of supported wake-up sources                         |
+| `metrics/Metric.aidl` | Enum list of the metrics the deep sleep service serves. |
+| `metrics/MetricValue.aidl` | Parcelable pairing a `Metric` with its value. |
+| `metrics/MetricSnapshot.aidl` | Parcelable holding metric values latched at one instant. |
 
 ---
 
@@ -168,6 +172,22 @@ No distinct runtime modes. However, trigger availability may vary by platform. C
 ## Event Handling
 
 This HAL is synchronous and does not emit asynchronous events. It blocks on `enterDeepSleep()` and returns with trigger information when the system resumes.
+
+---
+
+## Metrics
+
+`IDeepSleep.getMetrics()` returns the metrics asked for, latched at one instant with a `CLOCK_MONOTONIC_RAW` timestamp, and is callable at any time, including while `enterDeepSleep()` is blocked. Counters count from service initialisation, are never reset and are kept in memory that deep sleep preserves, so an interval figure is the difference of two snapshots. The rules common to every component are in the [HAL Metrics Pattern](../standards/hal_metrics_pattern.md); what each metric measures, excludes and is used for is in the Doxygen of `Metric.aidl`. Every metric is mandatory. The product lists them under `metrics.supported` in the HAL Feature Profile, and `getCapabilities()` reports the same list at run time in `Capabilities`.
+
+| Metric | Unit | Kind | Support | Meaning |
+|---|---|---|---|---|
+| `ENTRY_REQUESTS` | calls | counter | mandatory | Calls to `enterDeepSleep()`. |
+| `ENTRIES_REFUSED` | calls | counter | mandatory | Calls that returned `false`: deep sleep could not be entered. |
+| `ENTRIES_ABANDONED` | calls | counter | mandatory | Calls abandoned because the wake-up timer expired before entry. |
+| `RESUMES` | resumes | counter | mandatory | Calls in which the device entered deep sleep and resumed. |
+| `DEEP_SLEEP_DURATION_NS` | nanoseconds | counter | mandatory | Total time spent in deep sleep, over every resume. |
+
+Once every call has returned, `ENTRY_REQUESTS` equals `RESUMES` + `ENTRIES_REFUSED` + `ENTRIES_ABANDONED`; a lasting gap means a deep sleep went wrong. The service raises no metric episodes: `enterDeepSleep()` already reports each outcome when it returns.
 
 ---
 

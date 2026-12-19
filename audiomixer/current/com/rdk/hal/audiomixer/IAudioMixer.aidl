@@ -26,6 +26,8 @@ import com.rdk.hal.audiomixer.IAudioOutputPort;
 import com.rdk.hal.audiomixer.InputRouting;
 import com.rdk.hal.audiomixer.Property;
 import com.rdk.hal.audiomixer.PropertyValue;
+import com.rdk.hal.audiomixer.metrics.Metric;
+import com.rdk.hal.audiomixer.metrics.MetricSnapshot;
 
 /**
  * @brief Audio Mixer HAL interface.
@@ -226,4 +228,33 @@ interface IAudioMixer {
      * @see       IAudioMixerController.setInputRouting()
      */
     InputRouting[] getInputRouting();
+
+    /**
+     * Reads the per-input metrics, latched at one instant.
+     *
+     * Serves the INPUT_* members of Metric, one entry per member for each
+     * mixer input, with MetricValue.inputIndex naming the input. The output
+     * port members are read from each port with IAudioOutputPort.getMetrics().
+     *
+     * Callable in any state, without holding the IAudioMixerController. Each
+     * input's figures are kept from the service initialising, whatever source
+     * is routed to it. Counters only rise and no call resets them. A figure for
+     * a session or an interval is the difference of two snapshots for the same
+     * inputIndex, and a rate is that difference divided by the difference of
+     * their timestampNs. A counter lower than in an earlier snapshot means the
+     * service restarted; the later snapshot is then the new baseline.
+     *
+     * @param[in] metrics    The metrics wanted. An empty array asks for every
+     * per-input metric the product supports.
+     *
+     * @returns The latch time and, for each mixer input, one entry per
+     * requested metric that is supported and has a value. A metric that is
+     * not supported, is not a per-input member, or has no value at present, is
+     * left out; it is not an error.
+     *
+     * @exception binder::Status::Exception::EX_NONE for success.
+     *
+     * @see Metric, Capabilities.supportedMetrics
+     */
+    MetricSnapshot getMetrics(in Metric[] metrics);
 }

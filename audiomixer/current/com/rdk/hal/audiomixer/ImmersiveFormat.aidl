@@ -32,7 +32,7 @@ package com.rdk.hal.audiomixer;
  * @copyright Copyright 2026 RDK Management
  */
 @VintfStability
-@Backing(type="int")
+@Backing(type = "int")
 enum ImmersiveFormat {
     /** No immersive content; channel-based audio only. */
     NONE = 0,

@@ -36,7 +36,16 @@
 compositeinput:
   interfaceVersion: current
 
-  # Per-port configuration
+  # Metrics this product serves through ICompositeInputPort.getMetrics(), for every
+  # resource instance; getCapabilities() reports the same list in
+  # PortCapabilities. Every member is mandatory. The port raises no episodes:
+  # onSignalStatusChanged() already reports each change.
+  metrics:
+    supported:
+      - SIGNAL_LOCKS         # mandatory
+      - SIGNAL_DROPS         # mandatory
+      - UNSUPPORTED_SIGNALS  # mandatory
+      - STARTED_DURATION_NS  # mandatory
   ports:
     - id: 0
       name: "Front Panel Composite"
