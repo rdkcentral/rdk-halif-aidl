@@ -26,7 +26,7 @@ import com.rdk.hal.audiomixer.Property;
  *
  * Describes whether the mixer supports secure audio processing and
  * details all supported input configurations, including the number
- * and type of inputs, supported content types and codecs.
+ * of inputs and their supported content types. Every input takes PCM.
  *
  * @author    Luc Kennedy-Lamb
  * @author    Peter Stieglitz
@@ -42,7 +42,7 @@ parcelable Capabilities {
 
     /**
      * List of property keys supported by this mixer.
-     * e.g. MIXING_MODE and MUTE.
+     * e.g. LATENCY_MS.
      */
     Property[] supportedProperties;
 
@@ -58,9 +58,8 @@ parcelable Capabilities {
      * - etc.
      *
      * When routing audio sources via setInputRouting(), check this array to:
-     * 1. Find which mixer input(s) support your required codec (e.g., AC3, PCM)
-     * 2. Verify the input supports your content type (STREAM, CLIP, TTS)
-     * 3. Use the matching array index in the InputRouting array to connect your source
+     * 1. Find which mixer input(s) support your content type (STREAM, CLIP, TTS)
+     * 2. Use the matching array index in the InputRouting array to connect your source
      *
      * The array length indicates the total number of mixer inputs available.
      */

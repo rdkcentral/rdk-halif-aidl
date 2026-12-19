@@ -18,23 +18,19 @@
  */
 package com.rdk.hal.audiomixer;
 
-import com.rdk.hal.audiomixer.Codec;
 import com.rdk.hal.audiomixer.ContentType;
 
 /**
  * @brief Audio Mixer Input Capability Definition.
  *
- * Describes the capabilities of a single mixer input, including supported
- * content types (STREAM, CLIP, TTS) and codecs (PCM, AC3, etc.).
+ * Describes one mixer input. Every mixer input takes PCM: decoding happens
+ * upstream of the mixer, in the Audio Decoder, and mixing many PCM streams
+ * into one is the job of a middleware PCM pre-mixer, not of the mixer.
  *
  * Usage workflow:
  * 1. Call IAudioMixer.getCapabilities() to retrieve Capabilities.inputs[] array
- * 2. Examine each inputs[i] to find a mixer input that supports your codec/content type
+ * 2. Examine each inputs[i] to find a mixer input that supports your content type
  * 3. Use the array index i in InputRouting to connect your audio source to that mixer input
- *
- * For example, to route compressed AC3 audio:
- * - Check inputs[0].supportedCodecs contains Codec.AC3
- * - Use setInputRouting() with routing[0] to connect your source to mixer input 0
  *
  * @author    Luc Kennedy-Lamb
  * @author    Peter Stieglitz
@@ -47,11 +43,6 @@ parcelable MixerInput {
      * @brief List of content types this input supports.
      */
     ContentType[] supportedContentTypes;
-
-    /**
-     * @brief List of codecs supported for this input.
-     */
-    Codec[] supportedCodecs;
 
     /**
      * @brief Human-readable name for this audio mixer input.
