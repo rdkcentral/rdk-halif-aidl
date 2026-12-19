@@ -28,12 +28,6 @@ AMBER_SHARED_ROWS=""
 RED_SOC_ROWS=""
 RED_OEM_ROWS=""
 RED_SHARED_ROWS=""
-GREEN_SOC_REVIEW_ROWS=""
-GREEN_OEM_REVIEW_ROWS=""
-AMBER_SOC_REVIEW_ROWS=""
-AMBER_OEM_REVIEW_ROWS=""
-RED_SOC_REVIEW_ROWS=""
-RED_OEM_REVIEW_ROWS=""
 
 # RAG colour indicators
 RAG_GREEN="🟢"
@@ -60,57 +54,6 @@ yaml_nested() {
         }
     ' "$file"
 }
-
-# Parse reviewer map (Team: status) and return "reviewed/total" count
-yaml_review_progress() {
-    local file="$1"
-    # Indentation-agnostic: yaml_reviewer_status below matches any depth, so a
-    # depth-specific pattern here silently reported 0/0 for a component whose
-    # reviewers block was indented differently, while its per-team columns
-    # still rendered correctly.
-    awk '
-        /^reviewers:/ {found=1; next}
-        found && /^[^ #]/ {found=0}
-        found && /^[ \t]+[A-Za-z]/ {
-            split($0, a, ": ")
-            gsub(/^[ \t]+/, "", a[1])
-            total++
-            if (a[2] == "reviewed") reviewed++
-            else if (a[2] == "abstained") abstained++
-        }
-        END { printf "%d/%d", reviewed+0, total+0 }
-    ' "$file"
-}
-
-# Get review status for a specific team from a file
-yaml_reviewer_status() {
-    local file="$1" team="$2"
-    awk -v t="$team" '
-        /^reviewers:/ {found=1; next}
-        found && /^[^ #]/ {found=0}
-        found && index($0, t": ") {
-            sub(/.*: /, "")
-            print
-            exit
-        }
-    ' "$file"
-}
-
-# Map reviewer status to visual indicator
-review_icon() {
-    case "$1" in
-        reviewed)           echo "✅" ;;
-        in_review)          echo "🔍" ;;
-        changes_requested)  echo "🔁" ;;
-        recheck)            echo "🔄" ;;
-        pending)            echo "☐" ;;
-        abstained)          echo "➖" ;;
-        *)                  echo "N/A" ;;
-    esac
-}
-
-# All teams (column order)
-ALL_TEAMS="Architecture Product_Architecture AV_Architecture Broadcast_Team Control_Manager_Architecture Graphics_Architecture Connectivity_Architecture Kernel_Architecture Vendor_Layer_Team"
 
 # Derive component path label (e.g. "vsi/kernel" or "boot")
 component_path() {
@@ -153,7 +96,6 @@ for f in $METADATA_FILES; do
     # Normalize YAML null (~) to empty so the ${var:-—} default triggers
     [ "$review_deadline" = "~" ] && review_deadline=""
     [ "$target_green" = "~" ] && target_green=""
-    review_progress=$(yaml_review_progress "$f")
     path=$(component_path "$f")
     icon=$(rag_icon "$status")
 
@@ -189,40 +131,23 @@ for f in $METADATA_FILES; do
         fi
     }
 
-    # Helper: append review row to the correct SOC/OEM bucket
-    append_review_row() {
-        local soc_var="$1" oem_var="$2" the_row="$3"
-        if [ "$comp_type" = "SOC" ]; then
-            eval "${soc_var}=\"\${${soc_var}}\${the_row}\\n\""
-        else
-            eval "${oem_var}=\"\${${oem_var}}\${the_row}\\n\""
-        fi
-    }
 
     # One row per presentation path (one for most components; two for sensor).
     # Each presented capability counts once in the totals.
     for row_path in $row_paths; do
         TOTAL=$((TOTAL + 1))
 
-        # Build row (AMBER/RED use full detail, with lifecycle dates — no Reviews column)
+        # Build row (AMBER/RED use full detail, with lifecycle dates)
         row="| ${icon} | ${row_path} | ${version} | ${priority:-—} | ${status_detail:-—} | ${action:-—} | ${review_deadline:-—} | ${target_green:-—} | ${owners:-—} |"
 
-        # Build GREEN row (per-team detail is in the Review Status section)
-        green_row="| ${icon} | ${row_path} | ${version} | ${description:-—} | ${review_progress} | ${owners:-—} |"
+        # Build GREEN row
+        green_row="| ${icon} | ${row_path} | ${version} | ${description:-—} | ${owners:-—} |"
 
-        # Build review detail row with per-team columns
-        detail_row="| ${icon} | ${row_path} | ${review_progress}"
-        for team in $ALL_TEAMS; do
-            team_status=$(yaml_reviewer_status "$f" "$team")
-            detail_row="${detail_row} | $(review_icon "$team_status")"
-        done
-        detail_row="${detail_row} |"
 
         case "$status" in
             GREEN)
                 GREEN_COUNT=$((GREEN_COUNT + 1))
                 append_row GREEN_SOC_ROWS GREEN_OEM_ROWS GREEN_SHARED_ROWS "$green_row"
-                append_review_row GREEN_SOC_REVIEW_ROWS GREEN_OEM_REVIEW_ROWS "$detail_row"
                 # If component has a risk note, also list it in AMBER as a watch item
                 if [ -n "$risk" ]; then
                     amber_row="| ${RAG_AMBER} | ${row_path} *(risk)* | ${version} | ${priority:-—} | ${status_detail:-—} | ${risk} | ${review_deadline:-—} | ${target_green:-—} | ${owners:-—} |"
@@ -232,12 +157,10 @@ for f in $METADATA_FILES; do
             AMBER)
                 AMBER_COUNT=$((AMBER_COUNT + 1))
                 append_row AMBER_SOC_ROWS AMBER_OEM_ROWS AMBER_SHARED_ROWS "$row"
-                append_review_row AMBER_SOC_REVIEW_ROWS AMBER_OEM_REVIEW_ROWS "${priority:-99}\t${detail_row}"
                 ;;
             RED)
                 RED_COUNT=$((RED_COUNT + 1))
                 append_row RED_SOC_ROWS RED_OEM_ROWS RED_SHARED_ROWS "$row"
-                append_review_row RED_SOC_REVIEW_ROWS RED_OEM_REVIEW_ROWS "${priority:-99}\t${detail_row}"
                 ;;
         esac
     done
@@ -278,8 +201,8 @@ cat > "$OUTPUT" << HEADER
 
 ### SOC Components
 
-| | Component | Current Version | Description | Reviews | Owners |
-|---|-----------|---------|-------------|---------|--------|
+| | Component | Current Version | Description | Owners |
+|---|-----------|---------|-------------|--------|
 HEADER
 
 echo -e "$GREEN_SOC_ROWS" >> "$OUTPUT"
@@ -288,8 +211,8 @@ cat >> "$OUTPUT" << 'GREEN_OEM'
 
 ### OEM Components
 
-| | Component | Current Version | Description | Reviews | Owners |
-|---|-----------|---------|-------------|---------|--------|
+| | Component | Current Version | Description | Owners |
+|---|-----------|---------|-------------|--------|
 GREEN_OEM
 
 echo -e "$GREEN_OEM_ROWS" >> "$OUTPUT"
@@ -299,8 +222,8 @@ cat >> "$OUTPUT" << 'GREEN_SHARED'
 
 ### Shared
 
-| | Component | Current Version | Description | Reviews | Owners |
-|---|-----------|---------|-------------|---------|--------|
+| | Component | Current Version | Description | Owners |
+|---|-----------|---------|-------------|--------|
 GREEN_SHARED
 echo -e "$GREEN_SHARED_ROWS" >> "$OUTPUT"
 fi
@@ -379,71 +302,6 @@ cat >> "$OUTPUT" << 'RED_SHARED'
 RED_SHARED
 echo -e "$RED_SHARED_ROWS" >> "$OUTPUT"
 fi
-
-REVIEW_HEADER="| | Component | Progress | Arch | Prod | AV | Broadcast | Ctrl Mgr | Graphics | Connectivity | Kernel | Vendor |
-|---|-----------|----------|------|------|-----|-----------|----------|----------|--------------|--------|--------|"
-
-cat >> "$OUTPUT" << 'REVIEW_SECTION'
-
----
-
-## Review Status by Component
-
-**Column key:** Arch = Architecture · Prod = Product Architecture · AV = AV Architecture · Broadcast = Broadcast Team · Ctrl Mgr = Control Manager Architecture · Graphics = Graphics Architecture · Connectivity = Connectivity Architecture · Kernel = Kernel Architecture · Vendor = Vendor Layer Team. (Architecture and Product Architecture are the same organisational group reviewing as separate stakeholders.)
-
-> ✅ Reviewed | 🔍 In Review | 🔁 Changes Requested | 🔄 Recheck | ☐ Pending | ➖ Abstained | N/A Not assigned
-
-### SOC — 🟢 GREEN
-
-REVIEW_SECTION
-
-echo "$REVIEW_HEADER" >> "$OUTPUT"
-printf '%b' "$GREEN_SOC_REVIEW_ROWS" >> "$OUTPUT"
-
-cat >> "$OUTPUT" << 'SOC_AMBER_REVIEW'
-
-### SOC — 🟡 AMBER
-
-SOC_AMBER_REVIEW
-
-echo "$REVIEW_HEADER" >> "$OUTPUT"
-printf '%b' "$AMBER_SOC_REVIEW_ROWS" | sed '/^$/d' | sort -t$'\t' -k1 -n | cut -f2- >> "$OUTPUT"
-
-cat >> "$OUTPUT" << 'SOC_RED_REVIEW'
-
-### SOC — 🔴 RED
-
-SOC_RED_REVIEW
-
-echo "$REVIEW_HEADER" >> "$OUTPUT"
-printf '%b' "$RED_SOC_REVIEW_ROWS" | sed '/^$/d' | sort -t$'\t' -k1 -n | cut -f2- >> "$OUTPUT"
-
-cat >> "$OUTPUT" << 'OEM_GREEN_REVIEW'
-
-### OEM — 🟢 GREEN
-
-OEM_GREEN_REVIEW
-
-echo "$REVIEW_HEADER" >> "$OUTPUT"
-printf '%b' "$GREEN_OEM_REVIEW_ROWS" >> "$OUTPUT"
-
-cat >> "$OUTPUT" << 'OEM_AMBER_REVIEW'
-
-### OEM — 🟡 AMBER
-
-OEM_AMBER_REVIEW
-
-echo "$REVIEW_HEADER" >> "$OUTPUT"
-printf '%b' "$AMBER_OEM_REVIEW_ROWS" | sed '/^$/d' | sort -t$'\t' -k1 -n | cut -f2- >> "$OUTPUT"
-
-cat >> "$OUTPUT" << 'OEM_RED_REVIEW'
-
-### OEM — 🔴 RED
-
-OEM_RED_REVIEW
-
-echo "$REVIEW_HEADER" >> "$OUTPUT"
-printf '%b' "$RED_OEM_REVIEW_ROWS" | sed '/^$/d' | sort -t$'\t' -k1 -n | cut -f2- >> "$OUTPUT"
 
 cat >> "$OUTPUT" << 'FOOTER'
 
