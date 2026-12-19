@@ -2,6 +2,10 @@
 
 The steps to cut release `X.Y.Z`, in order. Every step is a `scripts/release.sh` command, and each stops with an error when something is wrong. The rules the tool applies (change classes, version bumps, the structural audit) are in the [HAL Delivery & Versioning SOP](versioning-sop.md).
 
+This runbook releases the repository and its component snapshots. Selecting,
+qualifying and publishing a vendor or middleware baseline from those snapshots
+is a separate step, described in the [Baseline Release Guide](baseline-releases.md).
+
 ```mermaid
 flowchart TD
     A[1. --check-milestone] --> B[2. --audit: decide the doubts]

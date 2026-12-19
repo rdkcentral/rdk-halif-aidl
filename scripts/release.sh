@@ -735,6 +735,10 @@ pins_load() {
     while IFS=$'\t' read -r comp val base reason; do
         [[ -n "${comp}" && "${base}" == "${_pin_baseline}" ]] || continue
         if [[ "${val}" =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then
+            if [[ -n "$(_release_version_error "${val}")" ]]; then
+                warn "Ignoring remembered pin ${comp} ${val}: $(_release_version_error "${val}")."
+                continue
+            fi
             PIN_VERSIONS[$comp]="${val}"
         elif _class_bump "${val}" >/dev/null; then
             PIN_CLASS[$comp]="$(_class_bump "${val}")"
@@ -753,8 +757,24 @@ pins_save() {
     done
     [[ ${#PIN_VERSIONS[@]} -gt 0 || ${#PIN_CLASS[@]} -gt 0 ]] || rm -f "${PIN_FILE}"
 }
+# The release-version rules: era 0 is 0.<major 1-99>.<minor>.<bugfix>; after
+# the freeze (era 1) only minor moves, 1.0.<minor>.0. Prints why a version
+# breaks them, or nothing when it is valid.
+_release_version_error() {
+    local v="$1"
+    [[ "${v}" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || { echo "not a version (X.Y.Z.W)"; return; }
+    case "${v}" in
+        0.0.*) echo "an era-0 major is at least 1" ;;
+        0.*)   ;;
+        1.*)   [[ "${v}" =~ ^1\.0\.[0-9]+\.0$ ]] \
+                   || echo "after the freeze only minor moves: 1.0.<minor>.0" ;;
+        *)     echo "the era is 0 (specification) or 1 (frozen)" ;;
+    esac
+}
 pin_set() {
-    [[ "$2" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || die "pin: '$2' is not a version (X.Y.Z.W)."
+    local _err
+    _err="$(_release_version_error "$2")"
+    [[ -z "${_err}" ]] || die "pin: '$2' — ${_err}."
     [[ -f "${REPO_ROOT}/$1/metadata.yaml" ]] || die "pin: $1/metadata.yaml not found — no such component."
     PIN_VERSIONS[$1]="$2"
     unset 'PIN_CLASS[$1]' 'PIN_REASON[$1]'
@@ -2881,6 +2901,20 @@ compute_next_versions() {
         return 0
     fi
 
+    # Era 1 (frozen, strict AIDL): 1.0.<minor>.0, reported as Android ordinal
+    # minor+1. Every release takes the next ordinal — a documentation-only
+    # change too, because the contract hash covers comments — so the bugfix
+    # field stays 0 and a breaking change is refused.
+    if [[ "${current_version}" =~ ^1\.0\.([0-9]+)\.0$ ]]; then
+        if [[ "${bump}" == "generation" ]]; then
+            NEXT_NOTE="breaking change on frozen interface: create new component instead"
+            return 0
+        fi
+        NEXT_VERSION="1.0.$((BASH_REMATCH[1] + 1)).0"
+        [[ "${bump}" == "patch" ]] && NEXT_NOTE="docs-only change on frozen interface: next ordinal"
+        return 0
+    fi
+
     if [[ "${current_version}" =~ ^[0-9]+$ ]]; then
         if [[ "${bump}" == "generation" ]]; then
             NEXT_NOTE="breaking change on frozen interface: create new component instead"
@@ -2936,28 +2970,34 @@ is_buildable_component() {
 # ----------------------------------------------------------------------------
 # Frozen interface VERSION + contract HASH (#633)
 # ----------------------------------------------------------------------------
-# getInterfaceVersion() reports the RELEASE version itself, encoded as a
-# fixed-width positional int32 — self-describing, no lookup table. Field
-# widths are 1-2-2-1 over X.Y.Z.W (era.major.minor.doc): era is a single
-# digit (0 = pre-android-versioning, 1 = post), major/minor get two digits,
-# the doc/bugfix respin one digit. So:
-#   0.2.0.0  -> 0|02|00|0 ->   2000
-#   0.3.0.0  -> 0|03|00|0 ->   3000
-#   0.1.0.1  -> 0|01|00|1 ->   1001
-#   0.10.0.0 -> 0|10|00|0 ->  10000
-#   1.0.0.0  -> 1|00|00|0 -> 100000
-# Decode: pad to 6 digits, read 1|2|2|1 — era=v/100000, major=(v/1000)%100,
-# minor=(v/10)%100, doc=v%10. Monotonic across ALL releases (0.x < 1.x)
-# because the same scheme is used forever — there is no later switch to bare
-# ordinals. Max 9.99.99.9 = 999,999, tiny next to int32 max. A field beyond
-# its width (era/doc > 9, major/minor > 99) is not encodable and leaves the
-# snapshot unfrozen rather than emit a wrong number — note the doc field caps
-# at 9: a 10th doc-only respin of the same minor forces a minor bump.
+# getInterfaceVersion() depends on the era of the release:
+#
+#  - Era 0 (0.<major>.<minor>.<bugfix>, specification phase): the release
+#    packed into a fixed-width positional int, widths 1-2-2-1 over
+#    era.major.minor.bugfix:
+#      0.1.0.0 -> 0|01|00|0 ->  1000
+#      0.1.0.1 -> 0|01|00|1 ->  1001
+#      0.2.0.0 -> 0|02|00|0 ->  2000
+#      0.3.1.0 -> 0|03|01|0 ->  3010
+#    Decode: major=(v/1000)%100, minor=(v/10)%100, bugfix=v%10. The lowest
+#    value is 1000 (0.1.0.0); 0.0.x.y is not encodable, so era-0 values never
+#    enter the era-1 range below.
+#  - Era 1 (1.0.<minor>.0, frozen): the strict Android AIDL ordinal,
+#    minor+1 — 1.0.0.0 -> 1, 1.0.1.0 -> 2, 1.0.3.0 -> 4. Every release takes
+#    the next ordinal: the major never bumps, and a documentation-only change
+#    bumps minor because the contract hash covers comments. Ordinals stay
+#    below 1000, so the value range alone tells the eras apart.
+#
+# Anything else (era >= 2, a non-zero era-1 major or bugfix, a field beyond
+# its width) is not encodable and leaves the snapshot unfrozen rather than
+# emit a wrong number — note the era-0 bugfix field caps at 9: a 10th
+# doc-only respin of the same minor forces a minor bump.
 # getInterfaceHash() is the toolchain's aidl_hash_gen digest. current/ carries
 # neither field, so dev builds report HASH="notfrozen" — the pre-freeze
-# marker. Snapshot builds compile the generated src/*.cpp without
-# regenerating bindings, so both values are baked in at freeze time: stamp
-# current/, regenerate, copy into the snapshot, restore current/.
+# marker (see HandleModules.cmake for the version a dev build reports).
+# Snapshot builds compile the generated src/*.cpp without regenerating
+# bindings, so both values are baked in at freeze time: stamp current/,
+# regenerate, copy into the snapshot, restore current/.
 _snapshot_version_int() {
     local ver="$1" out="" f i
     # Require EXACTLY four numeric dot-separated fields (X.Y.Z.W); malformed
@@ -2968,15 +3008,30 @@ _snapshot_version_int() {
     fi
     local widths=(1 2 2 1) fields
     IFS='.' read -ra fields <<< "${ver}"
-    for i in 0 1 2 3; do
-        f="$((10#${fields[i]}))"
-        if (( f >= 10 ** widths[i] )); then
+    for i in 0 1 2 3; do fields[i]="$((10#${fields[i]}))"; done
+    case "${fields[0]}" in
+        0)
+            (( fields[1] >= 1 )) || { echo ""; return 0; }
+            for i in 0 1 2 3; do
+                if (( fields[i] >= 10 ** widths[i] )); then
+                    echo ""
+                    return 0
+                fi
+                out+=$(printf "%0${widths[i]}d" "${fields[i]}")
+            done
+            echo "$((10#${out}))"        # base-10 (avoid octal on leading zeros)
+            ;;
+        1)
+            if (( fields[1] != 0 || fields[3] != 0 || fields[2] > 998 )); then
+                echo ""
+                return 0
+            fi
+            echo "$(( fields[2] + 1 ))"
+            ;;
+        *)
             echo ""
-            return 0
-        fi
-        out+=$(printf "%0${widths[i]}d" "${f}")
-    done
-    echo "$((10#${out}))"        # base-10 (avoid octal on leading zeros)
+            ;;
+    esac
 }
 
 # Contract hash via the toolchain's own hasher (aidl_hash_gen), so the
@@ -3081,7 +3136,8 @@ create_snapshot() {
     fi
 
     # Freeze-stamp current/ so the regenerated bindings carry the real
-    # interface VERSION (positional release int, e.g. 0.2.0.0 -> 2000) +
+    # interface VERSION (era 0: positional, 0.2.0.0 -> 2000; era 1: Android
+    # ordinal, 1.0.3.0 -> 4) +
     # contract HASH instead of 1/"notfrozen" (#633). Restored right after the
     # copy below; current/'s own generated code returns to notfrozen at the
     # next dev build.
@@ -3093,8 +3149,11 @@ create_snapshot() {
         rm -f "${_cur}/.hash"
         _ifyaml_bak=""
     }
-    if [[ -z "${_iface_version}" ]]; then
-        warn "  [${comp}] version ${version} is not encodable (needs X.Y.Z.W, fields 0-99); ${version}/ will be left unfrozen (VERSION=1/notfrozen)."
+    if [[ -z "${_iface_version}" && "${version}" != 0.* ]]; then
+        warn "  [${comp}] version ${version} is not a frozen release (1.0.<0-998>.0: after the freeze only minor moves); refusing to snapshot it."
+        return 1
+    elif [[ -z "${_iface_version}" ]]; then
+        warn "  [${comp}] version ${version} is not encodable (needs 0.<1-99>.<0-99>.<0-9>); ${version}/ will be left unfrozen (VERSION=1/notfrozen)."
     elif [[ -f "${_cur}/interface.yaml" ]]; then
         if _toolchain_hash "${_cur}" "${_cur}/.hash"; then
             _ifyaml_bak="$(mktemp)"
@@ -4282,7 +4341,7 @@ run_structural_audit() {
         _era="${_prev%%.*}"
         _expected="-"
         _code_next="-"
-        if [[ "${_prev}" =~ ^0\. ]]; then
+        if [[ "${_prev}" =~ ^0\. || "${_prev}" =~ ^1\.0\.[0-9]+\.0$ ]]; then
             compute_next_versions "${_prev}" "${_code}"
             _code_next="${NEXT_VERSION}"
             _expected="${_code_next}"
@@ -4310,7 +4369,7 @@ run_structural_audit() {
         _pin="${PIN_VERSIONS[$comp]:-}"
         _pin_note="pinned to ${_pin} by stage --version"
         _pin_recovered=0
-        if [[ -z "${_pin}" && -n "${PIN_CLASS[$comp]:-}" && "${_prev}" =~ ^0\. ]]; then
+        if [[ -z "${_pin}" && -n "${PIN_CLASS[$comp]:-}" && ( "${_prev}" =~ ^0\. || "${_prev}" =~ ^1\.0\.[0-9]+\.0$ ) ]]; then
             compute_next_versions "${_prev}" "${PIN_CLASS[$comp]}"
             _pin="${NEXT_VERSION}"
             _pin_note="confirmed $(_bump_class "${PIN_CLASS[$comp]}") (${_pin}): ${PIN_REASON[$comp]:-}"

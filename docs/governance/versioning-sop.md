@@ -9,16 +9,26 @@ that SoC vendors and OEMs implement against. Components are frozen
 individually as they become ready; the full baseline is reached when all
 components have been frozen.
 
+Here, **AIDL Baseline** means permanent interface freeze, not a layer's
+release selection. Vendor and middleware release baselines are independently
+approved and published under the [Baseline Release Guide](baseline-releases.md).
+
 The lifecycle has two distinct phases:
 
-| Phase | Versions | What is happening |
-|-------|----------|-------------------|
-| **Pre-Baseline** (current) | `0.<gen>.<minor>.<patch>` | Interfaces are being defined, reviewed, and iterated. Breaking changes are expected — that is the point of this phase. Each component moves RED → AMBER → GREEN through 14+5 review cycles. |
-| **Post-Baseline** | AIDL version `1`, `2`, `3`... | Interfaces are **frozen**. All changes are 100% backwards compatible (AIDL stable versioning). A breaking change requires creating an entirely new module. |
+| Phase | Versions | Compatibility promise | What is happening |
+|-------|----------|-----------------------|-------------------|
+| **Pre-Baseline** (current) | `0.<gen>.<minor>.<patch>` | **Backwards-compatible within a generation.** A client built against `0.<gen>.a.b` works with any later `0.<gen>.*.*` service; a generation bump breaks compatibility. | Interfaces are being defined, reviewed, and iterated. Breaking changes are expected — that is the point of this phase — and each one bumps the generation. Each component moves RED → AMBER → GREEN through 14+5 review cycles. |
+| **Post-Baseline** | `1.0.<minor>.0` | **Permanent and additive-only** (strict AIDL stable versioning). | Interfaces are **frozen**. Only `minor` changes: every release, documentation-only ones included, bumps it. A breaking change is impossible; it requires creating an entirely new module. |
 
 We are currently in the **Pre-Baseline** phase. Getting the interfaces right
-now is critical — once a component is frozen and moves to AIDL versioning,
-its contract is permanent.
+now is critical — once a component is frozen and moves to strict AIDL
+versioning, its contract is permanent.
+
+Because pre-baseline promises compatibility only within a generation, a
+consumer builds a client and a service against the **same** generation and
+verifies at connection that the service's generation matches, gating every
+method added after the oldest release it supports. See the
+[AIDL Versioning Guide](../standards/versioning-guide.md) for the full rules.
 
 ---
 
@@ -406,17 +416,23 @@ Releases are **not** cut on every PR merge. Multiple changes batch into one
 coherent release narrative. See the [0.20.0](../releases/0.20.0.md) and
 [0.15.0](../releases/0.15.0.md) release notes for the pattern.
 
-### Post-Baseline: AIDL Stable Versioning
+### Post-Baseline: Strict AIDL Stable Versioning
 
-Once a component reaches AIDL Baseline and is frozen, it follows **AIDL
+Once a component reaches AIDL Baseline and is frozen, it follows **strict AIDL
 stable interface versioning**. This is a fundamentally different model:
 
 | Rule | Detail |
 |------|--------|
-| **Version = single integer** | `1`, `2`, `3`, `4`... |
 | **100% backwards compatible** | Every version must be fully backwards compatible with all previous versions. Existing methods, signatures, and semantics cannot change. |
 | **Additive only** | New methods and types can be added. Nothing can be removed or modified. |
+| **The generation field freezes** | The era becomes `1` and the generation stops moving — it stays `0` forever. A breaking change is not a bigger bump; it is rejected by the release audit. |
+| **Minor is the version counter** | Every frozen release bumps `minor` (`1.0.0.0` → `1.0.1.0` → `1.0.2.0`), and `getInterfaceVersion()` reports Android's frozen-version integer `minor + 1`: `1`, `2`, `3`. A documentation-only respin bumps `minor` too, because the contract hash covers comments; `patch` stays `0`. |
 | **Breaking change = new module** | If a breaking change is unavoidable, a new module is created (e.g. `hdmi_input` → `hdmi_input_v2`). The original module continues to exist. |
+
+The four-field release number is retained after the freeze, but the service
+reports the Android ordinal, starting again at `1`. The two eras never overlap:
+ordinals are `1`–`999` and pre-freeze values are `1000` and above — see
+[Version Encoding](../standards/versioning-guide.md#version-encoding).
 
 **This is why getting interfaces right pre-baseline is critical.** Once frozen,
 the interface contract is permanent. A mistake after freeze means carrying a new
@@ -667,7 +683,7 @@ get the interfaces right before the permanent freeze.
 The freeze happens **per-component**, not as a monolithic repo-wide event. A
 component that is ready should not be held back because others are still
 iterating. This means the repository will contain a mix of pre-baseline
-(`0.x.y.z`) and frozen (AIDL integer) components at the same time.
+(`0.x.y.z`) and frozen (`1.0.x.0`) components at the same time.
 
 **A component is ready to freeze when:**
 
@@ -683,11 +699,17 @@ iterating. This means the repository will contain a mix of pre-baseline
 
 **On freeze:**
 
-- The component's AIDL version is set to `1` (AIDL stable versioning)
-- The pre-baseline `0.x.y.z` version in `metadata.yaml` is replaced by the
-  AIDL version integer
+- The component release version in `metadata.yaml` becomes `1.0.0.0`,
+  this repository's equivalent of Android's first frozen AIDL version
+- `getInterfaceVersion()` reports Android's frozen-version integer: `1` for
+  `1.0.0.0`, `2` for `1.0.1.0`, and so on
 - Post-Baseline rules take effect for that component — all future changes must
   be 100% backwards compatible, or a new module must be created (see Section 7)
+- Clients of that component no longer require `halcompat.h`: they use the
+  standard `getInterfaceVersion()` check, as on Android
+
+The commands, and what the freeze stamps into the snapshot, are in
+[How to Freeze a HAL Component](howto_freeze.md).
 
 **Full AIDL Baseline** is reached when every component in the repository has
 been individually frozen. This is the milestone, not a gate.
@@ -708,8 +730,9 @@ All changes after freeze must be **100% backwards compatible**:
 - Add new interfaces within the same module
 - Documentation updates
 
-These go through a standard 14+5 review cycle. The AIDL version integer is
-incremented (e.g. version `1` → `2`). The component remains GREEN.
+These go through a standard 14+5 review cycle. An additive interface release
+increments `minor` (`1.0.0.0` to `1.0.1.0`), while documentation-only respins
+increment the final field. The component remains GREEN.
 
 ### Breaking Changes: New Module Required
 
