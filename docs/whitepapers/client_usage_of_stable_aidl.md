@@ -125,9 +125,12 @@ public:
         if (st.isOk()) return out;
 
         // Method genuinely missing on the remote side
-        if (st.getStatus() == STATUS_UNKNOWN_TRANSACTION ||
-            // Method exists but the feature is currently disabled/unavailable
-            st.getExceptionCode() == EX_UNSUPPORTED_OPERATION) {
+        if (st.getStatus() == STATUS_UNKNOWN_TRANSACTION) {
+            return std::nullopt;
+        }
+
+        // Method exists but the feature is currently disabled/unavailable
+        if (st.getExceptionCode() == EX_UNSUPPORTED_OPERATION) {
             return std::nullopt;
         }
 
@@ -142,9 +145,20 @@ private:
         std::string h;
 
         // We treat version 1 as the minimum supported version for IFoo.
-        // If the server cannot report its version, we default to v=1.
-        if (!mRemote->getInterfaceVersion(&v).isOk()) v = 1;
-        if (!mRemote->getInterfaceHash(&h).isOk()) h = "unknown";
+            // A failed version RPC has no compatible fallback. Refuse the connection
+            // rather than assuming a service version.
+            if (!mRemote->getInterfaceVersion(&v).isOk()) {
+                mRemote = nullptr;
+                throw std::runtime_error("Failed to read interface version");
+            }
+            if (!mRemote->getInterfaceHash(&h).isOk()) {
+                mRemote = nullptr;
+                throw std::runtime_error("Failed to read interface hash");
+            }
+            if (h == "notfrozen") {
+                mRemote = nullptr;
+                throw std::runtime_error("Unfrozen service in production");
+            }
 
         mVersion = v;
         mHash = std::move(h);

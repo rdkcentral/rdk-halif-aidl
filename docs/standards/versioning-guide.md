@@ -128,8 +128,8 @@ against `0.x` headers must be rebuilt against the `1.x` headers. In both cases
 degrade.
 
 The obligations that make the matrix hold are in the
-[HAL Service Implementation Guidelines](hal_service_implementation_guidelines.md)
-and [AIDL Client Patterns](client-patterns.md#client-obligations).
+[AIDL Service Implementation Guidelines](aidl_service_implementation_guidelines.md)
+and [AIDL Client Implementation Guidelines](aidl_client_implementation_guidelines.md#client-obligations).
 
 ## What a Service Reports
 
@@ -467,8 +467,8 @@ major keeps those clients working; removal across a major does not. See
 
 - **Interface design and extension rules:** [Permitted Interface Changes](../whitepapers/rdk_aidl_hal_versioning.md#4-permitted-interface-changes)
   and the [AIDL Interface Specification Guidelines](aidl_interface_guidelines.md)
-- **Service and client runtime obligations:** [HAL Service Implementation Guidelines](hal_service_implementation_guidelines.md)
-  and [AIDL Client Patterns](client-patterns.md#client-obligations)
+- **Service and client runtime obligations:** [AIDL Service Implementation Guidelines](aidl_service_implementation_guidelines.md)
+  and [AIDL Client Implementation Guidelines](aidl_client_implementation_guidelines.md#client-obligations)
 - **Semantic versioning primer:** [semantic_versioning.md](semantic_versioning.md)
 - **Worked client example:** [`examples/aidl_versioning/client/`](https://github.com/rdkcentral/rdk-halif-aidl/tree/develop/examples/aidl_versioning/client) — version/hash discovery with the cpp backend
 - **Stable-AIDL client usage:** [client_usage_of_stable_aidl.md](../whitepapers/client_usage_of_stable_aidl.md)

@@ -131,7 +131,7 @@ void test_l1_reboot_with_fallback(void) {
 4. Fall back to v1 equivalent method
 5. Validate v1 method always works (backward compatibility guarantee)
 
-This pattern matches [client-patterns.md](client-patterns.md) Pattern 3 (Try-Catch with Fallback).
+Unlike production clients, which gate in advance — see [client-patterns.md](client-patterns.md) Pattern 3 (Gate Methods Added Later) and Pattern 4 (Distinguish Missing Methods from Unsupported Features) — this test deliberately exercises the fallback path.
 
 ### Progressive Enhancement Pattern
 
@@ -175,9 +175,9 @@ void test_l2_boot_details_progressive(void) {
 ```
 
 **Progressive Enhancement:**
-- Always try newest API first (v3 → v2 → v1)
-- Gracefully degrade through version chain
-- Matches [client-patterns.md](client-patterns.md) Pattern 6
+- Production clients gate in advance and do not probe a newer method before its gate passes.
+- Test suites may intentionally exercise their fallback branch by starting from the latest supported API,
+  then fallback through the version chain, as [client-patterns.md](client-patterns.md) Pattern 4 describes.
 
 ### Version-Conditional Test Execution
 
@@ -425,7 +425,7 @@ void test_l2_capabilities_match_hfp(void) {
 
 Every exclusive resource shall have a VTS test that kills a client holding a claim and then confirms that another
 client can acquire it immediately. This proves the death-driven release of the
-[HAL Service Implementation Guidelines](hal_service_implementation_guidelines.md#binder-death-handling), which no
+[AIDL Service Implementation Guidelines](aidl_service_implementation_guidelines.md#binder-death-handling), which no
 amount of client-side discipline can show: the failure it defends against is the one in which the client runs no more
 code.
 
