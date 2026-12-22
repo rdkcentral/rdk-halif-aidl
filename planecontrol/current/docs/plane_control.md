@@ -280,13 +280,9 @@ The `ASPECT_RATIO` property selects how a video frame is fitted to its plane:
 | `FULL_STRETCH` | Fill the plane with the complete frame; this may distort its proportions. |
 | `ZOOM_WITH_ASPECT` | Fill the plane without distorting proportions; some of the frame may be cropped. |
 
-The following examples show a 4:3 MPEG source with AFD 0 rendered in 4:3 and 16:9 displays under the three policies. Reproduced with permission from Lucien Kennedy-Lamb's *EntOS Audio & Video - Aspect Ratio & Overscan HLA*.
-
-| Aspect-ratio mode | Example |
-|-------------------|---------|
-| `FULL_WITH_ASPECT` (normal/auto) | ![MPEG 4:3 AFD 0 shown on 4:3 and 16:9 displays in normal/auto mode; the 16:9 display uses pillarbox bars.](images/luc_aspect_auto_4_3.jpg) |
-| `FULL_STRETCH` (16:9 fill) | ![MPEG 4:3 AFD 0 shown on 4:3 and 16:9 displays in 16:9 fill mode; the 16:9 display stretches the image.](images/luc_aspect_stretch_4_3.jpg) |
-| `ZOOM_WITH_ASPECT` (zoom) | ![MPEG 4:3 AFD 0 shown on 4:3 and 16:9 displays in zoom mode; the 16:9 display fills the screen by cropping the image.](images/luc_aspect_zoom_4_3.jpg) |
+For example, when presenting a 4:3 source with AFD 0 on a 16:9 plane,
+`FULL_WITH_ASPECT` adds pillarbox bars, `FULL_STRETCH` stretches the image,
+and `ZOOM_WITH_ASPECT` crops it to fill the plane.
 
 `OVERSCAN` is a read-write integer percentage applied equally to all edges of a video plane. A value of `0` displays the full image; the property applies only to `VIDEO` planes. The HAL definition does not specify a supported range or a universal percentage-to-pixel conversion, so clients must use the behaviour documented by the platform implementation.
 
