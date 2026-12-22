@@ -452,10 +452,14 @@ flowchart LR
 | Source | AFD | Active area | Picture aspect ratio |
 |---|---|---|---|
 | Video Sink | `FrameMetadata.afd`, extracted by the decoder as described in [Video Decoder](../videodecoder/video_decoder.md#active-format-description) | `FrameMetadata` `activeX`, `activeY`, `activeWidth`, `activeHeight` | Active area dimensions × `parX`:`parY` |
-| HDMI Input | AVI InfoFrame Data Byte 2 bits R3..R0, valid when Data Byte 1 bit A0 is 1 | Received frame less the bars in Data Bytes 6–13, valid when Data Byte 1 bits B1B0 are non-zero | Active area dimensions × source pixel aspect ratio |
+| HDMI Input | AVI InfoFrame Data Byte 2 bits R3..R0, valid when Data Byte 1 bit A0 is 1 | Received frame less the valid bars indicated by Data Byte 1 bits B0 and B1, as described below | Active area dimensions × source pixel aspect ratio |
 | Composite Input | None; treated as AFD 0 | Received frame | Received frame |
 
 The HDMI Input HAL also reports the AVI InfoFrame to the client through `IHDMIInputControllerListener.onAVIInfoFrame()`. The client does not pass the AFD on to Plane Control.
+
+For bar data, Data Byte 1 bit B0 validates the top and bottom coordinates in
+Data Bytes 6–9, and bit B1 validates the left and right coordinates in Data
+Bytes 10–13. Ignore each coordinate pair when its corresponding bit is 0.
 
 For HDMI input, derive the source pixel aspect ratio from the full received
 picture's aspect ratio and pixel dimensions, using AVI M1M0 or the applicable
