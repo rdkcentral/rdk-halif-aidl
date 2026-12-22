@@ -456,16 +456,23 @@ flowchart LR
 | Source | AFD | Active area | Picture aspect ratio |
 |---|---|---|---|
 | Video Sink | `FrameMetadata.afd`, extracted by the decoder as described in [Video Decoder](../videodecoder/video_decoder.md#active-format-description) | `FrameMetadata` `activeX`, `activeY`, `activeWidth`, `activeHeight` | Active area dimensions × `parX`:`parY` |
-| HDMI Input | AVI InfoFrame Data Byte 2 bits R3..R0, valid when Data Byte 1 bit A0 is 1 | Received frame less the bars in Data Bytes 6–13, valid when Data Byte 1 bits B1B0 are non-zero | AVI InfoFrame Data Byte 2 bits M1M0 |
+| HDMI Input | AVI InfoFrame Data Byte 2 bits R3..R0, valid when Data Byte 1 bit A0 is 1 | Received frame less the bars in Data Bytes 6–13, valid when Data Byte 1 bits B1B0 are non-zero | Active area dimensions × source pixel aspect ratio |
 | Composite Input | None; treated as AFD 0 | Received frame | Received frame |
 
 The HDMI Input HAL also reports the AVI InfoFrame to the client through `IHDMIInputControllerListener.onAVIInfoFrame()`. The client does not pass the AFD on to Plane Control.
+
+For HDMI input, derive the source pixel aspect ratio from the full received
+picture's aspect ratio and pixel dimensions, using AVI M1M0 or the applicable
+VIC or timing fallback. Apply that pixel aspect ratio to the active area
+dimensions after bar removal. For example, a 1920 × 1080 picture signalled
+as 16:9 has square pixels; removing 240-pixel bars from both sides leaves a
+1440 × 1080 active area with a 4:3 display aspect ratio.
 
 ### Applying the AFD
 
 The plane presents a source frame in three steps:
 
-1. The AFD code selects the **image area** within the active area, and for codes 13–15 a **protected area** within the image area, from the table below. An area of a given aspect ratio is the largest rectangle of that ratio inside the active area, centred unless the table says otherwise.
+1. The AFD code selects the **image area** within the active area, and for codes 13–15 a **protected area** within the image area, from the table below. The image area is the largest rectangle of its specified aspect ratio inside the active area; the protected area is the largest rectangle of its specified aspect ratio inside the selected image area. Both are centred unless the table says otherwise.
 2. `Property::ASPECT_RATIO` places the image area in the plane rectangle:
     - `FULL_WITH_ASPECT`: the image area is scaled to fit inside the plane, with letterbox or pillarbox bars.
     - `ZOOM_WITH_ASPECT`: the image area is scaled to fill the plane and cropped. When there is a protected area, the crop stops at the protected area's edges and the remaining space gets bars.
@@ -474,7 +481,7 @@ The plane presents a source frame in three steps:
 
 | AFD code | Image area within the active area | Protected area |
 |---|---|---|
-| 0 | Whole active area (no AFD signalled) | None |
+| 0 | Whole active area (AFD unknown or not signalled) | None |
 | 2 | 16:9, top-aligned | None |
 | 3 | 14:9, top-aligned | None |
 | 4 | Whole active area (the aspect ratio wider than 16:9 is given by the bar data) | None |
@@ -485,7 +492,10 @@ The plane presents a source frame in three steps:
 | 13 | 4:3 | 14:9 |
 | 14 | 16:9 | 14:9 |
 | 15 | 16:9 | 4:3 |
-| 1, 5–7, 12 | Reserved: whole active area | None |
+| 1, 5–7, 12 | Reserved: treated as AFD 0 | None |
+
+A reserved or otherwise invalid AFD value is treated as AFD 0. Bar data and
+codec cropping still define the active area.
 
 A change of AFD, active area or `ASPECT_RATIO` takes effect on the first frame it applies to, with no blank or repeated frame.
 
@@ -500,9 +510,10 @@ The cases where the AFD changes the picture, on a full-screen plane:
 
 ### Ignoring the AFD
 
-`Property::AFD_ENABLE` is set per video plane and defaults to 1. With `AFD_ENABLE` set to 0 the plane uses AFD 8 for every source: the image area is the whole active area, and `ASPECT_RATIO` alone decides the presentation. Bars signalled in bar data or by the codec's cropping still bound the active area.
+`Property::AFD_ENABLE` is set per video plane and defaults to 1. With `AFD_ENABLE` set to 0 the plane treats the AFD as 0 for every source: the image area is the whole active area, and `ASPECT_RATIO` alone decides the presentation. Bars signalled in bar data or by the codec's cropping still bound the active area. On graphics planes the property is fixed at 0 and is read-only.
 
 The setting belongs to the plane, not the source, so it holds across `setVideoSourceDestinationPlaneMapping()` changes. Like the other plane properties it takes effect at the next vsync and can be set atomically with the geometry through `setPropertyMultiAtomic()`.
+
 ## Alpha Blending
 
 Where a plane is configured to use a translucent alpha setting (`Property::ALPHA = 1..254`), the porter-duff operation shall be `OVER` using pre-multiplied alpha.
