@@ -69,16 +69,18 @@ interface IHdmiCec {
     @nullable PropertyValue getProperty(in Property property);
 
     /**
-     * @brief Gets the logical addresses that have been set for filtering.
+     * @brief Gets the logical addresses currently added for filtering.
      *
-     * The broadcast address 0xF is always implied as being filtered as a logical address and
-     * not returned in this array.
+     * Returns every address added with IHdmiCecController.addLogicalAddresses() and not since removed.
+     * Any client can call it, with or without the controller. The broadcast address 0xF is always
+     * implied as being filtered as a logical address and not returned in this array.
      *
      * @returns int[] - an array of addresses. The size of the array will be zero if no additional addresses have been
-     *     set.
+     *     added.
      *
      *
-     * @see addLogicalAddress(), removeLogicalAddress()
+     * @see IHdmiCecController.addLogicalAddresses(), IHdmiCecController.removeLogicalAddresses(),
+     *      Property::MAX_LOGICAL_ADDRESSES
      */
     int[] getLogicalAddresses();
 

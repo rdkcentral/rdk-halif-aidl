@@ -694,7 +694,8 @@ class History(unittest.TestCase):
 
     def test_release_history_reads_each_tag(self):
         root = tmpdir()
-        git = lambda *a: rh.subprocess.run(["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@t"] + list(a),
+        git = lambda *a: rh.subprocess.run(["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@t",
+                                            "-c", "core.hooksPath=/dev/null"] + list(a),
                                            check=True, capture_output=True)
         git("init", "-q")
         for tag, v in (("0.1.0", "0.1.0.0"), ("0.2.0", "0.2.0.0")):
@@ -778,7 +779,8 @@ class MetadataPriority(unittest.TestCase):
         self.assertEqual(rh.all_components(root, labels), ["firmwareupdate"])
         # A repo with no metadata.yaml (linux_binder_idl) has its labels, less the retired ones.
         self.assertEqual(rh.all_components(EMPTY, labels), ["metrics"])
-        git = lambda *a: rh.subprocess.run(["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@t"] + list(a),
+        git = lambda *a: rh.subprocess.run(["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@t",
+                                            "-c", "core.hooksPath=/dev/null"] + list(a),
                                            check=True, capture_output=True)
         git("init", "-q")
         os.rename(os.path.join(root, "firmwareupdate"), os.path.join(root, "flash"))

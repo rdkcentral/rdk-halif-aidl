@@ -1,0 +1,1367 @@
+# Copyright 2026 RDK Management
+# Licensed under the Apache License, Version 2.0
+# SPDX-License-Identifier: Apache-2.0
+#
+# Pictures for the Brick Model whitepapers that no other script draws:
+# p1 to p11 and p14. Each is a canvas: things placed where they go.
+#   python3 scripts/brick-model/brickdraw.py scripts/brick-model/whitepaper-pictures.yaml \
+#       docs/whitepapers/images/brick-model --png
+
+pictures:
+
+  # ---------------------------------------------------------------- p1
+  - name: p1-product
+    layout: canvas
+    size: [2000, 1120]
+    title: "A product is three walls stacked on a baseplate"
+    subtitle: "Exploded view. Each wall is a tested, versioned layer release, built from tested, versioned bricks."
+    items:
+      - kind: iso
+        x: 1130
+        y: 431
+        u: 25
+        parts:
+          - {plate: [-1, -0.5, 0, 17, 3]}
+          # vendor wall v3
+          - {brick: [0, 0, 0.35, 3, 2, 1], colour: green}
+          - {brick: [0, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [3, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [3, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [5, 0, 0.35, 2, 2, 1], colour: grey, label: OSS, size: 15, at: [5.35, 2, 0.62]}
+          - {brick: [7, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [7, 0, 1.35, 2, 2, 1], colour: green}
+          - {label: v3, at: [0.3, 2, 0.85], size: 40}
+          # middleware wall v7
+          - {brick: [0, 0, 4.95, 3, 2, 1], colour: blue}
+          - {brick: [0, 0, 5.95, 2, 2, 1], colour: blue}
+          - {brick: [3, 0, 4.95, 2, 2, 1], colour: blue}
+          - {brick: [3, 0, 5.95, 2, 2, 1], colour: blue}
+          - {brick: [5, 0, 4.95, 2, 2, 1], colour: grey, label: OSS, size: 15, at: [5.35, 2, 5.22]}
+          - {brick: [7, 0, 4.95, 2, 2, 1], colour: blue}
+          - {brick: [7, 0, 5.95, 2, 2, 1], colour: blue}
+          - {label: v7, at: [0.3, 2, 5.45], size: 40}
+          # application wall v5
+          - {brick: [0, 0, 9.55, 3, 2, 1], colour: red}
+          - {brick: [0, 0, 10.55, 2, 2, 1], colour: red}
+          - {brick: [3, 0, 9.55, 2, 2, 1], colour: red}
+          - {brick: [3, 0, 10.55, 2, 2, 1], colour: red}
+          - {brick: [5, 0, 9.55, 2, 2, 1], colour: grey, label: OSS, size: 15, at: [5.35, 2, 9.82]}
+          - {brick: [7, 0, 9.55, 2, 2, 1], colour: red}
+          - {brick: [7, 0, 10.55, 2, 2, 1], colour: red}
+          - {label: v5, at: [0.3, 2, 10.05], size: 40}
+          # the walls line up: dashed guides down their left end
+          - {line: [[0, 2, 9.55], [0, 2, 2.35]], dash: "6 6"}
+          - {line: [[0, 0.7, 9.55], [0, 0.7, 2.35]], dash: "6 6"}
+          - {dot: [0, 2, 3.65]}
+          # the VSI column rises through all three walls
+          - {brick: [9, 0, 0.35, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [12, 0, 0.35, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [9, 0, 1.15, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [12, 0, 1.15, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [9, 0, 1.95, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [12, 0, 1.95, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [9, 0, 2.75, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [12, 0, 2.75, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [9, 0, 3.55, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [12, 0, 3.55, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [9, 0, 4.35, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [12, 0, 4.35, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [9, 0, 5.15, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [12, 0, 5.15, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [9, 0, 5.95, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [12, 0, 5.95, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [9, 0, 6.75, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [12, 0, 6.75, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [9, 0, 7.55, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [12, 0, 7.55, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [9, 0, 8.35, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [12, 0, 8.35, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [9, 0, 9.15, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [12, 0, 9.15, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [9, 0, 9.95, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [12, 0, 9.95, 3, 2, 0.8], colour: yellow, studs: false}
+          - {brick: [9, 0, 10.75, 3, 2, 0.8], colour: yellow}
+          - {brick: [12, 0, 10.75, 3, 2, 0.8], colour: yellow}
+          - {label: VSI, at: [10.4, 2, 4.6], size: 64}
+      # leader lines from the labels to the stack
+      - {kind: line, points: [[660, 498], [1083, 368]], width: 2.5}
+      - {kind: line, points: [[1440, 370], [1468, 370]], width: 2.5}
+      - {kind: line, points: [[1440, 485], [1468, 485]], width: 2.5}
+      - {kind: line, points: [[1455, 648], [1468, 680]], width: 2.5}
+      - {kind: line, points: [[1453, 650], [1468, 842]], width: 2.5}
+      - {kind: line, points: [[1305, 610], [1222, 940]], width: 2.5}
+      - {kind: text, x: 1484, y: 362, s: "Application wall v5", font: 31, colour: red, weight: bold}
+      - {kind: text, x: 1484, y: 402, s: "The apps and screens people use", font: 23, colour: muted}
+      - {kind: text, x: 1484, y: 477, s: "Middleware wall v7", font: 31, colour: blue, weight: bold}
+      - {kind: text, x: 1484, y: 517, lines: ["One build for every platform", "(same processor family)"], font: 23, colour: muted, leading: 32}
+      - {kind: text, x: 1484, y: 672, s: "Vendor wall v3", font: 31, colour: green, weight: bold}
+      - {kind: text, x: 1484, y: 712, lines: ["Different for each chip vendor,", "built to the HAL. One end is", "the VSI section."], font: 23, colour: muted, leading: 32}
+      - {kind: text, x: 1484, y: 836, s: "Kernel foundation layer", font: 31, colour: "#454b54", weight: bold}
+      - {kind: text, x: 1484, y: 868, lines: ["The kernel and its optimised glibc, as", "one delivery; all else is built on it."], font: 23, colour: muted, leading: 32}
+      - {kind: text, x: 644, y: 492, s: "The HAL is the join between the walls", font: 28, weight: bold, anchor: end}
+      - {kind: text, x: 644, y: 528, lines: ["The interface the middleware uses to talk to", "the vendor wall. It is backward compatible:", "a vendor can add to it, and the middleware", "above keeps working unchanged."], font: 23, colour: muted, leading: 32, anchor: end}
+      - {kind: text, x: 1222, y: 984, s: "The VSI rises through all three walls", font: 28, colour: gold, weight: bold, anchor: end}
+      - {kind: text, x: 1222, y: 1020, lines: ["Delivered by the vendor wall, like Android's VNDK: OpenGL, Vulkan,", "Bluetooth. Middleware and applications both link to it in-process.", "Whole-stack scope: only a major change, at a new generation, rebuilds every wall."], font: 23, colour: muted, leading: 32, anchor: end}
+      - kind: legend
+        x: 1484
+        y: 1000
+        rows: [[green, "Vendor: HAL part"], [yellow, "VSI: shared by middleware and apps"], ["#bfc5cd", "OSS brick: each wall has its own"]]
+
+  # ---------------------------------------------------------------- p2
+  - name: p2-development
+    layout: canvas
+    size: [2000, 1248]
+    title: "Development: teams make new bricks, on their own clock"
+    subtitle: "A brick reaches the store only after it is tested on its own, documented and given a version."
+    items:
+      - {kind: panel, x: 60, y: 192, w: 660, h: 1020, fill: blue, badge: A, badge_colour: "#1a5fc0", head: "Develop, then cut a release"}
+      - {kind: text, x: 108, y: 320, s: "develop: the latest, unreleased work", font: 23, colour: blue, weight: bold}
+      - {kind: text, x: 108, y: 350, s: "always moving; never for production consumption", font: 20, colour: muted}
+      - {kind: line, points: [[108, 400], [490, 400]], colour: "#1a5fc0", width: 4}
+      - {kind: line, points: [[488, 400], [530, 400]], width: 5, arrow: true}
+      - {kind: circle, x: 132, y: 400, r: 11, fill: "#ffffff", stroke: "#1a5fc0", width: 4}
+      - {kind: circle, x: 200, y: 400, r: 11, fill: "#ffffff", stroke: "#1a5fc0", width: 4}
+      - {kind: circle, x: 268, y: 400, r: 11, fill: "#ffffff", stroke: "#1a5fc0", width: 4}
+      - {kind: circle, x: 336, y: 400, r: 11, fill: "#ffffff", stroke: "#1a5fc0", width: 4}
+      - {kind: circle, x: 404, y: 400, r: 11, fill: "#ffffff", stroke: "#1a5fc0", width: 4}
+      - {kind: circle, x: 472, y: 400, r: 11, fill: "#ffffff", stroke: "#1a5fc0", width: 4}
+      - {kind: text, x: 132, y: 440, s: fix, font: 18, colour: muted, anchor: middle}
+      - {kind: text, x: 200, y: 440, s: feat, font: 18, colour: muted, anchor: middle}
+      - {kind: text, x: 268, y: 440, s: fix, font: 18, colour: muted, anchor: middle}
+      - {kind: text, x: 336, y: 440, s: refactor, font: 18, colour: muted, anchor: middle}
+      - {kind: text, x: 404, y: 440, s: feat, font: 18, colour: muted, anchor: middle}
+      - {kind: text, x: 472, y: 440, s: fix, font: 18, colour: muted, anchor: middle}
+      - kind: iso
+        x: 585
+        y: 386
+        u: 20
+        parts:
+          - {brick: [0, 0, 0, 5, 2, 1], colour: orange, ghost: true, label: v7 forming, size: 12}
+      - {kind: line, points: [[600, 462], [600, 490]], width: 5, arrow: true}
+      - {kind: rect, x: 463, y: 496, w: 226, h: 44, rx: 22, fill: "#ffffff", stroke: "#1a5fc0", width: 3}
+      - {kind: text, x: 576, y: 526, s: "release tag v7", font: 22, colour: blue, weight: bold, anchor: middle}
+      - {kind: text, x: 108, y: 580, lines: ["Many changes land between v6 and v7. Only the", "tagged release is tested and stored; nobody", "consumes develop."], font: 23, colour: muted, leading: 32}
+      - {kind: person, x: 563, y: 685, colour: "#1f6fd6", scale: 1.15}
+      - {kind: person, x: 615, y: 672, colour: "#1857a8", scale: 1.15}
+      - {kind: tick, x: 636, y: 792, r: 26}
+      - kind: iso
+        x: 300
+        y: 742
+        u: 19
+        parts:
+          - {brick: [0, 0, 0, 12, 6, 0.5], colour: grey, studs: false}
+          - {brick: [0, 0, 0.5, 1.2, 6, 2.6], colour: grey, studs: false}
+          - {line: [[4, 1, 1.5], [4, 1, 5]], width: 4}
+          - {line: [[6, 1, 1.5], [6, 1, 4.2]], width: 4}
+          - {line: [[8, 1, 1.5], [8, 1, 3.6]], width: 4}
+          - {dot: [4, 1, 5], r: 7}
+          - {dot: [6, 1, 4.2], r: 7}
+          - {dot: [8, 1, 3.6], r: 7}
+          - {brick: [2, 2, 0.5, 8, 2, 1], colour: orange, label: audiodecoder v7, size: 13, at: [2.3, 4, 0.75]}
+          - {brick: [10.8, 0, 0.5, 1.2, 6, 2.6], colour: grey, studs: false}
+      - {kind: tick, x: 132, y: 965, r: 18}
+      - {kind: tick, x: 132, y: 1012, r: 18}
+      - {kind: tick, x: 132, y: 1060, r: 18}
+      - {kind: text, x: 168, y: 974, s: "Works on its own, on the jig", font: 26}
+      - {kind: text, x: 168, y: 1021, s: "Use cases written down", font: 26}
+      - {kind: text, x: 168, y: 1069, s: "Stamped audiodecoder v7", font: 26, weight: bold}
+      - {kind: text, x: 108, y: 1183, s: "Teams can be years ahead of products.", font: 25, colour: muted, style: italic}
+      - {kind: line, points: [[733, 783], [790, 783]], width: 5, arrow: true}
+      - {kind: panel, x: 800, y: 192, w: 1140, h: 1020, fill: pale, badge: B, badge_colour: "#1a5fc0", head: "The brick store: one tower per component"}
+      - {kind: text, x: 848, y: 308, s: "Every brick is labelled with its name and version. Nothing is thrown away.", font: 24, colour: muted}
+      - {kind: line, points: [[848, 900], [848, 482]], width: 4, arrow: true}
+      - {kind: text, x: 873, y: 808, s: "older → newer", font: 22, colour: muted, weight: bold, rotate: -90}
+      - {kind: path, d: "M743,600 C900,520 1150,520 1345,630", colour: "#1f6fd6", width: 4, dash: "10 8"}
+      - {kind: line, points: [[1340, 627], [1368, 642]], width: 4, arrow: true}
+      - {kind: text, x: 1380, y: 515, s: "audiodecoder v7 goes on top once it passes", font: 23, colour: blue, weight: bold, anchor: middle}
+      - {kind: text, x: 1380, y: 547, s: "A version is a release tag: v6 to v7 may bundle many changes", font: 21, colour: muted, anchor: middle}
+      - kind: iso
+        x: 959
+        y: 941
+        u: 22
+        parts:
+          - {plate: [-0.6, -0.6, 0, 5, 3]}
+          - {brick: [0, 0, 0.35, 4, 2, 1.4], colour: red, studs: false, label: v1, size: 15, at: [0.35, 2, 0.80]}
+          - {brick: [0, 0, 1.75, 4, 2, 1.4], colour: red, studs: false, label: v2, size: 15, at: [0.35, 2, 2.20]}
+          - {brick: [0, 0, 3.15, 4, 2, 1.4], colour: red, studs: false, label: v3, size: 15, at: [0.35, 2, 3.60]}
+          - {brick: [0, 0, 4.55, 4, 2, 1.4], colour: red, studs: false, label: v4, size: 15, at: [0.35, 2, 5.00]}
+          - {brick: [0, 0, 5.95, 4, 2, 1.4], colour: red, studs: false, label: v5, size: 15, at: [0.35, 2, 6.40]}
+          - {brick: [0, 0, 7.35, 4, 2, 1.4], colour: red, studs: false, label: v6, size: 15, at: [0.35, 2, 7.80]}
+          - {brick: [0, 0, 8.75, 4, 2, 1.4], colour: red, studs: true, label: v7, size: 15, at: [0.35, 2, 9.20]}
+      - kind: iso
+        x: 1135
+        y: 941
+        u: 22
+        parts:
+          - {plate: [-0.6, -0.6, 0, 5, 3]}
+          - {brick: [0, 0, 0.35, 4, 2, 1.4], colour: orange, studs: false, label: v1, size: 15, at: [0.35, 2, 0.80]}
+          - {brick: [0, 0, 1.75, 4, 2, 1.4], colour: orange, studs: false, label: v2, size: 15, at: [0.35, 2, 2.20]}
+          - {brick: [0, 0, 3.15, 4, 2, 1.4], colour: orange, studs: false, label: v3, size: 15, at: [0.35, 2, 3.60]}
+          - {brick: [0, 0, 4.55, 4, 2, 1.4], colour: orange, studs: false, label: v4, size: 15, at: [0.35, 2, 5.00]}
+          - {brick: [0, 0, 5.95, 4, 2, 1.4], colour: orange, studs: false, label: v5, size: 15, at: [0.35, 2, 6.40]}
+          - {brick: [0, 0, 7.35, 4, 2, 1.4], colour: orange, studs: false, label: v6, size: 15, at: [0.35, 2, 7.80]}
+          - {brick: [0, 0, 9.05, 4, 2, 1.4], colour: orange, ghost: true, label: v7, size: 15}
+      - kind: iso
+        x: 1311
+        y: 941
+        u: 22
+        parts:
+          - {plate: [-0.6, -0.6, 0, 5, 3]}
+          - {brick: [0, 0, 0.35, 4, 2, 1.4], colour: purple, studs: false, label: v1, size: 15, at: [0.35, 2, 0.80]}
+          - {brick: [0, 0, 1.75, 4, 2, 1.4], colour: purple, studs: false, label: v2, size: 15, at: [0.35, 2, 2.20]}
+          - {brick: [0, 0, 3.15, 4, 2, 1.4], colour: purple, studs: false, label: v3, size: 15, at: [0.35, 2, 3.60]}
+          - {brick: [0, 0, 4.55, 4, 2, 1.4], colour: purple, studs: true, label: v4, size: 15, at: [0.35, 2, 5.00]}
+      - kind: iso
+        x: 1487
+        y: 941
+        u: 22
+        parts:
+          - {plate: [-0.6, -0.6, 0, 5, 3]}
+          - {brick: [0, 0, 0.35, 4, 2, 1.4], colour: green, studs: false, label: v1, size: 15, at: [0.35, 2, 0.80]}
+          - {brick: [0, 0, 1.75, 4, 2, 1.4], colour: green, studs: false, label: v2, size: 15, at: [0.35, 2, 2.20]}
+          - {brick: [0, 0, 3.15, 4, 2, 1.4], colour: green, studs: false, label: v3, size: 15, at: [0.35, 2, 3.60]}
+          - {brick: [0, 0, 4.55, 4, 2, 1.4], colour: green, studs: true, label: v4, size: 15, at: [0.35, 2, 5.00]}
+      - kind: iso
+        x: 1750
+        y: 925
+        u: 20
+        parts:
+          - {brick: [0, 0, 1.0, 5, 2, 1], colour: grey}
+          - {brick: [4.6, -1.4, 0, 2, 2, 1.3], colour: grey, studs: false}
+          - {brick: [0, 2, 0, 6, 2, 1.3], colour: grey, studs: false, label: openssl, size: 14, at: [0.4, 4, 0.35]}
+      - {kind: text, x: 963, y: 1060, s: videodecoder, font: 23, colour: red, weight: bold, anchor: middle}
+      - {kind: text, x: 1140, y: 1088, s: audiodecoder, font: 23, colour: "#c0620f", weight: bold, anchor: middle}
+      - {kind: text, x: 1316, y: 1060, s: drm, font: 23, colour: "#5b40a6", weight: bold, anchor: middle}
+      - {kind: text, x: 1492, y: 1060, s: hdmicec, font: 23, colour: green, weight: bold, anchor: middle}
+      - {kind: text, x: 1796, y: 1060, s: OSS pile, font: 23, colour: muted, weight: bold, anchor: middle}
+      - {kind: text, x: 1796, y: 1090, lines: ["OSS bricks", "any wall may take"], font: 19, colour: muted, anchor: middle, leading: 26}
+      - {kind: line, points: [[896, 1108], [896, 1120], [1212, 1120], [1212, 1108]], colour: gold, width: 3}
+      - {kind: text, x: 1053, y: 1148, s: "av group: versions glued together", font: 21, colour: gold, weight: bold, anchor: middle}
+      - {kind: text, x: 848, y: 1183, s: "Dashed = still in development, not pickable. Names are HAL modules from rdk-halif-aidl.", font: 23, colour: muted, style: italic}
+
+  # ---------------------------------------------------------------- p3
+  - name: p3-consumption
+    layout: canvas
+    size: [1920, 1200]
+    png_width: 1920
+    title: "Layer release: the LRM turns a pick list into a tested wall"
+    subtitle: "Assembly consumes already-built, versioned binaries; nothing is rebuilt. The passing wall goes to the layer shelf."
+    items:
+      - {kind: panel, x: 60, y: 192, w: 1000, h: 920, fill: "#fdf9e8", badge: C, badge_colour: gold, head: "The LRM picks what the pick list says"}
+      # the pick list
+      - {kind: rect, x: 104, y: 300, w: 344, h: 372, rx: 14, fill: "#ffffff", stroke: "#8f96a1", width: 2.5}
+      - {kind: path, d: "M104,352 V314 a14,14 0 0 1 14,-14 H434 a14,14 0 0 1 14,14 V352 z", fill: "#1f2328", colour: "#1f2328", width: 1}
+      - {kind: text, x: 276, y: 336, s: "Pick list · MW v8", font: 22, colour: "#ffffff", weight: bold, anchor: middle}
+      - {kind: legend, x: 130, y: 388, step: 40, swatch: 21, font: 22, colour: ink, rows: [[red, videodecoder v5], [orange, audiodecoder v4], [teal, avclock v5], [purple, drm v3], [green, hdmicec v3], ["#bfc5cd", gstreamer 1.24 (OSS)]]}
+      - {kind: line, points: [[118, 364], [112, 364], [112, 480], [118, 480]], colour: gold, width: 3}
+      - {kind: text, x: 128, y: 628, s: "[ av group v12: versions glued", font: 17, colour: gold, weight: bold}
+      - {kind: text, x: 104, y: 716, lines: ["A group is picked whole:", "v12 fixes all three", "members."], font: 22, weight: bold, leading: 32}
+      - {kind: text, x: 104, y: 820, lines: ["Single bricks and OSS", "bricks are picked by their", "own version. Picking takes", "a copy; the shelf keeps", "every version."], font: 21, colour: muted, leading: 30}
+      # the shelf of av groups
+      - {kind: line, points: [[443, 600], [443, 1028]], width: 7}
+      - {kind: line, points: [[756, 600], [756, 1028]], width: 7}
+      - {kind: line, points: [[443, 735], [756, 735]], width: 5}
+      - {kind: line, points: [[443, 978], [756, 978]], width: 5}
+      - kind: group
+        dx: 0
+        dy: 0
+        items: &avgroup
+          - kind: iso
+            x: 553
+            y: 640
+            u: 11
+            parts:
+              - {brick: [0, 0, 0, 7, 7, 0.5], colour: tan, studs: false}
+              - {brick: [0.5, 0.5, 0.5, 6, 2, 1], colour: red, label: v5, size: 8}
+              - {brick: [0.5, 2.5, 0.5, 6, 2, 1], colour: orange, label: v4, size: 8}
+              - {brick: [0.5, 4.5, 0.5, 6, 2, 1], colour: teal, label: v5, size: 8}
+      - {kind: group, dy: 117, items: *avgroup}
+      - {kind: group, dy: 244, items: *avgroup}
+      - {kind: rect, x: 460, y: 724, w: 236, h: 116, rx: 14, stroke: "#f0b400", width: 5}
+      - {kind: text, x: 634, y: 703, s: av group v13, font: 19, colour: muted, weight: bold}
+      - {kind: text, x: 634, y: 784, s: av group v12, font: 19, weight: bold}
+      - {kind: text, x: 642, y: 810, s: picked as one, font: 17, colour: muted}
+      - {kind: text, x: 634, y: 947, s: av group v11, font: 19, colour: muted, weight: bold}
+      # the LRM: a gantry with a grab
+      - {kind: line, points: [[480, 468], [480, 356], [980, 356], [980, 468]], width: 15}
+      - {kind: rect, x: 565, y: 298, w: 78, h: 48, rx: 10, fill: "#dfe3e8", stroke: "#8f96a1", width: 3}
+      - {kind: circle, x: 590, y: 321, r: 5, fill: "#1f2328"}
+      - {kind: circle, x: 618, y: 321, r: 5, fill: "#1f2328"}
+      - {kind: path, d: "M592,332 Q604,342 616,332", colour: "#1f2328", width: 3}
+      - {kind: line, points: [[604, 372], [604, 702]], width: 6}
+      - {kind: path, d: "M578,727 L586,702 L626,702 L634,727", width: 5}
+      - {kind: text, x: 604, y: 471, s: LRM, font: 20, colour: muted, weight: bold, anchor: middle}
+      # single bricks and the OSS brick
+      - {kind: text, x: 910, y: 563, s: "single bricks,", font: 20, colour: muted, weight: bold, anchor: middle}
+      - {kind: text, x: 910, y: 590, s: picked by version, font: 18, colour: muted, anchor: middle}
+      - kind: iso
+        x: 863
+        y: 850
+        u: 11
+        parts:
+          - {plate: [-0.5, -0.5, 0, 5, 3]}
+          - {brick: [0, 0, 0.35, 4, 2, 1.3], colour: purple, studs: false, label: v1, size: 9, at: [0.3, 2, 0.7]}
+          - {brick: [0, 0, 1.65, 4, 2, 1.3], colour: purple, studs: false, label: v2, size: 9, at: [0.3, 2, 2.0]}
+          - {brick: [0, 0, 2.95, 4, 2, 1.3], colour: purple, studs: false, label: v3, size: 9, at: [0.3, 2, 3.3]}
+          - {brick: [0, 0, 4.25, 4, 2, 1.3], colour: purple, label: v4, size: 9, at: [0.3, 2, 4.6]}
+      - kind: iso
+        x: 971
+        y: 850
+        u: 11
+        parts:
+          - {plate: [-0.5, -0.5, 0, 5, 3]}
+          - {brick: [0, 0, 0.35, 4, 2, 1.3], colour: green, studs: false, label: v1, size: 9, at: [0.3, 2, 0.7]}
+          - {brick: [0, 0, 1.65, 4, 2, 1.3], colour: green, studs: false, label: v2, size: 9, at: [0.3, 2, 2.0]}
+          - {brick: [0, 0, 2.95, 4, 2, 1.3], colour: green, studs: false, label: v3, size: 9, at: [0.3, 2, 3.3]}
+          - {brick: [0, 0, 4.25, 4, 2, 1.3], colour: green, label: v4, size: 9, at: [0.3, 2, 4.6]}
+      - {kind: rect, x: 821, y: 811, w: 86, h: 38, rx: 10, stroke: "#f0b400", width: 5}
+      - {kind: rect, x: 929, y: 811, w: 86, h: 38, rx: 10, stroke: "#f0b400", width: 5}
+      - {kind: text, x: 863, y: 912, s: drm, font: 19, colour: "#5b40a6", weight: bold, anchor: middle}
+      - {kind: text, x: 971, y: 912, s: hdmicec, font: 19, colour: green, weight: bold, anchor: middle}
+      - {kind: rect, x: 855, y: 948, w: 193, h: 80, rx: 14, stroke: "#f0b400", width: 5}
+      - kind: iso
+        x: 925
+        y: 977
+        u: 10
+        parts:
+          - {brick: [0, 0, 0, 7, 2, 1], colour: grey, label: gstreamer 1.24, size: 8, at: [0.3, 2, 0.3]}
+      - {kind: text, x: 960, y: 1052, s: "OSS: gstreamer 1.24", font: 19, colour: muted, weight: bold, anchor: middle}
+      - {kind: text, x: 104, y: 1080, s: "Never a brick or group still being built.", font: 22, colour: muted, style: italic}
+      - {kind: line, points: [[1068, 640], [1118, 640]], width: 5, arrow: true}
+      # D: the wall is built and tested
+      - {kind: panel, x: 1128, y: 192, w: 660, h: 920, fill: pale, badge: D, badge_colour: gold, head: "Wall built, then wall-tested"}
+      - {kind: text, x: 1172, y: 308, s: "Built binaries put together, tested as one layer.", font: 24, colour: muted}
+      - {kind: magnifier, x: 1660, y: 470, scale: 1.4}
+      - kind: iso
+        x: 1395
+        y: 650
+        u: 18
+        parts:
+          - {brick: [-1, -1, 0, 17, 5, 0.6], colour: grey, studs: false}
+          - {brick: [0, 0, 0.6, 3, 2, 1], colour: red}
+          - {brick: [3, 0, 0.6, 3, 2, 1], colour: purple}
+          - {brick: [6, 0, 0.6, 3, 2, 1], colour: red}
+          - {brick: [9, 0, 0.6, 3, 2, 1], colour: orange}
+          - {brick: [12, 0, 0.6, 3, 2, 1], colour: teal}
+          - {brick: [0, 0, 1.6, 2, 2, 1], colour: green}
+          - {brick: [2, 0, 1.6, 2, 2, 1], colour: blue}
+          - {brick: [4, 0, 1.6, 3, 2, 1], colour: orange}
+          - {brick: [7, 0, 1.6, 2, 2, 1], colour: red}
+          - {brick: [9, 0, 1.6, 3, 2, 1], colour: teal}
+          - {brick: [12, 0, 1.6, 3, 2, 1], colour: green}
+          - {brick: [0, 0, 2.6, 4, 2, 1], colour: purple}
+          - {brick: [4, 0, 2.6, 3, 2, 1], colour: orange}
+          - {brick: [12, 0, 2.6, 3, 2, 1], colour: green}
+          - {label: v8, at: [0.3, 2, 2.9], size: 34}
+      - {kind: tick, x: 1200, y: 940, r: 22}
+      - {kind: text, x: 1237, y: 950, s: "Passes: stamped Middleware wall v8", font: 25, weight: bold}
+      - {kind: cross, x: 1200, y: 1000, r: 22}
+      - {kind: text, x: 1237, y: 1010, lines: ["A brick doesn't fit: swap it for the last", "good version, or its team fixes it. Back to C."], font: 25, leading: 34}
+      - {kind: text, x: 1810, y: 640, lines: ["to the", "layer shelf"], font: 21, colour: muted, weight: bold, anchor: middle, leading: 28}
+      - {kind: line, points: [[1762, 700], [1858, 700]], width: 5, arrow: true}
+
+  # ---------------------------------------------------------------- p4
+  - name: p4-verticals
+    layout: canvas
+    size: [2000, 1072]
+    title: "Transforming a legacy feature into a vertical"
+    subtitle: "Once transformed, the feature is swapped as one unit. It counts as a vertical only when it can be tested from the top."
+    items:
+      - {kind: panel, x: 60, y: 192, w: 900, h: 840, fill: pale, pad: 44, head: "1. Lift out the legacy vertical"}
+      - kind: iso
+        x: 600
+        y: 602
+        u: 20
+        parts:
+          - {plate: [-2, -1, 0, 24, 4]}
+          - {brick: [0, 0, 0.35, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [0, 0, 1.60, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [0, 0, 2.85, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [0, 0, 4.10, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [0, 0, 5.35, 4, 2, 1.25], colour: red, studs: false}
+          - {brick: [0, 0, 6.60, 4, 2, 1.25], colour: red, studs: true}
+          - {brick: [4, 0, 0.35, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [4, 0, 1.60, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [4, 0, 2.85, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [4, 0, 4.10, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [4, 0, 5.35, 4, 2, 1.25], colour: red, studs: false}
+          - {brick: [4, 0, 6.60, 4, 2, 1.25], colour: red, studs: true}
+          - {brick: [8, 0, 5.35, 4, 2, 1.25], colour: red, studs: false}
+          - {brick: [8, 0, 6.60, 4, 2, 1.25], colour: red, studs: true}
+          - {brick: [12, 0, 0.35, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [12, 0, 1.60, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [12, 0, 2.85, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [12, 0, 4.10, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [12, 0, 5.35, 4, 2, 1.25], colour: red, studs: false}
+          - {brick: [12, 0, 6.60, 4, 2, 1.25], colour: red, studs: true}
+          - {brick: [16, 0, 0.35, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [16, 0, 1.60, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [16, 0, 2.85, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [16, 0, 4.10, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [16, 0, 5.35, 4, 2, 1.25], colour: red, studs: false}
+          - {brick: [16, 0, 6.60, 4, 2, 1.25], colour: red, studs: true}
+          - {brick: [8, 0, 6.25, 4, 2, 2.50], colour: gold, studs: false, label: cec, size: 18, at: [8.6, 2, 7.45]}
+          - {brick: [8, 0, 8.75, 4, 2, 2.50], colour: gold, studs: true, label: cec, size: 18, at: [8.6, 2, 9.95]}
+      - {kind: line, points: [[240, 380], [773, 554]], width: 2.5}
+      - {kind: circle, x: 773, y: 554, r: 6}
+      - {kind: line, points: [[865, 562], [865, 466]], width: 4, dash: "8 8", arrow: true}
+      - {kind: text, x: 882, y: 494, s: lift, font: 21, colour: muted}
+      - {kind: text, x: 104, y: 372, s: "hdmicec (legacy)", font: 26, colour: "#7a5c00", weight: bold}
+      - {kind: text, x: 104, y: 408, lines: ["its middleware brick and its", "vendor brick, as one column"], font: 23, colour: muted, leading: 32}
+      - {kind: text, x: 104, y: 940, lines: ["The rest of the walls are untouched.", "The HAL around it stays the same."], font: 24, colour: muted, style: italic, leading: 40}
+      - {kind: line, points: [[972, 600], [1026, 600]], width: 5, arrow: true}
+      - {kind: panel, x: 1040, y: 192, w: 900, h: 840, fill: "#eef7ef", pad: 44, head: "2. Fit the new vertical"}
+      - kind: iso
+        x: 1580
+        y: 602
+        u: 20
+        parts:
+          - {plate: [-2, -1, 0, 24, 4]}
+          - {brick: [0, 0, 0.35, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [0, 0, 1.60, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [0, 0, 2.85, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [0, 0, 4.10, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [0, 0, 5.35, 4, 2, 1.25], colour: red, studs: false}
+          - {brick: [0, 0, 6.60, 4, 2, 1.25], colour: red, studs: true}
+          - {brick: [4, 0, 0.35, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [4, 0, 1.60, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [4, 0, 2.85, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [4, 0, 4.10, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [4, 0, 5.35, 4, 2, 1.25], colour: red, studs: false}
+          - {brick: [4, 0, 6.60, 4, 2, 1.25], colour: red, studs: true}
+          - {brick: [8, 0, 5.35, 4, 2, 1.25], colour: red, studs: false}
+          - {brick: [8, 0, 6.60, 4, 2, 1.25], colour: red, studs: true}
+          - {brick: [12, 0, 0.35, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [12, 0, 1.60, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [12, 0, 2.85, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [12, 0, 4.10, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [12, 0, 5.35, 4, 2, 1.25], colour: red, studs: false}
+          - {brick: [12, 0, 6.60, 4, 2, 1.25], colour: red, studs: true}
+          - {brick: [16, 0, 0.35, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [16, 0, 1.60, 4, 2, 1.25], colour: green, studs: false}
+          - {brick: [16, 0, 2.85, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [16, 0, 4.10, 4, 2, 1.25], colour: blue, studs: false}
+          - {brick: [16, 0, 5.35, 4, 2, 1.25], colour: red, studs: false}
+          - {brick: [16, 0, 6.60, 4, 2, 1.25], colour: red, studs: true}
+          - {brick: [8, 0.6, 0.35, 4, 2, 2.50], colour: yellow, studs: false, label: cec, size: 18, at: [8.6, 2.6, 1.55]}
+          - {brick: [8, 0.6, 2.85, 4, 2, 2.50], colour: yellow, studs: true, label: cec, size: 18, at: [8.6, 2.6, 4.05]}
+      - {kind: line, points: [[1220, 380], [1684, 688]], width: 2.5}
+      - {kind: circle, x: 1684, y: 688, r: 6}
+      - {kind: text, x: 1084, y: 372, s: "hdmicec (new)", font: 26, colour: "#7a5c00", weight: bold}
+      - {kind: text, x: 1084, y: 408, lines: ["a tested, versioned group of bricks", "that go through the stack together"], font: 23, colour: muted, leading: 32}
+      - {kind: text, x: 1736, y: 355, lines: ["tested from the top,", "down through every brick"], font: 22, colour: green, weight: bold, anchor: middle, leading: 30}
+      - {kind: line, points: [[1736, 405], [1736, 566]], colour: green, width: 5, arrow: true}
+      - {kind: tick, x: 1120, y: 925, r: 22}
+      - {kind: text, x: 1156, y: 934, lines: ["The vertical has its own test suite, run from the top;", "then the wall is tested again with the new column in."], font: 25, leading: 36}
+      - {kind: text, x: 1084, y: 1012, s: "A product can take the new vertical without a new release.", font: 24, colour: muted, style: italic}
+
+  # ---------------------------------------------------------------- p5
+  - name: p5-build-once
+    layout: canvas
+    size: [2000, 1072]
+    title: "A brick is built once; after that it is only ever assembled"
+    subtitle: "Nothing is compiled again. The binary that ships is byte-for-byte the binary that was tested."
+    items:
+      - {kind: panel, x: 60, y: 192, w: 600, h: 840, fill: blue, badge: 1, badge_colour: "#1a5fc0", head: "Built once, at release"}
+      - {kind: person, x: 200, y: 380, colour: "#1f6fd6", scale: 1.15}
+      - {kind: person, x: 260, y: 368, colour: "#1857a8", scale: 1.15}
+      - {kind: text, x: 320, y: 392, s: team releases, font: 24, colour: muted}
+      - {kind: text, x: 320, y: 424, s: audiodecoder v4, font: 24, weight: bold}
+      - kind: iso
+        x: 248
+        y: 562
+        u: 19
+        parts:
+          - {brick: [0, 0, 0, 8, 2, 1], colour: orange, label: audiodecoder v4, size: 17}
+      - {kind: text, x: 360, y: 720, lines: ["Tested on the jig, stamped v4,", "put in the store. Done."], font: 24, colour: muted, anchor: middle, leading: 32}
+      - {kind: rect, x: 104, y: 840, w: 545, h: 140, rx: 16, fill: "#ffffff", stroke: "#1f6fd6", width: 3}
+      - {kind: text, x: 136, y: 888, s: "The only time the code is compiled.", font: 23, colour: blue, weight: bold}
+      - {kind: text, x: 136, y: 924, lines: ["Built for each platform that will use it,", "then never again."], font: 23, colour: muted, leading: 32}
+      - {kind: path, d: "M668,600 C730,600 720,400 838,400", width: 4, arrow: true}
+      - {kind: path, d: "M668,600 C730,600 760,632 838,632", width: 4, arrow: true}
+      - {kind: path, d: "M668,600 C730,600 720,864 838,864", width: 4, arrow: true}
+      - {kind: text, x: 752, y: 652, lines: ["copied,", "not rebuilt"], font: 21, colour: muted, weight: bold, anchor: middle, leading: 28}
+      - {kind: panel, x: 848, y: 192, w: 1092, h: 840, fill: pale, badge: 2, badge_colour: gold, head: "Assembled many times, unchanged"}
+      - kind: iso
+        x: 896
+        y: 378
+        u: 14
+        parts:
+          - {brick: [0, 0, 0, 8, 2, 1], colour: orange, label: audiodecoder v4, size: 11}
+      - {kind: line, points: [[1096, 400], [1170, 400]], width: 4, arrow: true}
+      - kind: iso
+        x: 1290
+        y: 426
+        u: 16
+        parts:
+          - {plate: [-1, -1, 0, 8, 4]}
+          - {wall: [0, 0, 0.35], colour: green, label: v3, size: 15}
+          - {wall: [0, 0, 2.35], colour: blue, label: v7, size: 15}
+          - {wall: [0, 0, 4.35], colour: red, label: v5, size: 15}
+      - {kind: text, x: 1440, y: 388, s: "Middleware wall v7", font: 26, weight: bold}
+      - {kind: text, x: 1440, y: 424, s: "for Product A", font: 24, colour: muted}
+      - {kind: text, x: 1440, y: 458, s: "the same bytes as were tested", font: 22, colour: muted, style: italic}
+      - kind: iso
+        x: 896
+        y: 610
+        u: 14
+        parts:
+          - {brick: [0, 0, 0, 8, 2, 1], colour: orange, label: audiodecoder v4, size: 11}
+      - {kind: line, points: [[1096, 632], [1170, 632]], width: 4, arrow: true}
+      - kind: iso
+        x: 1290
+        y: 658
+        u: 16
+        parts:
+          - {plate: [-1, -1, 0, 8, 4]}
+          - {wall: [0, 0, 0.35], colour: green, label: v3, size: 15}
+          - {wall: [0, 0, 2.35], colour: blue, label: v8, size: 15}
+          - {wall: [0, 0, 4.35], colour: red, label: v5, size: 15}
+      - {kind: text, x: 1440, y: 620, s: "Middleware wall v8", font: 26, weight: bold}
+      - {kind: text, x: 1440, y: 656, s: "for Product B", font: 24, colour: muted}
+      - {kind: text, x: 1440, y: 690, s: "the same bytes as were tested", font: 22, colour: muted, style: italic}
+      - kind: iso
+        x: 896
+        y: 842
+        u: 14
+        parts:
+          - {brick: [0, 0, 0, 8, 2, 1], colour: orange, label: audiodecoder v4, size: 11}
+      - {kind: line, points: [[1096, 864], [1170, 864]], width: 4, arrow: true}
+      - kind: iso
+        x: 1290
+        y: 890
+        u: 16
+        parts:
+          - {plate: [-1, -1, 0, 8, 4]}
+          - {wall: [0, 0, 0.35], colour: green, label: v4, size: 15}
+          - {wall: [0, 0, 2.35], colour: blue, label: v8, size: 15}
+          - {wall: [0, 0, 4.35], colour: red, label: v6, size: 15}
+      - {kind: text, x: 1440, y: 852, s: "Middleware wall v8", font: 26, weight: bold}
+      - {kind: text, x: 1440, y: 888, s: "for Product C", font: 24, colour: muted}
+      - {kind: text, x: 1440, y: 922, s: "the same bytes as were tested", font: 22, colour: muted, style: italic}
+      - {kind: text, x: 1378, y: 1000, s: "If v4 ever needs to change, the team releases v5. Nothing is patched in place.", font: 24, colour: muted, style: italic, anchor: middle}
+
+  # ---------------------------------------------------------------- p6
+  - name: p6-comparison
+    layout: canvas
+    size: [2000, 1060]
+    title: "Before a product takes a new layer, we compare test results"
+    subtitle: "The same tests are run on the current release and the next one. The difference is what the upgrade changes."
+    items:
+      - {kind: rect, x: 80, y: 220, w: 500, h: 540, rx: 16, fill: "#ffffff", stroke: "#8f96a1", width: 3}
+      - {kind: path, d: "M81,300 V234 a14,14 0 0 1 14,-14 H564 a14,14 0 0 1 14,14 V300 z", fill: "#1a5fc0", colour: "#1a5fc0", width: 1}
+      - {kind: text, x: 330, y: 272, s: "Current release", font: 28, colour: "#ffffff", weight: bold, anchor: middle}
+      - {kind: text, x: 330, y: 344, s: "Middleware wall v7 on Vendor v3", font: 23, colour: muted, anchor: middle}
+      - {kind: text, x: 116, y: 418, s: "Play live TV", font: 25}
+      - {kind: tick, x: 524, y: 408, r: 20}
+      - {kind: text, x: 116, y: 478, s: "Play on-demand", font: 25}
+      - {kind: tick, x: 524, y: 468, r: 20}
+      - {kind: text, x: 116, y: 538, s: "Pause and resume", font: 25}
+      - {kind: tick, x: 524, y: 528, r: 20}
+      - {kind: text, x: 116, y: 598, s: "Wake from standby", font: 25}
+      - {kind: tick, x: 524, y: 588, r: 20}
+      - {kind: text, x: 116, y: 658, s: "Switch audio language", font: 25}
+      - {kind: cross, x: 524, y: 648, r: 20}
+      - {kind: text, x: 116, y: 718, s: "Volume via TV remote", font: 25}
+      - {kind: tick, x: 524, y: 708, r: 20}
+      - kind: iso
+        x: 280
+        y: 818
+        u: 11
+        parts:
+          - {plate: [-1, -1, 0, 8, 4]}
+          - {wall: [0, 0, 0.35], colour: green, label: v3, size: 12}
+          - {wall: [0, 0, 2.35], colour: blue, label: v7, size: 12}
+          - {wall: [0, 0, 4.35], colour: red, label: v5, size: 12}
+      - {kind: text, x: 330, y: 956, s: "wall v7", font: 23, colour: muted, weight: bold, anchor: middle}
+      - {kind: text, x: 690, y: 482, s: vs, font: 44, colour: muted, weight: bold, anchor: middle}
+      - {kind: rect, x: 780, y: 220, w: 500, h: 540, rx: 16, fill: "#ffffff", stroke: "#8f96a1", width: 3}
+      - {kind: path, d: "M781,300 V234 a14,14 0 0 1 14,-14 H1264 a14,14 0 0 1 14,14 V300 z", fill: "#1a5fc0", colour: "#1a5fc0", width: 1}
+      - {kind: text, x: 1030, y: 272, s: "Next release", font: 28, colour: "#ffffff", weight: bold, anchor: middle}
+      - {kind: text, x: 1030, y: 344, s: "Middleware wall v8 on Vendor v3", font: 23, colour: muted, anchor: middle}
+      - {kind: text, x: 816, y: 418, s: "Play live TV", font: 25}
+      - {kind: tick, x: 1224, y: 408, r: 20}
+      - {kind: text, x: 816, y: 478, s: "Play on-demand", font: 25}
+      - {kind: tick, x: 1224, y: 468, r: 20}
+      - {kind: text, x: 816, y: 538, s: "Pause and resume", font: 25}
+      - {kind: tick, x: 1224, y: 528, r: 20}
+      - {kind: text, x: 816, y: 598, s: "Wake from standby", font: 25}
+      - {kind: tick, x: 1224, y: 588, r: 20}
+      - {kind: text, x: 816, y: 658, s: "Switch audio language", font: 25}
+      - {kind: plus, x: 1224, y: 648, r: 20}
+      - {kind: text, x: 816, y: 718, s: "Volume via TV remote", font: 25}
+      - {kind: cross, x: 1224, y: 708, r: 20}
+      - kind: iso
+        x: 980
+        y: 818
+        u: 11
+        parts:
+          - {plate: [-1, -1, 0, 8, 4]}
+          - {wall: [0, 0, 0.35], colour: green, label: v3, size: 12}
+          - {wall: [0, 0, 2.35], colour: blue, label: v8, size: 12}
+          - {wall: [0, 0, 4.35], colour: red, label: v5, size: 12}
+      - {kind: text, x: 1030, y: 956, s: "wall v8", font: 23, colour: muted, weight: bold, anchor: middle}
+      - {kind: line, points: [[1293, 480], [1378, 480]], width: 5, arrow: true}
+      - {kind: panel, x: 1392, y: 220, w: 548, h: 680, fill: "#fdf9e8"}
+      - {kind: text, x: 1432, y: 284, s: "The difference", font: 36, weight: bold}
+      - {kind: text, x: 1432, y: 324, s: "This is what product decides on", font: 24, colour: muted}
+      - {kind: tick, x: 1464, y: 400, r: 22}
+      - {kind: text, x: 1504, y: 410, s: "4 tests: same as today", font: 28, weight: bold}
+      - {kind: plus, x: 1464, y: 452, r: 22}
+      - {kind: text, x: 1504, y: 462, s: "1 fixed: now works", font: 28, weight: bold}
+      - {kind: text, x: 1504, y: 514, s: "switch audio language", font: 28, colour: muted}
+      - {kind: cross, x: 1464, y: 548, r: 22}
+      - {kind: text, x: 1504, y: 558, s: "1 regression: now broken", font: 28, weight: bold}
+      - {kind: text, x: 1504, y: 610, s: "volume via TV remote", font: 28, colour: muted}
+      - {kind: rect, x: 1432, y: 680, w: 468, h: 184, rx: 16, fill: "#ffffff", stroke: "#d9253f", width: 3}
+      - {kind: text, x: 1460, y: 724, s: "A regression blocks the upgrade", font: 23, colour: red, weight: bold}
+      - {kind: text, x: 1460, y: 760, lines: ["until the risk is judged and signed", "off. Otherwise the product stays on", "v7, which still works."], font: 24, colour: muted, leading: 32}
+      - {kind: text, x: 80, y: 1012, s: "Tests shown are examples. No guessing: the upgrade's effect is read off the results, not estimated.", font: 25, colour: muted, style: italic}
+
+  # ---------------------------------------------------------------- p7
+  - name: p7-group
+    layout: canvas
+    size: [2000, 1072]
+    title: "A group: bricks at their own versions, released as one unit"
+    subtitle: "Members keep their own version numbers. The group gets one more, and that is the only version a pick list names."
+    items:
+      - {kind: panel, x: 60, y: 192, w: 900, h: 840, fill: "#f6f7f9", pad: 44, head: "av group v12", head_colour: "#7a5c00"}
+      - {kind: text, x: 104, y: 296, s: "= videodecoder v5 + audiodecoder v4 + avclock v5", font: 23, colour: muted}
+      - kind: iso
+        x: 437
+        y: 479
+        u: 29
+        parts:
+          - {brick: [-0.6, -0.6, 0, 7.2, 8.2, 0.45], colour: tan, studs: false}
+          - {brick: [0, 0, 0.45, 6, 2, 1], colour: red, label: videodecoder v5, size: 15}
+          - {brick: [0, 2.6, 0.45, 6, 2, 1], colour: orange, label: audiodecoder v4, size: 15}
+          - {brick: [0, 5.2, 0.45, 6, 2, 1], colour: teal, label: avclock v5, size: 15}
+      - {kind: line, points: [[330, 634], [330, 668]], colour: gold, width: 3}
+      - {kind: rect, x: 198, y: 668, w: 263, h: 56, rx: 28, fill: "#f0b400", stroke: "#8a6a00", width: 3}
+      - {kind: text, x: 330, y: 705, s: "av group v12", font: 24, colour: "#6b5000", weight: bold, anchor: middle}
+      - {kind: text, x: 104, y: 860, lines: ["Tested together with the group's own suite.", "Their versions are glued: nobody picks one", "member on its own. The pick list says “v12”."], font: 23, colour: muted, leading: 36}
+      - {kind: line, points: [[972, 600], [1026, 600]], width: 5, arrow: true}
+      - {kind: panel, x: 1040, y: 192, w: 900, h: 840, fill: "#eef7ef", pad: 44, head: "av group v13", head_colour: "#7a5c00"}
+      - {kind: text, x: 1084, y: 296, s: "= videodecoder v5 + audiodecoder v6 + avclock v5", font: 23, colour: muted}
+      - kind: iso
+        x: 1417
+        y: 479
+        u: 29
+        parts:
+          - {brick: [-0.6, -0.6, 0, 7.2, 8.2, 0.45], colour: tan, studs: false}
+          - {brick: [0, 0, 0.45, 6, 2, 1], colour: red, label: videodecoder v5, size: 15}
+          - {brick: [0, 2.6, 0.45, 6, 2, 1], colour: orange, label: audiodecoder v6, size: 15}
+          - {brick: [0, 5.2, 0.45, 6, 2, 1], colour: teal, label: avclock v5, size: 15}
+      - {kind: line, points: [[1310, 634], [1310, 668]], colour: gold, width: 3}
+      - {kind: rect, x: 1178, y: 668, w: 263, h: 56, rx: 28, fill: "#f0b400", stroke: "#8a6a00", width: 3}
+      - {kind: text, x: 1310, y: 705, s: "av group v13", font: 24, colour: "#6b5000", weight: bold, anchor: middle}
+      - {kind: text, x: 1084, y: 860, lines: ["Only audiodecoder moved, v4 to v6, but that is a", "new group: re-tested as a set, new group version.", "Members can sit at any mix of versions that passed."], font: 23, colour: muted, leading: 36}
+      - {kind: line, points: [[1496, 580], [1580, 503]], colour: green, width: 3}
+      - {kind: circle, x: 1496, y: 580, r: 7, fill: green}
+      - {kind: text, x: 1588, y: 492, s: "changed: v4 to v6", font: 23, colour: green, weight: bold}
+
+  # ---------------------------------------------------------------- p8
+  - name: p8-reuse
+    layout: canvas
+    size: [2000, 1096]
+    title: "One middleware layer, one app layer, every product"
+    subtitle: "Only the vendor wall differs. Middleware and app are backward compatible, so one release of each serves old and new products."
+    items:
+      - {kind: panel, x: 80, y: 200, w: 560, h: 760, fill: pale}
+      - {kind: text, x: 360, y: 260, s: "Product A", font: 32, weight: bold, anchor: middle}
+      - {kind: text, x: 360, y: 300, s: "older hardware · 2019 chip", font: 23, colour: muted, anchor: middle}
+      - kind: iso
+        x: 288
+        y: 598
+        u: 22
+        parts:
+          - {plate: [-1.2, -1, 0, 16.4, 4.4]}
+      - kind: iso
+        x: 288
+        y: 598
+        u: 22
+        opacity: 0.55
+        parts:
+          - {brick: [0, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [2, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [4, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [6, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [8, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [0, 0, 1.35, 1, 2, 1], colour: green}
+          - {brick: [1, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [3, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [7, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [9, 0, 1.35, 1, 2, 1], colour: green}
+      - kind: iso
+        x: 288
+        y: 598
+        u: 22
+        parts:
+          - {brick: [0, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [2, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [4, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [6, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [8, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [0, 0, 3.35, 1, 2, 1], colour: blue}
+          - {brick: [1, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [3, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [5, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [7, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [9, 0, 3.35, 1, 2, 1], colour: blue}
+          - {brick: [0, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [2, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [4, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [6, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [8, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [0, 0, 5.35, 1, 2, 1], colour: red}
+          - {brick: [1, 0, 5.35, 2, 2, 1], colour: red}
+          - {brick: [3, 0, 5.35, 2, 2, 1], colour: red}
+          - {brick: [5, 0, 5.35, 2, 2, 1], colour: red}
+          - {brick: [7, 0, 5.35, 2, 2, 1], colour: red}
+          - {brick: [9, 0, 5.35, 1, 2, 1], colour: red}
+          - {label: v1, at: [0.25, 2, 0.9], size: 30}
+          - {label: v7, at: [0.25, 2, 2.9], size: 30}
+          - {label: v5, at: [0.25, 2, 4.9], size: 30}
+          - {brick: [10.4, 0.4, 0.35, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 1.25, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 2.15, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 3.05, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 3.95, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 4.85, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 5.75, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 6.65, 2, 2, 0.9], colour: gold, studs: true}
+          - {label: VSI, at: [10.55, 2.4, 3.2], size: 30}
+      - {kind: text, x: 360, y: 800, s: "Vendor wall v1", font: 25, colour: green, weight: bold, anchor: middle}
+      - {kind: text, x: 360, y: 836, s: "differs per product", font: 22, colour: muted, anchor: middle}
+      - {kind: text, x: 360, y: 892, s: "Middleware v7 · App v5", font: 25, colour: blue, weight: bold, anchor: middle}
+      - {kind: text, x: 360, y: 928, s: "identical on all three", font: 22, colour: muted, anchor: middle}
+      - {kind: panel, x: 680, y: 200, w: 560, h: 760, fill: blue}
+      - {kind: text, x: 960, y: 260, s: "Product B", font: 32, weight: bold, anchor: middle}
+      - {kind: text, x: 960, y: 300, s: "current hardware · 2023 chip", font: 23, colour: muted, anchor: middle}
+      - kind: iso
+        x: 888
+        y: 598
+        u: 22
+        parts:
+          - {plate: [-1.2, -1, 0, 16.4, 4.4]}
+          - {brick: [0, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [2, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [4, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [6, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [8, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [0, 0, 1.35, 1, 2, 1], colour: green}
+          - {brick: [1, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [3, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [7, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [9, 0, 1.35, 1, 2, 1], colour: green}
+          - {brick: [0, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [2, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [4, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [6, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [8, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [0, 0, 3.35, 1, 2, 1], colour: blue}
+          - {brick: [1, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [3, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [5, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [7, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [9, 0, 3.35, 1, 2, 1], colour: blue}
+          - {brick: [0, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [2, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [4, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [6, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [8, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [0, 0, 5.35, 1, 2, 1], colour: red}
+          - {brick: [1, 0, 5.35, 2, 2, 1], colour: red}
+          - {brick: [3, 0, 5.35, 2, 2, 1], colour: red}
+          - {brick: [5, 0, 5.35, 2, 2, 1], colour: red}
+          - {brick: [7, 0, 5.35, 2, 2, 1], colour: red}
+          - {brick: [9, 0, 5.35, 1, 2, 1], colour: red}
+          - {label: v3, at: [0.25, 2, 0.9], size: 30}
+          - {label: v7, at: [0.25, 2, 2.9], size: 30}
+          - {label: v5, at: [0.25, 2, 4.9], size: 30}
+          - {brick: [10.4, 0.4, 0.35, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 1.25, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 2.15, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 3.05, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 3.95, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 4.85, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 5.75, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 6.65, 2, 2, 0.9], colour: gold, studs: true}
+          - {label: VSI, at: [10.55, 2.4, 3.2], size: 30}
+      - {kind: text, x: 960, y: 800, s: "Vendor wall v3", font: 25, colour: green, weight: bold, anchor: middle}
+      - {kind: text, x: 960, y: 836, s: "differs per product", font: 22, colour: muted, anchor: middle}
+      - {kind: text, x: 960, y: 892, s: "Middleware v7 · App v5", font: 25, colour: blue, weight: bold, anchor: middle}
+      - {kind: text, x: 960, y: 928, s: "identical on all three", font: 22, colour: muted, anchor: middle}
+      - {kind: panel, x: 1280, y: 200, w: 560, h: 760, fill: pale}
+      - {kind: text, x: 1560, y: 260, s: "Product C", font: 32, weight: bold, anchor: middle}
+      - {kind: text, x: 1560, y: 300, s: "new hardware · 2026 chip", font: 23, colour: muted, anchor: middle}
+      - kind: iso
+        x: 1488
+        y: 598
+        u: 22
+        parts:
+          - {plate: [-1.2, -1, 0, 16.4, 4.4]}
+          - {brick: [0, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [2, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [4, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [6, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [8, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [0, 0, 1.35, 1, 2, 1], colour: green}
+          - {brick: [1, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [3, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [7, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [9, 0, 1.35, 1, 2, 1], colour: green}
+          - {brick: [0, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [2, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [4, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [6, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [8, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [0, 0, 3.35, 1, 2, 1], colour: blue}
+          - {brick: [1, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [3, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [5, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [7, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [9, 0, 3.35, 1, 2, 1], colour: blue}
+          - {brick: [0, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [2, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [4, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [6, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [8, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [0, 0, 5.35, 1, 2, 1], colour: red}
+          - {brick: [1, 0, 5.35, 2, 2, 1], colour: red}
+          - {brick: [3, 0, 5.35, 2, 2, 1], colour: red}
+          - {brick: [5, 0, 5.35, 2, 2, 1], colour: red}
+          - {brick: [7, 0, 5.35, 2, 2, 1], colour: red}
+          - {brick: [9, 0, 5.35, 1, 2, 1], colour: red}
+          - {label: v4, at: [0.25, 2, 0.9], size: 30}
+          - {label: v7, at: [0.25, 2, 2.9], size: 30}
+          - {label: v5, at: [0.25, 2, 4.9], size: 30}
+          - {brick: [10.4, 0.4, 0.35, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 1.25, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 2.15, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 3.05, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 3.95, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 4.85, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 5.75, 2, 2, 0.9], colour: gold, studs: false}
+          - {brick: [10.4, 0.4, 6.65, 2, 2, 0.9], colour: gold, studs: true}
+          - {label: VSI, at: [10.55, 2.4, 3.2], size: 30}
+      - {kind: text, x: 1560, y: 800, s: "Vendor wall v4", font: 25, colour: green, weight: bold, anchor: middle}
+      - {kind: text, x: 1560, y: 836, s: "differs per product", font: 22, colour: muted, anchor: middle}
+      - {kind: text, x: 1560, y: 892, s: "Middleware v7 · App v5", font: 25, colour: blue, weight: bold, anchor: middle}
+      - {kind: text, x: 1560, y: 928, s: "identical on all three", font: 22, colour: muted, anchor: middle}
+      - {kind: line, points: [[120, 352], [1872, 352]], colour: blue, width: 4, dash: "12 9"}
+      - {kind: rect, x: 732, y: 328, w: 536, h: 48, rx: 24, fill: "#dde9f8", stroke: blue, width: 3}
+      - {kind: text, x: 1000, y: 362, s: "one middleware release, one app release", font: 22, colour: blue, weight: bold, anchor: middle}
+      - {kind: text, x: 80, y: 1015, lines: ["VSI (gold) is also the same on all three, with no major change in an RDK generation, e.g. RDK9.", "The HAL is backward compatible, so middleware v7 works on vendor v1 and vendor v4 alike."], font: 23, colour: muted, style: italic, leading: 37}
+
+  # ---------------------------------------------------------------- p9
+  - name: p9-loop
+    layout: canvas
+    size: [2000, 1242]
+    title: "Layer release: the loop runs until the wall passes"
+    subtitle: "A failing brick never ships. It is fixed and re-released, or the last good version is used, and the wall is tested again."
+    items:
+      - {kind: node, x: 80, y: 300, w: 340, h: 120, rx: 18, fill: "#fffaea", stroke: "#8a6a00", head: Pick list, sub: ["bricks, groups, OSS by version"], sub_size: 21, head_size: 28}
+      - {kind: node, x: 516, y: 300, w: 300, h: 120, rx: 18, head: "Pick & assemble", sub: ["LRM, from the store"], sub_size: 22, head_size: 28}
+      - {kind: node, x: 912, y: 300, w: 300, h: 120, rx: 18, head: Layer test, sub: ["wall as a whole"], sub_size: 22, head_size: 28}
+      - {kind: node, x: 1308, y: 300, w: 300, h: 120, rx: 18, head: L4 test, sub: ["with the layer below"], sub_size: 22, head_size: 28}
+      - {kind: rect, x: 1704, y: 292, w: 236, h: 136, rx: 18, fill: "#eef7ef", stroke: green, width: 3}
+      - {kind: tick, x: 1752, y: 360, r: 22}
+      - {kind: text, x: 1788, y: 344, s: Released, font: 26, colour: green, weight: bold}
+      - {kind: text, x: 1788, y: 380, s: as wall v8, font: 21, colour: muted}
+      - kind: iso
+        x: 1775
+        y: 477
+        u: 9
+        parts:
+          - {plate: [-0.5, -0.5, 0, 15, 3]}
+          - {brick: [0, 0, 0.35, 4, 2, 1], colour: blue}
+          - {brick: [0, 0, 1.35, 3, 2, 1], colour: blue}
+          - {brick: [4, 0, 0.35, 4, 2, 1], colour: blue}
+          - {brick: [3, 0, 1.35, 4, 2, 1], colour: blue}
+          - {brick: [8, 0, 0.35, 4, 2, 1], colour: blue}
+          - {brick: [9, 0, 1.35, 3, 2, 1], colour: blue}
+          - {label: v8, at: [0.5, 2, 0.9], size: 18}
+      - {kind: line, points: [[428, 360], [508, 360]], width: 4, arrow: true}
+      - {kind: line, points: [[824, 360], [904, 360]], width: 4, arrow: true}
+      - {kind: line, points: [[1220, 360], [1300, 360]], width: 4, arrow: true}
+      - {kind: line, points: [[1616, 360], [1696, 360]], width: 4, arrow: true}
+      # a failure in either test
+      - {kind: line, points: [[1062, 420], [1062, 600], [1458, 600], [1458, 420]], colour: "#d9253f", width: 4}
+      - {kind: line, points: [[1260, 600], [1260, 640]], colour: "#d9253f", width: 4}
+      - {kind: line, points: [[1260, 600], [1260, 638]], width: 4, arrow: true}
+      - {kind: cross, x: 1062, y: 485, r: 22}
+      - {kind: cross, x: 1458, y: 485, r: 22}
+      - {kind: text, x: 1255, y: 556, s: a brick or group fails, font: 22, colour: "#b01c33", weight: bold, anchor: middle}
+      - {kind: diamond, x: 1260, y: 730, w: 438, h: 168, fill: "#fdecee", stroke: "#b01c33", head: Reject it., sub: ["Needed in this release?"], sub_size: 22, head_size: 27}
+      - {kind: line, points: [[1041, 730], [840, 730], [840, 860]], width: 4, arrow: true}
+      - {kind: line, points: [[1479, 730], [1680, 730], [1680, 860]], width: 4, arrow: true}
+      - {kind: text, x: 939, y: 714, s: "no", font: 22, colour: muted, weight: bold, anchor: middle}
+      - {kind: text, x: 1580, y: 714, s: "yes", font: 22, colour: muted, weight: bold, anchor: middle}
+      - {kind: node, x: 600, y: 870, w: 480, h: 120, rx: 18, fill: "#eff4fc", stroke: blue, head: Keep the last good version, sub: ["the pick list goes back one"], sub_size: 22, head_size: 28}
+      - {kind: node, x: 1440, y: 870, w: 480, h: 120, rx: 18, fill: "#eff4fc", stroke: blue, head: Team fixes and re-releases, sub: ["a new brick version, via the jig"], sub_size: 22, head_size: 28}
+      - {kind: text, x: 1680, y: 1034, s: "Development, on its own clock", font: 20, colour: muted, style: italic, anchor: middle}
+      # back round to a new pick list
+      - {kind: line, points: [[840, 990], [840, 1090]], colour: "#8a6a00", width: 4}
+      - {kind: line, points: [[1680, 990], [1680, 1090], [250, 1090], [250, 432]], colour: "#8a6a00", width: 4}
+      - {kind: line, points: [[250, 470], [250, 430]], width: 4, arrow: true}
+      - {kind: text, x: 1260, y: 1122, s: "new pick list, assemble and test again", font: 22, colour: "#8a6a00", weight: bold, anchor: middle}
+      - {kind: text, x: 80, y: 1202, s: "The loop has no clock. It stops when the wall passes, not when a date arrives.", font: 24, colour: muted, style: italic}
+
+  # ---------------------------------------------------------------- p10
+  - name: p10-image-assembly
+    layout: canvas
+    size: [2000, 1112]
+    title: "Image assembly: the RM chooses one release per layer"
+    subtitle: "Every layer release stays on its shelf. The RM picks previous, current or next per layer, tests the image, ships only what passes."
+    items:
+      - {kind: panel, x: 60, y: 192, w: 1120, h: 880, fill: pale, badge: E, badge_colour: "#8a6a00", head: "Layer shelves: one per layer, every release kept"}
+      - {kind: text, x: 260, y: 336, s: "Application wall", font: 26, colour: red, weight: bold, anchor: middle}
+      - {kind: line, points: [[124, 360], [124, 960]], colour: "#8a919b", width: 7}
+      - {kind: line, points: [[396, 360], [396, 960]], colour: "#8a919b", width: 7}
+      - {kind: line, points: [[124, 586], [396, 586]], colour: "#8a919b", width: 7}
+      - {kind: line, points: [[124, 780], [396, 780]], colour: "#8a919b", width: 7}
+      - {kind: line, points: [[120, 972], [400, 972]], colour: "#8a919b", width: 8}
+      - {kind: rect, x: 136, y: 608, w: 248, h: 160, rx: 16, fill: none, stroke: "#f0b400", width: 5}
+      - kind: iso
+        x: 219
+        y: 444
+        u: 13
+        parts:
+          - {plate: [-0.5, -0.5, 0, 10, 3]}
+      - kind: iso
+        x: 219
+        y: 444
+        u: 13
+        opacity: 0.5
+        parts:
+          - {brick: [0, 0, 0.35, 4, 2, 1], colour: red}
+          - {brick: [4, 0, 0.35, 3, 2, 1], colour: red}
+          - {brick: [0, 0, 1.35, 5, 2, 1], colour: red}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: red}
+          - {brick: [0, 0, 2.35, 3, 2, 1], colour: red}
+          - {label: v6, at: [0.4, 2, 1.6], size: 24}
+      - {kind: text, x: 260, y: 572, s: next, font: 20, colour: muted, anchor: middle}
+      - kind: iso
+        x: 219
+        y: 636
+        u: 13
+        parts:
+          - {plate: [-0.5, -0.5, 0, 10, 3]}
+      - kind: iso
+        x: 219
+        y: 636
+        u: 13
+        parts:
+          - {brick: [0, 0, 0.35, 4, 2, 1], colour: red}
+          - {brick: [4, 0, 0.35, 3, 2, 1], colour: red}
+          - {brick: [0, 0, 1.35, 5, 2, 1], colour: red}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: red}
+          - {brick: [0, 0, 2.35, 3, 2, 1], colour: red}
+          - {label: v5, at: [0.4, 2, 1.6], size: 24}
+      - {kind: text, x: 260, y: 764, s: current, font: 20, colour: ink, weight: bold, anchor: middle}
+      - kind: iso
+        x: 219
+        y: 828
+        u: 13
+        parts:
+          - {plate: [-0.5, -0.5, 0, 10, 3]}
+      - kind: iso
+        x: 219
+        y: 828
+        u: 13
+        opacity: 0.5
+        parts:
+          - {brick: [0, 0, 0.35, 4, 2, 1], colour: red}
+          - {brick: [4, 0, 0.35, 3, 2, 1], colour: red}
+          - {brick: [0, 0, 1.35, 5, 2, 1], colour: red}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: red}
+          - {brick: [0, 0, 2.35, 3, 2, 1], colour: red}
+          - {label: v4, at: [0.4, 2, 1.6], size: 24}
+      - {kind: text, x: 260, y: 956, s: previous, font: 20, colour: muted, anchor: middle}
+      - {kind: text, x: 620, y: 336, s: "Middleware wall", font: 26, colour: blue, weight: bold, anchor: middle}
+      - {kind: line, points: [[484, 360], [484, 960]], colour: "#8a919b", width: 7}
+      - {kind: line, points: [[756, 360], [756, 960]], colour: "#8a919b", width: 7}
+      - {kind: line, points: [[484, 586], [756, 586]], colour: "#8a919b", width: 7}
+      - {kind: line, points: [[484, 780], [756, 780]], colour: "#8a919b", width: 7}
+      - {kind: line, points: [[480, 972], [760, 972]], colour: "#8a919b", width: 8}
+      - {kind: rect, x: 496, y: 608, w: 248, h: 160, rx: 16, fill: none, stroke: "#f0b400", width: 5}
+      - kind: iso
+        x: 579
+        y: 444
+        u: 13
+        parts:
+          - {plate: [-0.5, -0.5, 0, 10, 3]}
+      - kind: iso
+        x: 579
+        y: 444
+        u: 13
+        opacity: 0.5
+        parts:
+          - {brick: [0, 0, 0.35, 4, 2, 1], colour: blue}
+          - {brick: [4, 0, 0.35, 3, 2, 1], colour: blue}
+          - {brick: [0, 0, 1.35, 5, 2, 1], colour: blue}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: blue}
+          - {brick: [0, 0, 2.35, 3, 2, 1], colour: blue}
+          - {label: v8, at: [0.4, 2, 1.6], size: 24}
+      - {kind: text, x: 620, y: 572, s: next, font: 20, colour: muted, anchor: middle}
+      - kind: iso
+        x: 579
+        y: 636
+        u: 13
+        parts:
+          - {plate: [-0.5, -0.5, 0, 10, 3]}
+      - kind: iso
+        x: 579
+        y: 636
+        u: 13
+        parts:
+          - {brick: [0, 0, 0.35, 4, 2, 1], colour: blue}
+          - {brick: [4, 0, 0.35, 3, 2, 1], colour: blue}
+          - {brick: [0, 0, 1.35, 5, 2, 1], colour: blue}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: blue}
+          - {brick: [0, 0, 2.35, 3, 2, 1], colour: blue}
+          - {label: v7, at: [0.4, 2, 1.6], size: 24}
+      - {kind: text, x: 620, y: 764, s: current, font: 20, colour: ink, weight: bold, anchor: middle}
+      - kind: iso
+        x: 579
+        y: 828
+        u: 13
+        parts:
+          - {plate: [-0.5, -0.5, 0, 10, 3]}
+      - kind: iso
+        x: 579
+        y: 828
+        u: 13
+        opacity: 0.5
+        parts:
+          - {brick: [0, 0, 0.35, 4, 2, 1], colour: blue}
+          - {brick: [4, 0, 0.35, 3, 2, 1], colour: blue}
+          - {brick: [0, 0, 1.35, 5, 2, 1], colour: blue}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: blue}
+          - {brick: [0, 0, 2.35, 3, 2, 1], colour: blue}
+          - {label: v6, at: [0.4, 2, 1.6], size: 24}
+      - {kind: text, x: 620, y: 956, s: previous, font: 20, colour: muted, anchor: middle}
+      - {kind: text, x: 980, y: 336, s: "Vendor wall", font: 26, colour: green, weight: bold, anchor: middle}
+      - {kind: line, points: [[844, 360], [844, 960]], colour: "#8a919b", width: 7}
+      - {kind: line, points: [[1116, 360], [1116, 960]], colour: "#8a919b", width: 7}
+      - {kind: line, points: [[844, 586], [1116, 586]], colour: "#8a919b", width: 7}
+      - {kind: line, points: [[844, 780], [1116, 780]], colour: "#8a919b", width: 7}
+      - {kind: line, points: [[840, 972], [1120, 972]], colour: "#8a919b", width: 8}
+      - {kind: rect, x: 856, y: 608, w: 248, h: 160, rx: 16, fill: none, stroke: "#f0b400", width: 5}
+      - kind: iso
+        x: 939
+        y: 444
+        u: 13
+        parts:
+          - {plate: [-0.5, -0.5, 0, 10, 3]}
+      - kind: iso
+        x: 939
+        y: 444
+        u: 13
+        opacity: 0.5
+        parts:
+          - {brick: [0, 0, 0.35, 4, 2, 1], colour: green}
+          - {brick: [4, 0, 0.35, 3, 2, 1], colour: green}
+          - {brick: [0, 0, 1.35, 5, 2, 1], colour: green}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [0, 0, 2.35, 3, 2, 1], colour: green}
+          - {label: v4, at: [0.4, 2, 1.6], size: 24}
+      - {kind: text, x: 980, y: 572, s: next, font: 20, colour: muted, anchor: middle}
+      - kind: iso
+        x: 939
+        y: 636
+        u: 13
+        parts:
+          - {plate: [-0.5, -0.5, 0, 10, 3]}
+      - kind: iso
+        x: 939
+        y: 636
+        u: 13
+        parts:
+          - {brick: [0, 0, 0.35, 4, 2, 1], colour: green}
+          - {brick: [4, 0, 0.35, 3, 2, 1], colour: green}
+          - {brick: [0, 0, 1.35, 5, 2, 1], colour: green}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [0, 0, 2.35, 3, 2, 1], colour: green}
+          - {label: v3, at: [0.4, 2, 1.6], size: 24}
+      - {kind: text, x: 980, y: 764, s: current, font: 20, colour: ink, weight: bold, anchor: middle}
+      - kind: iso
+        x: 939
+        y: 828
+        u: 13
+        parts:
+          - {plate: [-0.5, -0.5, 0, 10, 3]}
+      - kind: iso
+        x: 939
+        y: 828
+        u: 13
+        opacity: 0.5
+        parts:
+          - {brick: [0, 0, 0.35, 4, 2, 1], colour: green}
+          - {brick: [4, 0, 0.35, 3, 2, 1], colour: green}
+          - {brick: [0, 0, 1.35, 5, 2, 1], colour: green}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [0, 0, 2.35, 3, 2, 1], colour: green}
+          - {label: v2, at: [0.4, 2, 1.6], size: 24}
+      - {kind: text, x: 980, y: 956, s: previous, font: 20, colour: muted, anchor: middle}
+      - {kind: text, x: 104, y: 1032, s: "Highlighted = chosen for this product. Each layer is chosen on its own.", font: 22, colour: muted, style: italic}
+      - {kind: person, x: 1252, y: 600, colour: "#8a6a00"}
+      - {kind: text, x: 1280, y: 692, s: RM, font: 23, colour: "#8a6a00", weight: bold, anchor: middle}
+      - {kind: text, x: 1280, y: 720, s: "(product)", font: 21, colour: muted, anchor: middle}
+      - {kind: line, points: [[1320, 600], [1398, 600]], width: 4, arrow: true}
+      - {kind: panel, x: 1408, y: 192, w: 532, h: 880, fill: "#fdfaea", badge: F, badge_colour: "#8a6a00", head: Assemble and test}
+      - kind: iso
+        x: 1668
+        y: 492
+        u: 20
+        parts:
+          - {plate: [-0.8, -0.6, 0, 10.3, 3.2]}
+          - {brick: [0, 0, 0.35, 2, 2, 1.2], colour: green}
+          - {brick: [2, 0, 0.35, 2, 2, 1.2], colour: green}
+          - {brick: [4, 0, 0.35, 2, 2, 1.2], colour: green}
+          - {brick: [6, 0, 0.35, 1, 2, 1.2], colour: green}
+          - {brick: [0, 0, 1.55, 1, 2, 1.2], colour: green}
+          - {brick: [1, 0, 1.55, 2, 2, 1.2], colour: green}
+          - {brick: [3, 0, 1.55, 2, 2, 1.2], colour: green}
+          - {brick: [5, 0, 1.55, 2, 2, 1.2], colour: green}
+          - {brick: [0, 0, 2.75, 2, 2, 1.2], colour: blue}
+          - {brick: [2, 0, 2.75, 2, 2, 1.2], colour: blue}
+          - {brick: [4, 0, 2.75, 2, 2, 1.2], colour: blue}
+          - {brick: [6, 0, 2.75, 1, 2, 1.2], colour: blue}
+          - {brick: [0, 0, 3.95, 1, 2, 1.2], colour: blue}
+          - {brick: [1, 0, 3.95, 2, 2, 1.2], colour: blue}
+          - {brick: [3, 0, 3.95, 2, 2, 1.2], colour: blue}
+          - {brick: [5, 0, 3.95, 2, 2, 1.2], colour: blue}
+          - {brick: [0, 0, 5.15, 2, 2, 1.2], colour: red}
+          - {brick: [2, 0, 5.15, 2, 2, 1.2], colour: red}
+          - {brick: [4, 0, 5.15, 2, 2, 1.2], colour: red}
+          - {brick: [6, 0, 5.15, 1, 2, 1.2], colour: red}
+          - {brick: [0, 0, 6.35, 1, 2, 1.2], colour: red}
+          - {brick: [1, 0, 6.35, 2, 2, 1.2], colour: red}
+          - {brick: [3, 0, 6.35, 2, 2, 1.2], colour: red}
+          - {brick: [5, 0, 6.35, 2, 2, 1.2], colour: red}
+          - {label: v3, at: [0.25, 2, 1.1], size: 26}
+          - {label: v7, at: [0.25, 2, 3.5], size: 26}
+          - {label: v5, at: [0.25, 2, 5.9], size: 26}
+      - {kind: text, x: 1672, y: 636, s: "App v5 · MW v7 · Vendor v3", font: 23, weight: bold, anchor: middle}
+      - {kind: text, x: 1672, y: 668, s: "Kernel foundation and VSI of RDK9", font: 20, colour: muted, anchor: middle}
+      - {kind: tick, x: 1464, y: 768, r: 22}
+      - {kind: text, x: 1500, y: 778, s: "Passes: image released", font: 26, colour: green, weight: bold}
+      - {kind: text, x: 1452, y: 820, lines: ["Compared with the previous image:", "the difference is known before it ships."], font: 23, colour: muted, leading: 32}
+      - {kind: cross, x: 1464, y: 920, r: 22}
+      - {kind: text, x: 1500, y: 930, s: "A layer fails or won't interoperate:", font: 26, colour: "#b01c33", weight: bold}
+      - {kind: text, x: 1452, y: 972, lines: ["reject that layer release, keep the", "previous one. The product still works."], font: 23, colour: muted, leading: 32}
+
+  # ---------------------------------------------------------------- p11
+  - name: p11-rollout
+    layout: canvas
+    size: [2000, 1048]
+    title: "A new image reaches customers in stages"
+    subtitle: "Each stage is a gate. Pass it and the next stage opens; fail it and the previous image stays, with nothing lost."
+    items:
+      - {kind: line, points: [[100, 196], [100, 184], [956, 184], [956, 196]], colour: blue, width: 4}
+      - {kind: text, x: 528, y: 172, s: "internal racks: no customer sees this", font: 22, colour: blue, weight: bold, anchor: middle}
+      - {kind: line, points: [[1044, 196], [1044, 184], [1900, 184], [1900, 196]], colour: "#8a6a00", width: 4}
+      - {kind: text, x: 1472, y: 172, s: in the field, font: 22, colour: "#8a6a00", weight: bold, anchor: middle}
+      - {kind: panel, x: 80, y: 208, w: 424, h: 600, fill: pale, badge: "1", badge_colour: "#1e6fd9", head: Smoke test}
+      - {kind: text, x: 112, y: 324, s: "on internal racks", font: 23, colour: muted}
+      - {kind: text, x: 112, y: 580, lines: ["The LRM tests the new wall", "against the current, fixed", "release of its neighbour: a", "new vendor wall on the", "middleware already in the", "field."], font: 22, colour: muted, leading: 30}
+      - {kind: text, x: 112, y: 780, s: minutes, font: 22, colour: "#1e6fd9", weight: bold}
+      - {kind: text, x: 528, y: 472, s: ok, font: 20, colour: green, weight: bold, anchor: middle}
+      - {kind: line, points: [[508, 500], [548, 500]], width: 5, arrow: true}
+      - {kind: panel, x: 552, y: 208, w: 424, h: 600, fill: pale, badge: "2", badge_colour: "#1e6fd9", head: Comparison test}
+      - {kind: text, x: 584, y: 324, s: "on internal racks", font: 23, colour: muted}
+      - {kind: text, x: 584, y: 580, lines: ["The same tests on the current", "image and the new one. The", "difference is read off before", "anyone outside sees it."], font: 22, colour: muted, leading: 30}
+      - {kind: text, x: 584, y: 780, s: hours, font: 22, colour: "#1e6fd9", weight: bold}
+      - {kind: text, x: 1000, y: 472, s: ok, font: 20, colour: green, weight: bold, anchor: middle}
+      - {kind: line, points: [[980, 500], [1020, 500]], width: 5, arrow: true}
+      - {kind: panel, x: 1024, y: 208, w: 424, h: 600, fill: pale, badge: "3", badge_colour: "#8a6a00", head: Trial customers}
+      - {kind: text, x: 1056, y: 324, s: "a small group in the field", font: 23, colour: muted}
+      - {kind: text, x: 1056, y: 580, lines: ["A few hundred real homes on", "the new image. Real networks,", "real TVs, real habits.", "Problems show up here, not", "everywhere."], font: 22, colour: muted, leading: 30}
+      - {kind: text, x: 1056, y: 780, s: days to weeks, font: 22, colour: "#8a6a00", weight: bold}
+      - {kind: text, x: 1472, y: 472, s: ok, font: 20, colour: green, weight: bold, anchor: middle}
+      - {kind: line, points: [[1452, 500], [1492, 500]], width: 5, arrow: true}
+      - {kind: panel, x: 1496, y: 208, w: 424, h: 600, fill: "#eef7ef", badge: "4", badge_colour: "#21804a", head: Everyone}
+      - {kind: text, x: 1528, y: 324, s: "full rollout", font: 23, colour: muted}
+      - {kind: text, x: 1528, y: 580, lines: ["Only after the trial holds.", "The previous image is still on", "the shelf if it is ever", "needed."], font: 22, colour: muted, leading: 30}
+      - {kind: text, x: 1528, y: 780, s: when it has held, font: 22, colour: "#21804a", weight: bold}
+      - {kind: rect, x: 128, y: 372, w: 328, h: 108, rx: 14, fill: white, stroke: "#8f96a1", width: 2}
+      - {kind: tick, x: 176, y: 426, r: 21}
+      - {kind: tick, x: 232, y: 426, r: 21}
+      - {kind: tick, x: 288, y: 426, r: 21}
+      - {kind: tick, x: 344, y: 426, r: 21}
+      - {kind: text, x: 292, y: 508, s: LRM, font: 22, colour: muted, weight: bold, anchor: middle}
+      - {kind: rect, x: 600, y: 372, w: 328, h: 108, rx: 14, fill: white, stroke: "#8f96a1", width: 2}
+      - {kind: tick, x: 648, y: 426, r: 21}
+      - {kind: tick, x: 704, y: 426, r: 21}
+      - {kind: tick, x: 760, y: 426, r: 21}
+      - {kind: cross, x: 816, y: 426, r: 21}
+      - {kind: text, x: 764, y: 508, s: RM, font: 22, colour: muted, weight: bold, anchor: middle}
+      - {kind: people, x: 1096, y: 392, n: 5, dx: 48, scale: 0.72, colour: "#8a6a00"}
+      - {kind: people, x: 1568, y: 392, n: 14, per_row: 7, dx: 48, dy: 60, scale: 0.72, colour: "#21804a"}
+      - {kind: text, x: 1236, y: 524, s: a few hundred homes, font: 22, colour: muted, weight: bold, anchor: middle}
+      - {kind: text, x: 1708, y: 524, s: every home, font: 22, colour: muted, weight: bold, anchor: middle}
+      - {kind: line, points: [[292, 818], [292, 880], [1236, 880], [1236, 818]], colour: "#d9253f", width: 4}
+      - {kind: line, points: [[764, 818], [764, 880]], colour: "#d9253f", width: 4}
+      - {kind: cross, x: 1284, y: 880, r: 22}
+      - {kind: text, x: 1320, y: 880, lines: ["fail at any stage: keep the previous image,", "fix, re-release the layer, test again"], font: 23, colour: "#b01c33", weight: bold, leading: 30}
+      - {kind: text, x: 80, y: 972, s: "Every new layer the RM takes in gets at least one full testing cycle on internal racks (1 and 2), then trial (3), before production.", font: 23, weight: bold}
+      - {kind: text, x: 80, y: 1008, s: "Numbers are illustrative. The point is that the circle of people who could notice a problem grows one step at a time.", font: 23, colour: muted, style: italic}
+
+  # ---------------------------------------------------------------- p14
+  - name: p14-suites
+    layout: canvas
+    size: [2000, 1128]
+    title: "Four tests, one stack: each clips on, proves one thing, comes off"
+    title_size: 48
+    subtitle: "The purple plate is the test. The stack under it never changes; only where the test plugs in does."
+    items:
+      - {kind: panel, x: 80, y: 192, w: 432, h: 840, fill: pale}
+      - {kind: text, x: 296, y: 248, s: "One feature on its own", font: 28, weight: bold, anchor: middle}
+      - {kind: text, x: 296, y: 284, lines: ["the feature's own bricks,", "before anything else is", "attached"], font: 21, colour: muted, leading: 28, anchor: middle}
+      - kind: iso
+        x: 225
+        y: 632
+        u: 18
+        parts:
+          - {plate: [-0.5, -0.5, 0, 10, 3]}
+          - {brick: [0, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [4, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [6, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [0, 0, 1.35, 1, 2, 1], colour: green}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [7, 0, 1.35, 1, 2, 1], colour: green}
+          - {brick: [2, 0, 0.35, 2, 2, 1], colour: gold, studs: false}
+          - {brick: [2, 0, 1.35, 2, 2, 1], colour: gold, studs: false}
+          - {brick: [2, 0, 2.35, 2, 2, 1], colour: gold, studs: true}
+          - {brick: [2, 0, 4.4, 2, 2, 0.4], colour: purple}
+          - {label: MTS, at: [2.1, 2, 4.45], size: 17, fill: "#3b2a6b", stroke: none}
+          - {line: [[2, 2, 4.4], [2, 2, 3.35]], colour: "#7a4fc9", width: 2.5, dash: "5 5"}
+          - {line: [[4, 2, 4.4], [4, 2, 3.35]], colour: "#7a4fc9", width: 2.5, dash: "5 5"}
+      - {kind: legend, x: 108, y: 874, rows: [[green, "vendor wall"]], swatch: 22, font: 22}
+      - {kind: legend, x: 300, y: 874, rows: [["#d6a31a", "the feature"]], swatch: 22, font: 22}
+      - {kind: tick, x: 112, y: 976, r: 22}
+      - {kind: text, x: 148, y: 986, s: "passes; the plate comes off", font: 22, colour: green, weight: bold}
+      - {kind: path, d: "M516,586 L542,600 L516,614 z", colour: "#8f96a1", fill: "#8f96a1", width: 1}
+      - {kind: panel, x: 544, y: 192, w: 432, h: 840, fill: pale}
+      - {kind: text, x: 760, y: 248, s: "Inside the middleware", font: 28, weight: bold, anchor: middle}
+      - {kind: text, x: 760, y: 284, lines: ["the feature called the way the", "middleware calls it"], font: 21, colour: muted, leading: 28, anchor: middle}
+      - kind: iso
+        x: 689
+        y: 632
+        u: 18
+        parts:
+          - {plate: [-0.5, -0.5, 0, 10, 3]}
+          - {brick: [0, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [2, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [4, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [6, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [0, 0, 1.35, 1, 2, 1], colour: green}
+          - {brick: [1, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [3, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [7, 0, 1.35, 1, 2, 1], colour: green}
+          - {brick: [0, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [2, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [4, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [6, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [0, 0, 3.35, 1, 2, 1], colour: blue}
+          - {brick: [1, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [3, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [5, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [7, 0, 3.35, 1, 2, 1], colour: blue}
+          - {brick: [0, 0, 4.35, 2, 2, 1], colour: blue}
+          - {brick: [2, 0, 4.35, 2, 2, 1], colour: blue}
+          - {brick: [4, 0, 4.35, 2, 2, 1], colour: blue}
+          - {brick: [6, 0, 4.35, 2, 2, 1], colour: blue}
+          - {brick: [0, 0, 6.9, 8, 2, 0.4], colour: purple}
+          - {label: TTS, at: [3.1, 2, 6.95], size: 17, fill: "#3b2a6b", stroke: none}
+          - {line: [[0, 2, 6.9], [0, 2, 5.35]], colour: "#7a4fc9", width: 2.5, dash: "5 5"}
+          - {line: [[8, 2, 6.9], [8, 2, 5.35]], colour: "#7a4fc9", width: 2.5, dash: "5 5"}
+      - {kind: legend, x: 572, y: 874, rows: [[green, "vendor wall"]], swatch: 22, font: 22}
+      - {kind: legend, x: 764, y: 874, rows: [[blue, "middleware wall"]], swatch: 22, font: 22}
+      - {kind: tick, x: 576, y: 976, r: 22}
+      - {kind: text, x: 612, y: 986, s: "passes; the plate comes off", font: 22, colour: green, weight: bold}
+      - {kind: path, d: "M980,586 L1006,600 L980,614 z", colour: "#8f96a1", fill: "#8f96a1", width: 1}
+      - {kind: panel, x: 1008, y: 192, w: 432, h: 840, fill: pale}
+      - {kind: text, x: 1224, y: 248, s: "As the customer sees it", font: 28, weight: bold, anchor: middle}
+      - {kind: text, x: 1224, y: 284, lines: ["the feature driven the way an", "app would drive it"], font: 21, colour: muted, leading: 28, anchor: middle}
+      - kind: iso
+        x: 1153
+        y: 632
+        u: 18
+        parts:
+          - {plate: [-0.5, -0.5, 0, 10, 3]}
+          - {brick: [0, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [2, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [4, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [6, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [0, 0, 1.35, 1, 2, 1], colour: green}
+          - {brick: [1, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [3, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [7, 0, 1.35, 1, 2, 1], colour: green}
+          - {brick: [0, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [2, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [4, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [6, 0, 2.35, 2, 2, 1], colour: blue}
+          - {brick: [0, 0, 3.35, 1, 2, 1], colour: blue}
+          - {brick: [1, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [3, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [5, 0, 3.35, 2, 2, 1], colour: blue}
+          - {brick: [7, 0, 3.35, 1, 2, 1], colour: blue}
+          - {brick: [0, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [2, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [4, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [6, 0, 4.35, 2, 2, 1], colour: red}
+          - {brick: [0, 0, 5.35, 1, 2, 1], colour: red}
+          - {brick: [1, 0, 5.35, 2, 2, 1], colour: red}
+          - {brick: [3, 0, 5.35, 2, 2, 1], colour: red}
+          - {brick: [5, 0, 5.35, 2, 2, 1], colour: red}
+          - {brick: [7, 0, 5.35, 1, 2, 1], colour: red}
+          - {brick: [0, 0, 6.35, 2, 2, 1], colour: red}
+          - {brick: [2, 0, 6.35, 2, 2, 1], colour: red}
+          - {brick: [4, 0, 6.35, 2, 2, 1], colour: red}
+          - {brick: [6, 0, 6.35, 2, 2, 1], colour: red}
+          - {brick: [0, 0, 8.9, 8, 2, 0.4], colour: purple}
+          - {label: FTS, at: [3.1, 2, 8.950000000000001], size: 17, fill: "#3b2a6b", stroke: none}
+          - {line: [[0, 2, 8.9], [0, 2, 7.35]], colour: "#7a4fc9", width: 2.5, dash: "5 5"}
+          - {line: [[8, 2, 8.9], [8, 2, 7.35]], colour: "#7a4fc9", width: 2.5, dash: "5 5"}
+      - {kind: legend, x: 1036, y: 874, rows: [[green, "vendor wall"]], swatch: 22, font: 22}
+      - {kind: legend, x: 1228, y: 874, rows: [[blue, "middleware wall"]], swatch: 22, font: 22}
+      - {kind: legend, x: 1036, y: 906, rows: [[red, "app wall"]], swatch: 22, font: 22}
+      - {kind: tick, x: 1040, y: 976, r: 22}
+      - {kind: text, x: 1076, y: 986, s: "passes; the plate comes off", font: 22, colour: green, weight: bold}
+      - {kind: panel, x: 1472, y: 192, w: 432, h: 840, fill: lilac}
+      - {kind: text, x: 1688, y: 248, s: "Every vendor, same test", font: 28, weight: bold, anchor: middle}
+      - {kind: text, x: 1688, y: 284, lines: ["the vendor wall, including the", "gold VSI, on any chip"], font: 21, colour: muted, leading: 28, anchor: middle}
+      - kind: iso
+        x: 1617
+        y: 632
+        u: 18
+        parts:
+          - {plate: [-0.5, -0.5, 0, 12.5, 3]}
+          - {brick: [0, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [2, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [4, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [6, 0, 0.35, 2, 2, 1], colour: green}
+          - {brick: [0, 0, 1.35, 1, 2, 1], colour: green}
+          - {brick: [1, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [3, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [5, 0, 1.35, 2, 2, 1], colour: green}
+          - {brick: [7, 0, 1.35, 1, 2, 1], colour: green}
+          - {brick: [8.4, 0.5, 0.35, 2, 2, 1], colour: gold, studs: false}
+          - {brick: [8.4, 0.5, 1.35, 2, 2, 1], colour: gold}
+          - {brick: [0, 0, 4.6, 10.4, 2, 0.4], colour: purple}
+          - {label: VTS, at: [4.3, 2, 4.6499999999999995], size: 17, fill: "#3b2a6b", stroke: none}
+          - {line: [[8.4, 2, 4.6], [8.4, 2.5, 2.35]], colour: "#7a4fc9", width: 2.5, dash: "5 5"}
+          - {line: [[10.4, 2, 4.6], [10.4, 2.5, 2.35]], colour: "#7a4fc9", width: 2.5, dash: "5 5"}
+      - {kind: legend, x: 1500, y: 874, rows: [[green, "vendor wall"]], swatch: 22, font: 22}
+      - {kind: legend, x: 1692, y: 874, rows: [["#d6a31a", "VSI"]], swatch: 22, font: 22}
+      - {kind: tick, x: 1504, y: 976, r: 22}
+      - {kind: text, x: 1540, y: 986, s: "passes; the plate comes off", font: 22, colour: green, weight: bold}
+      - {kind: text, x: 80, y: 1088, s: "A feature climbs the first three as it is integrated. The fourth is the same plate on every vendor's wall, whichever chip is underneath.", font: 23, colour: muted, style: italic}

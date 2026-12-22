@@ -56,6 +56,10 @@ import com.rdk.hal.compositeinput.State;
  *       OVERSCAN). Clients migrating from the legacy dsCompositeInScaleVideo()
  *       API should configure the video plane via IPlaneControl rather than
  *       looking for an equivalent method on this interface.
+ *       To bind composite video to a plane, call
+ *       IPlaneControl.setVideoSourceDestinationPlaneMapping() with a
+ *       SourcePlaneMapping whose sourceType is SourceType.COMPOSITE.
+ *       The port returns no plane handle.
  *
  * @author    Gerald Weatherup
  *

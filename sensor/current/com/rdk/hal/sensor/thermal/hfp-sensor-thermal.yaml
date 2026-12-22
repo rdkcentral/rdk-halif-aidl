@@ -53,7 +53,8 @@ sensor:
       # • critical_temperature_exceeded_celsius :
       #       Point at which CRITICAL_TEMPERATURE_EXCEEDED is emitted and
       #       mitigation (if supported) becomes active.  This is usually a few
-      #       degrees ABOVE operational max to allow early warning.
+      #       degrees above the operational maximum, giving early warning
+      #       before entering_critical_shutdown_celsius is reached.
       # • entering_critical_shutdown_celsius :
       #       Hard limit at which CRITICAL_SHUTDOWN_IMMINENT is emitted and
       #       hardware shutdown is initiated.
