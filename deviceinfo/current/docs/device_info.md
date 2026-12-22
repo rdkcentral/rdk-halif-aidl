@@ -42,9 +42,10 @@ All property accesses are string-based, and property keys are pre-defined by the
 | **HAL.DeviceInfo.1** | The service shall expose a binder interface named `"DeviceInfo"`         | Defined via `serviceName` constant |
 | **HAL.DeviceInfo.2** | The service shall support the properties listed in `supportedProperties` | Validated via `getCapabilities()`  |
 | **HAL.DeviceInfo.3** | All properties are read-only; formatting is enforced according to PropertyType and Property definitions. | Enforced via [`PropertyType`](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/com/rdk/hal/deviceinfo/PropertyType.aidl) and [`Property`](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/com/rdk/hal/deviceinfo/Property.aidl) |
-| **HAL.DeviceInfo.4** | ISO3166 and ISO639 codes are 2 bytes and not zero-terminated            | Enforced in `Property`            |
-| **HAL.DeviceInfo.5** | The HAL shall enforce max size and zero-termination as specified         | Validation in implementation       |
+| **HAL.DeviceInfo.4** | Every key marked `mandatory` in the HAL Feature Profile shall be in `supportedProperties` and `getProperty()` shall never return null for it | See [Mandatory properties](#mandatory-properties) |
+| **HAL.DeviceInfo.5** | Each `value` shall match, in full, the key's `pattern` in the product's HAL Feature Profile, and its `type` shall equal the key's `format` | Tested by VTS; see [Validation](#validation) |
 | **HAL.DeviceInfo.6** | Property types are defined in the HAL as `PropertyType` enum             | See [PropertyType.aidl](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/com/rdk/hal/deviceinfo/PropertyType.aidl)|
+| **HAL.DeviceInfo.7** | Keys marked `conditional` shall be supported when the device has the hardware named | e.g. `WIFI_MAC` on a device with Wi-Fi |
 
 ---
 
@@ -54,8 +55,8 @@ All property accesses are string-based, and property keys are pre-defined by the
 | ------------------------ | --------------------------------------------------- |
 | `IDeviceInfo.aidl`       | Main HAL Binder interface for property access |
 | `Capabilities.aidl`      | Defines the list of supported property keys for the platform (used by getCapabilities) |
-| `Property.aidl`          | Parcelable structure describing device property metadata, including format, size, and zero-termination |
-| `PropertyType.aidl`      | Enum of supported property types (e.g., STRING, MAC, NUMERIC, ISO3166, ISO639, UPPERCASEHEX, SEMANTICVERSION) |
+| `Property.aidl`          | Parcelable holding a property's value and its type |
+| `PropertyType.aidl`      | Enum of supported property types (STRING, MAC, DECIMAL_DIGITS, ISO3166, ISO639, UPPERCASE_HEX, SEMANTIC_VERSION) |
 
 ---
 
@@ -106,7 +107,7 @@ No resource handles are needed. The HAL is stateless between calls. The interfac
 * `getCapabilities()`
     Returns a `Capabilities` parcelable listing all supported property keys for the platform.
 * `getProperty(String propertyKey)`  
-    Retrieves a persisted device property by key. Returns a `Property` parcelable with value, type, size, and validation metadata, or `null` if unsupported or not found.
+    Retrieves a persisted device property by key. Returns a `Property` parcelable with the value and its type, or `null` if the key is not supported.
 
 ---
 
@@ -130,106 +131,92 @@ This HAL does not manage internal state or resource handles. Each method call is
 
 ## Data Format / Protocol Support
 
-The supported data formats correspond to the property types defined in `PropertyType.aidl`:
+Every value is a string. On the C++ side it is a `std::string`, so it is always zero-terminated and carries its own length; the HAL never pads it and never puts a zero byte inside it. The type gives the general rule for a non-empty value. Each key's `pattern` in the product's HAL Feature Profile narrows it, sets the key's length, and says whether the value may be empty. All regexes are ECMAScript, the default for `std::regex`, and match the whole value.
 
-| PropertyType      | Format/Example         | Use Case               |
-|-------------------|-----------------------|-------------------------|
-| STRING            | "RDK Inc."            | Generic string values   |
-| MAC               | "00:11:22:33:44:55"   | MAC address format      |
-| NUMERIC           | "12345670"            | WPS PIN, numeric fields |
-| ISO3166           | "US"                  | Country code            |
-| ISO639            | "en"                  | Language code           |
-| UPPERCASEHEX      | "A1B2C3D4"            | Hexadecimal string      |
-| SEMANTICVERSION   | "1.0.0"               | HAL version             |
+| PropertyType     | Format | Regex | Examples | Standard |
+|------------------|--------|-------|----------|----------|
+| STRING           | Printable ASCII, so one character is one byte | `^[\x20-\x7E]+$` | `"RDK Inc."`, `"RDK-STB-200"` | — |
+| MAC              | Uppercase hex pairs separated by colons: EUI-48 (17 characters) or EUI-64 (23 characters, IEEE 802.15.4) | `^([0-9A-F]{2}:){5}[0-9A-F]{2}(:[0-9A-F]{2}:[0-9A-F]{2})?$` | `"00:11:22:33:44:55"`, `"00:12:4B:00:01:02:03:04"` | [IEEE EUI-48 / EUI-64](https://standards.ieee.org/faqs/regauth/) |
+| DECIMAL_DIGITS   | Digits `0-9` only, no sign or separators; leading zeros kept | `^[0-9]+$` | `"12345670"`, `"01234567"`, `"0042"` | — |
+| ISO3166          | Country code, two uppercase letters | `^[A-Z]{2}$` | `"GB"`, `"US"`, `"DE"`, `"IT"` | [ISO 3166-1 alpha-2](https://www.iso.org/iso-3166-country-codes.html) |
+| ISO639           | Language code, two lowercase letters | `^[a-z]{2}$` | `"en"`, `"de"`, `"it"`, `"es"` | [ISO 639-1](https://www.iso.org/iso-639-language-code) |
+| UPPERCASE_HEX    | Digits `0-9` and `A-F`, two per byte, no `0x` prefix, no separators | `^([0-9A-F]{2})+$` | `"A0"`, `"00D0F1"`, `"0123456789ABCDEF"` | — |
+| SEMANTIC_VERSION | `MAJOR.MINOR.PATCH`, optional pre-release and build parts | see below | `"1.0.0"`, `"2.13.4"`, `"1.0.0-rc.1"`, `"3.2.0+build.57"` | [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) |
+
+SEMANTIC_VERSION regex, from semver.org with `[0-9]` for `\d`:
+
+```
+^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)([.](0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?([+][0-9a-zA-Z-]+([.][0-9a-zA-Z-]+)*)?$
+```
+
+A regex checks a value's shape, not its meaning: `^[A-Z]{2}$` accepts `"ZZ"`, which is not an ISO 3166 country.
 
 See `PropertyType.aidl` for the authoritative list of supported property types and their definitions.
 
-## Platform Capabilities
+## Mandatory properties
 
-Example Configuration (YAML style)
+The middleware needs these keys on every device; a device is not provisioned until it holds a value for each `mandatory` key that matches its `pattern`.
 
-```yaml
-IDeviceInfo:
-  properties:
-    - HAL_VERSION:           # HAL version
-        value: "1.0.0"
-        format: SEMANTICVERSION
-        max_size: 32
-        zero_terminated: true
-    - MANUFACTURER:          # Device manufacturer name
-        value: "RDK Inc."
-        format: STRING
-        max_size: 32
-        zero_terminated: true
-    - MANUFACTURER_OUI:      # Manufacturer IEEE OUI, 3-byte hex string
-        value: "AABBCC"
-        format: STRING
-        max_size: 8
-        zero_terminated: true
-    - MODEL_NAME:             # Device model name
-        value: "RDK-STB-200"
-        format: STRING
-        max_size: 32
-        zero_terminated: true
-    - PRODUCT_CLASS:          # Product class
-        value: "STB"
-        format: STRING
-        max_size: 16
-        zero_terminated: true
-    - SERIAL_NUMBER:          # Device serial number
-        value: "RDK123456789"
-        format: STRING
-        max_size: 32
-        zero_terminated: true
-    - WIFI_MAC:               # Wi-Fi MAC
-        value: "00:11:22:33:44:55"
-        format: MAC
-        max_size: 16
-        zero_terminated: false
-    - BLUETOOTH_MAC:          # Bluetooth MAC
-        value: "11:22:33:44:55:66"
-        format: MAC
-        max_size: 16
-        zero_terminated: false
-    - WPS_PIN:                # WPS PIN
-        value: "12345670"
-        format: NUMERIC
-        max_size: 8
-        zero_terminated: true
-    - ETHERNET_MAC:           # Ethernet MAC
-        value: "AA:BB:CC:DD:EE:FF"
-        format: MAC
-        max_size: 16
-        zero_terminated: false
-    - RF4CE_MAC:              # RF4CE MAC
-        value: "22:33:44:55:66:77"
-        format: MAC
-        max_size: 16
-        zero_terminated: false
-    - COUNTRY_CODE:           # Country code
-        value: "US"
-        format: ISO3166
-        max_size: 2
-        zero_terminated: false
-    - LANGUAGE_CODE:          # Language code
-        value: "en"
-        format: ISO639
-        max_size: 2
-        zero_terminated: false
-    - DEVICE_TYPE:           # Device type
-        # Allowed values:
-        #   - STB: tuner/demodulator, no display
-        #   - OTT: no tuner, internet-only, no display
-        #   - TV: integrated display device
-        value: "STB"
-        format: STRING
-        max_size: 16
-        zero_terminated: true
-    - CHIPSET_ID:             # SoC chipset ID
-        value: "SAMPLE_CHIPSET_ID"
-        format: STRING
-        max_size: 32
-        zero_terminated: true
+| Key | Type | Requirement | Example |
+|-----|------|-------------|---------|
+| `MANUFACTURER` | STRING | mandatory | `"RDK Inc."` |
+| `MANUFACTURER_OUI` | UPPERCASE_HEX | mandatory | `"A0B1C2"` |
+| `MODEL_NAME` | STRING | mandatory | `"RDK-STB-200"` |
+| `PRODUCT_CLASS` | STRING | mandatory | `"STB"` |
+| `SERIAL_NUMBER` | STRING | mandatory | `"RDK123456789"` |
+| `DEVICE_TYPE` | STRING | mandatory | `"STB"` |
+| `CHIPSET_ID` | STRING | mandatory | `"SAMPLE_CHIPSET_ID"` |
+| `COUNTRY_CODE` | ISO3166 | mandatory | `"GB"` |
+| `LANGUAGE_CODE` | ISO639 | mandatory | `"en"` |
+| `ETHERNET_MAC` | MAC | conditional: has Ethernet | `"AA:BB:CC:DD:EE:FF"` |
+| `WIFI_MAC` | MAC | conditional: has Wi-Fi | `"00:11:22:33:44:55"` |
+| `BLUETOOTH_MAC` | MAC | conditional: has Bluetooth | `"11:22:33:44:55:66"` |
+| `RF4CE_MAC` | MAC | optional | `"00:12:4B:00:01:02:03:04"` |
+| `WPS_PIN` | DECIMAL_DIGITS | optional | `"01234565"` |
+
+### The HAL Feature Profile holds the patterns
+
+Each key's `pattern`, its length included, lives in the HAL Feature Profile, not in this page, because it varies by product: a `MODEL_NAME` may follow an operator's own syntax and length, while a MAC always has the same format. The profile in this repository, [`hfp-deviceinfo.yaml`](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/hfp-deviceinfo.yaml), is the reference default. A product copies it and sets its own values and patterns. A pattern that matches the empty string, such as `^([\x20-\x7E]{1,64})?$`, lets that key be empty on that product; a mandatory key still returns a `Property`, never null.
+
+The profile's structure is defined by [`hfp-deviceinfo.schema.yaml`](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/deviceinfo/current/hfp-deviceinfo.schema.yaml), a YAML file using the JSON Schema 2020-12 rules. The profile names the schema version it follows in `schema_version`, which follows [semantic versioning](https://semver.org/spec/v2.0.0.html) as the [HAL Feature Profile](../key_concepts/hal/hal_feature_profiles.md) page sets out. The schema requires every mandatory key above, so a product profile that leaves one out fails validation. Check a product's profile with:
+
+```bash
+python3 scripts/validate_hfp.py my-platform/hfp-deviceinfo.yaml
 ```
 
-This example matches the current HAL Feature Profile YAML structure, showing all required fields for each property.
+It reports every problem with the file: a missing mandatory key, an unknown field, a `schema_version` this schema does not support, or a value that does not match its pattern or its type. It exits 0 when the profile is valid. It needs PyYAML and jsonschema (`apt install python3-yaml python3-jsonschema`).
+
+## Validation
+
+VTS checks every key against the product's HAL Feature Profile with one loop and no code per property. `profile` is the parsed `hfp-deviceinfo.yaml` for the product under test, and `typeRegex()` returns the general regex `PropertyType.aidl` gives for a type:
+
+```cpp
+Capabilities caps;
+ASSERT_TRUE(hal->getCapabilities(&caps).isOk());
+
+for (const auto& key : caps.supportedProperties) {
+    std::optional<Property> p;
+    ASSERT_TRUE(hal->getProperty(key, &p).isOk());
+    ASSERT_TRUE(p.has_value()) << key << " is listed as supported but returned null";
+
+    // A non-empty value always meets its type's general rule, whatever the
+    // product's pattern allows; only the pattern can allow an empty value.
+    if (!p->value.empty()) {
+        EXPECT_TRUE(std::regex_match(p->value, typeRegex(p->type))) << key;
+    }
+
+    // A key in the profile must match its pattern and format there.
+    if (auto hfp = profile.find(key); hfp != profile.end()) {
+        EXPECT_EQ(p->type, hfp->format) << key;
+        EXPECT_TRUE(std::regex_match(p->value, std::regex(hfp->pattern))) << key;
+    }
+}
+
+// Every mandatory key is listed, so the loop above has checked its value
+// and type; a key left out of the list would have skipped them.
+const auto& listed = caps.supportedProperties;
+for (const auto& key : profile.mandatoryKeys()) {
+    EXPECT_NE(std::find(listed.begin(), listed.end(), key), listed.end())
+        << key << " is mandatory but not in supportedProperties";
+}
+```
