@@ -74,9 +74,8 @@ Every HAL module follows this exact structure:
 ```
 {module}/
 ├── current/                    # Current interface version
-│   ├── CMakeLists.txt         # Module build configuration (3 lines!)
 │   ├── hfp-{module}.yaml      # HAL Feature Profile (capabilities)
-│   ├── interface.yaml         # Module metadata (optional)
+│   ├── interface.yaml         # Module name, sources and imports (required)
 │   └── com/rdk/hal/{module}/  # AIDL interface definitions
 │       ├── I{Module}Manager.aidl  # Manager interface (complex modules)
 │       ├── I{Module}.aidl         # Main interface (stateless for simple)
@@ -256,20 +255,14 @@ Set in `CMakeModules/CompileAidl.cmake`:
 - `--structured`
 - `--stability=vintf`
 
-### Module CMakeLists.txt Pattern
+### Building One Module
 
-```cmake
-# Standard module build structure (3 lines!)
-set(INTERFACE_TARGET boot)
-set(INTERFACE_VERSION current)
-target_build_interfaces_libraries()
+Modules have no `CMakeLists.txt` in `current/`. The root CMake build creates each module's library target and reads its dependencies from `interface.yaml`. Run it from the repository root:
+
+```bash
+cmake -S . -B build -DINTERFACE_TARGET=<module>
+cmake --build build
 ```
-
-**Note:** The `target_build_interfaces_libraries()` function (defined in root CMakeLists) handles:
-- Running `aidl_ops` to generate C++ code (development workflow)
-- Finding generated files in `stable/generated/{module}/{version}/`
-- Creating library target `lib{module}-v{version}-cpp.so`
-- Setting up include paths and dependencies
 
 ### Production Build (Yocto/BitBake)
 
@@ -314,12 +307,12 @@ Every type a module uses is defined in that module's own package (`com.rdk.hal.<
 
 ### Module Interdependencies
 
-Complex modules reference each other via CMake:
+A module that uses another module's types lists it under `imports` in its `interface.yaml`:
 
-```cmake
-# Example from avbuffer/current/CMakeLists.txt
-set(AUDIO_DECODER_VERSION "current")
-set(VIDEO_DECODER_VERSION "current")
+```yaml
+# Example from audiosink/current/interface.yaml
+imports:
+  - audiodecoder@current
 ```
 
 ## Logging & Diagnostics
@@ -404,7 +397,7 @@ State getState();
 2. **Design AIDL**: Start with main interface, add supporting types
 3. **Add @VintfStability**: Ensure all interfaces have `@VintfStability` annotation
 4. **Update HFP**: Define static capabilities in `hfp-{module}.yaml` (this is the max capabilities of the module from the API definition, and will be tailored per platform later)
-5. **Build**: Use root-level CMake with `INTERFACE_TARGET` set to your module (in module's CMakeLists.txt)
+5. **Build**: Run the root CMake with `-DINTERFACE_TARGET=<module>`
 6. **Document**: Follow established documentation patterns in each component's `current/docs/`
 7. **Add Logging**: Use syslog-ng macros for all logging
 
@@ -443,7 +436,7 @@ State getState();
 
 - **Service Names**: Must match exactly between `serviceName` constant and registration (check existing module convention - some use lowercase, some use PascalCase)
 - **Package Paths**: AIDL package must align with file directory structure
-- **Dependencies**: Module CMakeLists.txt must declare version variables for imported modules
+- **Dependencies**: List every imported module, with its version, under `imports` in `interface.yaml`
 - **Versioning**: Always use "current" for active development until interface stabilizes
 - **Missing @VintfStability**: All AIDL interfaces MUST have `@VintfStability` annotation
 - **Custom Logging**: Never introduce custom logging - always use syslog-ng macros
@@ -572,7 +565,7 @@ if (serverVersion >= 2) {
 1. Copy structure from existing module (e.g., `bootreason/current/`)
 2. Update package names in AIDL files (`com.rdk.hal.{newmodule}`)
 3. Create `hfp-{module}.yaml` with capabilities
-4. Add `CMakeLists.txt` (3 lines: `INTERFACE_TARGET`, `INTERFACE_VERSION`, `target_build_interfaces_libraries()`)
+4. Update `interface.yaml`: the module name, its `srcs` path and any `imports`. Do not add a `CMakeLists.txt`
 5. Build: `./build_interfaces.sh {module}`
 
 ### Prepare for production release (freeze interface)
