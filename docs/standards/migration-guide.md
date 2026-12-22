@@ -400,6 +400,11 @@ public:
 };
 ```
 
+The integers in this example are frozen-era Android ordinals. Do not compare
+era-0 packed versions with values such as `>= 2`: `0.2.0.0` encodes as `2000`.
+Against an era-0 service, use `halcompat::atLeast(service, major, minor, bugfix)`
+and gate within the service's major.
+
 ### Task 3: Graceful Degradation
 
 ```cpp
@@ -408,8 +413,9 @@ public:
     void decodeStream(const VideoStream& stream) {
         int32_t serverVer;
         mDecoder->getInterfaceVersion(&serverVer);
-        
-        // Try newest API first
+
+        // Gate additions before calling them. This example is for the
+        // frozen-era ordinal encoding; use halcompat::atLeast() for era 0.
         if (serverVer >= 3 && stream.hasHDR()) {
             ALOGI("Using v3 HDR decoding");
             decodeWithHDR(stream);
@@ -598,5 +604,6 @@ done | grep "version"
 
 - **Versioning Guide:** [versioning-guide.md](versioning-guide.md)
 - **Client Patterns:** [client-patterns.md](client-patterns.md)
+- **Client Implementation Guidelines:** [aidl_client_implementation_guidelines.md](aidl_client_implementation_guidelines.md)
 - **Build System:** [build_interfaces.sh](https://github.com/rdkcentral/rdk-halif-aidl/blob/develop/build_interfaces.sh)
 - **Example Migrations:** [examples/aidl_versioning/](https://github.com/rdkcentral/rdk-halif-aidl/tree/develop/examples/aidl_versioning)

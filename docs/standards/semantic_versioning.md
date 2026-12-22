@@ -16,6 +16,12 @@ applies to the **repo-level release tags** (e.g. `0.21.0`). Individual HAL
 `<era>.<major>.<minor>.<bugfix>` scheme with its own rules — see the
 [AIDL Versioning Guide](versioning-guide.md).
 
+One SemVer convention carries over to HAL components with a stronger
+meaning: below `1.0.0.0`, releases that share a major are backwards-compatible,
+and a breaking change bumps the major. HAL interfaces follow strict AIDL stable
+versioning within a major, and the freeze at `1.0.0.0` makes that permanent. See
+[The Specification Phase Promises Compatibility Within a Major](versioning-guide.md#the-specification-phase-promises-compatibility-within-a-major).
+
 The repository's PR change-class labels map directly onto the version
 fields: `Major Change` drives the major bump (breaking), `Minor Change`
 drives the minor bump (additive), and `documentation` drives the bugfix
@@ -114,7 +120,7 @@ Semantic Versioning assumes that your software has a clearly defined **public AP
 ## Points to Keep in Mind
 
 * The initial development version is typically `0.1.0`, not `0.0.1`.
-* Minor increments are non-ABI-breaking changes, in every phase including initial development (0.y.z). A breaking interface change bumps the major field, enforced by the pre-tag structural audit (`./scripts/release.sh --audit`).
+* Minor increments are non-ABI-breaking changes, and a breaking interface change bumps the major field — enforced for HAL components by the pre-tag structural audit (`./scripts/release.sh --audit`). Note that for a HAL component below `1.0.0.0`, releases that share a major are backwards-compatible, so a semantic change that the audit cannot see still requires a major bump. See [The Specification Phase Promises Compatibility Within a Major](versioning-guide.md#the-specification-phase-promises-compatibility-within-a-major).
 * Documentation and other non-functional changes can still increment the patch version, especially when considered part of the software's contract.
 * **SemVer is about trust** — it sets expectations about how your software will evolve.
 
@@ -135,4 +141,3 @@ graph LR
 graph LR
     start[Start: 1.0.0-alpha.1] --> next[1.0.0-alpha.2] --> rc[1.0.0-rc.1] --> stable[1.0.0]
 ```
-

@@ -48,20 +48,20 @@ static BootTestContext* gContext = nullptr;
 // Suite initialization - called once before all tests
 void boot_test_suite_init(void) {
     gContext = new BootTestContext();
-    
+
     // Connect to Boot service
     const std::string serviceName = std::string() + IBootReason::descriptor + "/default";
     auto bootService = IBootReason::fromBinder(
         ndk::SpAIBinder(AServiceManager_checkService(serviceName.c_str())));
-    
+
     UT_ASSERT_NOT_NULL(bootService.get());
     gContext->bootService = bootService;
-    
+
     // Discover version ONCE at suite level
     auto status = bootService->getInterfaceVersion(&gContext->serverVersion);
     UT_ASSERT_TRUE(status.isOk());
     UT_LOG_INFO("Server version: %d", gContext->serverVersion);
-    
+
     // Get hash for integrity check (see client-patterns.md Pattern 1)
     status = bootService->getInterfaceHash(&gContext->serverHash);
     UT_ASSERT_TRUE(status.isOk());
@@ -93,14 +93,14 @@ Tests must mirror production client behavior: attempt newest API first, catch ex
 // L1 Function Test: reboot with reason (v2) falls back to basic reboot (v1)
 void test_l1_reboot_with_fallback(void) {
     UT_LOG_INFO("Testing reboot with version fallback");
-    
+
     bool rebooted = false;
-    
+
     if (gContext->serverVersion >= 2) {
         // Try v2 method: reboot with reason
         UT_LOG_INFO("Attempting v2 rebootWithReason()");
         auto status = gContext->bootService->rebootWithReason(RebootReason::SOFTWARE_UPDATE);
-        
+
         if (status.isOk()) {
             UT_LOG_INFO("✓ v2 rebootWithReason succeeded");
             rebooted = true;
@@ -111,7 +111,7 @@ void test_l1_reboot_with_fallback(void) {
             UT_FAIL("Unexpected error from rebootWithReason");
         }
     }
-    
+
     // Fallback to v1 basic reboot
     if (!rebooted) {
         UT_LOG_INFO("Using v1 reboot()");
@@ -119,7 +119,7 @@ void test_l1_reboot_with_fallback(void) {
         UT_ASSERT_TRUE(status.isOk());
         UT_LOG_INFO("✓ v1 reboot succeeded");
     }
-    
+
     UT_PASS("Reboot succeeded with appropriate method for server version");
 }
 ```
@@ -131,7 +131,7 @@ void test_l1_reboot_with_fallback(void) {
 4. Fall back to v1 equivalent method
 5. Validate v1 method always works (backward compatibility guarantee)
 
-This pattern matches [client-patterns.md](client-patterns.md) Pattern 3 (Try-Catch with Fallback).
+Unlike production clients, which gate in advance — see [client-patterns.md](client-patterns.md) Pattern 3 (Gate Methods Added Later) and Pattern 4 (Distinguish Missing Methods from Unsupported Features) — this test deliberately exercises the fallback path.
 
 ### Progressive Enhancement Pattern
 
@@ -139,9 +139,9 @@ This pattern matches [client-patterns.md](client-patterns.md) Pattern 3 (Try-Cat
 // L2 Unit Test: get boot details with progressive enhancement
 void test_l2_boot_details_progressive(void) {
     UT_LOG_INFO("Testing boot details with progressive enhancement");
-    
+
     BootDetails details;
-    
+
     if (gContext->serverVersion >= 3) {
         // Try v3: detailed boot info with timestamps
         auto status = gContext->bootService->getBootDetailsV3(&details);
@@ -152,7 +152,7 @@ void test_l2_boot_details_progressive(void) {
             return;
         }
     }
-    
+
     if (gContext->serverVersion >= 2) {
         // Try v2: boot details with count
         BootDetailsV2 detailsV2;
@@ -163,21 +163,21 @@ void test_l2_boot_details_progressive(void) {
             return;
         }
     }
-    
+
     // Fall back to v1: basic boot state
     State state;
     auto status = gContext->bootService->getState(&state);
     UT_ASSERT_TRUE(status.isOk());
     UT_LOG_INFO("✓ Got v1 boot state: %d", static_cast<int>(state));
-    
+
     UT_PASS("Boot details retrieved using best available API");
 }
 ```
 
 **Progressive Enhancement:**
-- Always try newest API first (v3 → v2 → v1)
-- Gracefully degrade through version chain
-- Matches [client-patterns.md](client-patterns.md) Pattern 6
+- Production clients gate in advance and do not probe a newer method before its gate passes.
+- Test suites may intentionally exercise their fallback branch by starting from the latest supported API,
+  then fallback through the version chain, as [client-patterns.md](client-patterns.md) Pattern 4 describes.
 
 ### Version-Conditional Test Execution
 
@@ -185,19 +185,19 @@ void test_l2_boot_details_progressive(void) {
 // L1 Function Test: secure boot (v2+ only)
 void test_l1_secure_boot_version_conditional(void) {
     UT_LOG_INFO("Testing secure boot (v2+ feature)");
-    
+
     if (gContext->serverVersion < 2) {
         UT_LOG_INFO("Skipping secure boot test - requires v2+ (server is v%d)",
                     gContext->serverVersion);
         UT_PASS("Test skipped appropriately for server version");
         return;
     }
-    
+
     // v2+ test: check secure boot status
     bool isSecure = false;
     auto status = gContext->bootService->isSecureBootEnabled(&isSecure);
     UT_ASSERT_TRUE(status.isOk());
-    
+
     UT_LOG_INFO("Secure boot enabled: %s", isSecure ? "YES" : "NO");
     UT_PASS("Secure boot query succeeded");
 }
@@ -214,21 +214,21 @@ void test_l1_secure_boot_version_conditional(void) {
 // L2 Unit Test: watchdog capabilities from external profile
 void test_l2_watchdog_with_platform_caps(void) {
     UT_LOG_INFO("Testing watchdog with platform capabilities");
-    
+
     // Get runtime capabilities from server
     Capabilities caps;
     auto status = gContext->bootService->getCapabilities(&caps);
     UT_ASSERT_TRUE(status.isOk());
-    
+
     // Read platform capabilities from external YAML profile
-    bool platformSupportsWatchdog = 
+    bool platformSupportsWatchdog =
         UT_KVP_PROFILE_GET_BOOL("boot/platform_caps/supportsWatchdog");
-    
-    UT_LOG_INFO("Server reports watchdog: %s", 
+
+    UT_LOG_INFO("Server reports watchdog: %s",
                 caps.supportsWatchdog ? "YES" : "NO");
     UT_LOG_INFO("Platform supports watchdog: %s",
                 platformSupportsWatchdog ? "YES" : "NO");
-    
+
     // Validate relationship: platform_caps ⊆ runtime_caps
     if (platformSupportsWatchdog) {
         UT_ASSERT_TRUE(caps.supportsWatchdog);
@@ -237,7 +237,7 @@ void test_l2_watchdog_with_platform_caps(void) {
         UT_LOG_INFO("Platform does not support watchdog - runtime state: %s",
                     caps.supportsWatchdog ? "ENABLED (unexpected)" : "DISABLED (expected)");
     }
-    
+
     // If both platform and runtime support watchdog, test the API
     if (platformSupportsWatchdog && caps.supportsWatchdog) {
         if (gContext->serverVersion >= 2) {
@@ -250,7 +250,7 @@ void test_l2_watchdog_with_platform_caps(void) {
             UT_LOG_INFO("v1 server - watchdog configuration not available in this version");
         }
     }
-    
+
     UT_PASS("Watchdog capabilities validated across platform/runtime/version");
 }
 ```
@@ -272,50 +272,50 @@ platform_caps ⊆ runtime_caps ⊆ version_max_caps ⊆ HFP_max_caps
 // L2 Unit Test: comprehensive version + capability adaptation
 void test_l2_boot_with_full_adaptation(void) {
     UT_LOG_INFO("Testing boot with version and capability adaptation");
-    
+
     // Get runtime capabilities
     Capabilities caps;
     auto status = gContext->bootService->getCapabilities(&caps);
     UT_ASSERT_TRUE(status.isOk());
-    
+
     // Read platform capabilities
-    bool platformHasSecureBoot = 
+    bool platformHasSecureBoot =
         UT_KVP_PROFILE_GET_BOOL("boot/platform_caps/supportsSecureBoot");
-    
+
     UT_LOG_INFO("Server version: v%d", gContext->serverVersion);
     UT_LOG_INFO("Runtime caps - secureBoot: %s, watchdog: %s",
                 caps.supportsSecureBoot ? "YES" : "NO",
                 caps.supportsWatchdog ? "YES" : "NO");
     UT_LOG_INFO("Platform caps - secureBoot: %s",
                 platformHasSecureBoot ? "YES" : "NO");
-    
+
     // Test 1: Version check for API availability
     bool apiSupportsSecureBoot = (gContext->serverVersion >= 2);
-    UT_LOG_INFO("API supports secure boot: %s", 
+    UT_LOG_INFO("API supports secure boot: %s",
                 apiSupportsSecureBoot ? "YES (v2+)" : "NO (v1)");
-    
+
     // Test 2: Validate capability consistency
     if (caps.supportsSecureBoot) {
         // Runtime claims support → API must have the methods
         UT_ASSERT_TRUE(apiSupportsSecureBoot);
         UT_LOG_INFO("✓ Runtime capability consistent with API version");
-        
+
         // Platform must support it
         UT_ASSERT_TRUE(platformHasSecureBoot);
         UT_LOG_INFO("✓ Runtime capability consistent with platform");
     }
-    
+
     // Test 3: Attempt secure boot if all layers support it
     if (apiSupportsSecureBoot && caps.supportsSecureBoot && platformHasSecureBoot) {
         bool isSecure;
         status = gContext->bootService->isSecureBootEnabled(&isSecure);
         UT_ASSERT_TRUE(status.isOk());
-        UT_LOG_INFO("✓ Secure boot query succeeded: %s", 
+        UT_LOG_INFO("✓ Secure boot query succeeded: %s",
                     isSecure ? "ENABLED" : "DISABLED");
     } else {
         UT_LOG_INFO("Secure boot not fully supported - test adapted accordingly");
     }
-    
+
     UT_PASS("Boot tested with full version+capability adaptation");
 }
 ```
@@ -341,18 +341,18 @@ struct HFPCapabilities {
 
 HFPCapabilities parseBootHFP(const std::string& hfpPath) {
     HFPCapabilities hfp;
-    
+
     YAML::Node config = YAML::LoadFile(hfpPath);
     YAML::Node bootConfig = config["Boot"];
-    
+
     hfp.interfaceVersion = bootConfig["interfaceVersion"].as<std::string>();
-    
+
     if (bootConfig["supportedFeatures"]) {
         for (const auto& feature : bootConfig["supportedFeatures"]) {
             hfp.supportedFeatures.insert(feature.as<std::string>());
         }
     }
-    
+
     return hfp;
 }
 ```
@@ -363,34 +363,34 @@ HFPCapabilities parseBootHFP(const std::string& hfpPath) {
 // L2 Unit Test: validate runtime capabilities against HFP
 void test_l2_capabilities_match_hfp(void) {
     UT_LOG_INFO("Validating runtime capabilities against HFP");
-    
+
     // Parse HFP file
     std::string hfpPath = "../hfp-bootreason.yaml";  // Relative to test binary
     HFPCapabilities hfp = parseBootHFP(hfpPath);
-    
+
     UT_LOG_INFO("HFP interface version: %s", hfp.interfaceVersion.c_str());
     UT_LOG_INFO("HFP supported features:");
     for (const auto& feature : hfp.supportedFeatures) {
         UT_LOG_INFO("  - %s", feature.c_str());
     }
-    
+
     // Get runtime capabilities
     Capabilities caps;
     auto status = gContext->bootService->getCapabilities(&caps);
     UT_ASSERT_TRUE(status.isOk());
-    
+
     // Build runtime feature set
     std::set<std::string> runtimeFeatures;
     if (caps.supportsWatchdog) runtimeFeatures.insert("WATCHDOG");
     if (caps.supportsSecureBoot) runtimeFeatures.insert("SECURE_BOOT");
     if (caps.supportsBootCount) runtimeFeatures.insert("BOOT_COUNT");
     if (caps.supportsRebootReason) runtimeFeatures.insert("REBOOT_REASON");
-    
+
     UT_LOG_INFO("Runtime capabilities:");
     for (const auto& feature : runtimeFeatures) {
         UT_LOG_INFO("  - %s", feature.c_str());
     }
-    
+
     // Validation: runtime_caps ⊆ HFP_max_caps
     for (const auto& feature : runtimeFeatures) {
         bool inHFP = hfp.supportedFeatures.count(feature) > 0;
@@ -401,14 +401,14 @@ void test_l2_capabilities_match_hfp(void) {
             UT_LOG_ERROR("✗ %s NOT in HFP (violation!)", feature.c_str());
         }
     }
-    
+
     // Note: HFP may list more features than runtime provides
     // (runtime is platform-specific subset)
     if (runtimeFeatures.size() < hfp.supportedFeatures.size()) {
         UT_LOG_INFO("Runtime provides %zu of %zu HFP features (platform-specific)",
                     runtimeFeatures.size(), hfp.supportedFeatures.size());
     }
-    
+
     UT_PASS("Runtime capabilities validated against HFP");
 }
 ```
@@ -418,6 +418,24 @@ void test_l2_capabilities_match_hfp(void) {
 1. **Runtime ⊆ HFP**: Every runtime capability must be in HFP (strict subset)
 2. **Platform ⊆ Runtime**: External profile capabilities ⊆ runtime capabilities
 3. **Version Consistency**: HFP version should match or be compatible with server version
+
+---
+
+## Binder Death Testing
+
+Every exclusive resource shall have a VTS test that kills a client holding a claim and then confirms that another
+client can acquire it immediately. This proves the death-driven release of the
+[AIDL Service Implementation Guidelines](aidl_service_implementation_guidelines.md#binder-death-handling), which no
+amount of client-side discipline can show: the failure it defends against is the one in which the client runs no more
+code.
+
+The test shall:
+
+1. Acquire the resource from a separate client process, using that process's client token.
+2. Kill that process with `SIGKILL`, so no client code runs.
+3. From a second client, confirm the resource reports itself free (for example `isOpen() == false`) and can be
+   acquired, with no delay or retry loop.
+4. Where the claim held a pipeline, confirm that every downstream resource was released as well.
 
 ---
 
@@ -540,7 +558,7 @@ void test_l2_boot_details_progressive(void);
 int main(int argc, char** argv) {
     // Initialize ut-core
     UT_init(argc, argv);
-    
+
     // Register L1 suite
     UT_add_suite("Boot L1 Function Tests", boot_test_suite_init, boot_test_suite_cleanup);
     UT_add_test("Initialize", test_l1_initialize);
@@ -548,7 +566,7 @@ int main(int argc, char** argv) {
     UT_add_test("Reboot", test_l1_reboot);
     UT_add_test("Reboot with Version Fallback", test_l1_reboot_with_fallback);
     UT_add_test("Secure Boot (v2+)", test_l1_secure_boot_version_conditional);
-    
+
     // Register L2 suite
     UT_add_suite("Boot L2 Unit Tests", NULL, NULL);
     UT_add_test("Capabilities Basic", test_l2_capabilities_basic);
@@ -556,7 +574,7 @@ int main(int argc, char** argv) {
     UT_add_test("Watchdog with Platform Caps", test_l2_watchdog_with_platform_caps);
     UT_add_test("Full Version+Capability Adaptation", test_l2_boot_with_full_adaptation);
     UT_add_test("Boot Details Progressive Enhancement", test_l2_boot_details_progressive);
-    
+
     // Run tests (supports ut-core menu, selective execution)
     return UT_run_tests();
 }
@@ -764,12 +782,12 @@ Compromise: Include basic capability checks in L1 tests, comprehensive validatio
 void test_l1_watchdog_basic(void) {
     Capabilities caps;
     gContext->bootService->getCapabilities(&caps);
-    
+
     if (!caps.supportsWatchdog) {
         UT_LOG_INFO("Watchdog not supported - test skipped");
         return;
     }
-    
+
     // Test watchdog functional behavior
     // ...
 }
@@ -979,4 +997,3 @@ This testing strategy enables **version-adaptive L1/L2 testing** using ut-core f
 **Document Version**: 1.0
 **Last Updated**: 31 December 2025
 **Applies To**: RDK HALIF AIDL v1.0+
-

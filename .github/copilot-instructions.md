@@ -538,7 +538,8 @@ if (serverVersion >= 2) {
 ### Documentation
 
 - **Versioning Guide**: [docs/halif/versioning-guide.md](docs/halif/versioning-guide.md) - Complete versioning strategy and workflow
-- **Client Patterns**: [docs/halif/client-patterns.md](docs/halif/client-patterns.md) - Version discovery and graceful degradation patterns
+- **Client Patterns**: [docs/standards/client-patterns.md](docs/standards/client-patterns.md) - Version discovery and graceful degradation patterns
+- **Client Implementation Guidelines**: [docs/standards/aidl_client_implementation_guidelines.md](docs/standards/aidl_client_implementation_guidelines.md) - `HAL.CLIENT.n` runtime requirements
 - **Migration Guide**: [docs/halif/migration-guide.md](docs/halif/migration-guide.md) - Step-by-step migration instructions
 - **Examples**: [examples/aidl_versioning/](examples/aidl_versioning/) - Working multi-version examples
 

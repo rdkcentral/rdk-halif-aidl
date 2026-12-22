@@ -1,7 +1,7 @@
 # **WhitePaper: Client Usage of Stable AIDL with Versioning & Fallback**
 
 - **Type:** Engineering Whitepaper
-- **Audience:** Developers integrating and maintaining C++ client code that interacts with Stable AIDL-generated interfaces.  
+- **Audience:** Developers integrating and maintaining C++ client code that interacts with Stable AIDL-generated interfaces.
 - **Purpose:** Define a consistent client-side approach for version discovery, capability management, and fallback when new features are introduced in Stable AIDL interfaces.
 
 ---
@@ -22,16 +22,17 @@ The patterns and examples align with the interface style used in this repository
 2. **Self-contained headers** – each generated interface (e.g., `IFoo.h`) includes all required functionality and AIDL plumbing.
 3. **Capability awareness** – clients should discover what’s available and adapt accordingly.
 4. **Consistent error semantics** – handle unknown transactions and unsupported operations explicitly.
-5. **Centralised logic** – version and feature handling belongs in a thin adapter, not scattered across the codebase.  
+5. **Centralised logic** – version and feature handling belongs in a thin adapter, not scattered across the codebase.
    All other code should go through this adapter, not call `getInterfaceVersion()` or `getInterfaceHash()` directly.
-   The repository ships this adapter as `halcompat.h`, installed by the
-   `halcompat` component (source: `halcompat/current/include/halcompat.h`;
-   frozen releases carry it in their versioned `include/` tree): `getService<I>()`,
-   `isCompatible(service)` and `atLeast(service, era, major, minor,
-   bugfix)` — the API and era rules are documented in the header's own
-   Doxygen. The `FooClient` below illustrates the adapter pattern in
-   Android's ndk-backend idiom; halcompat is this repository's
-   cpp-backend implementation of the same pattern.
+   The adapter belongs to the client and wraps the standard Stable AIDL version check, as the `FooClient` below
+   shows in Android's ndk-backend idiom.
+   The same pattern applies before and after the freeze, because releases that share a major version are backwards
+   compatible in both phases. Before the freeze (`0.x.y.z`), the adapter must also confirm that the service has the
+   same major version as the client; the repository ships `halcompat.h`
+   (`halcompat/current/include/halcompat.h`) as the guard that is required in that specification phase, and its
+   `atLeast()` helper gates additions within the major. After the freeze (`1.0.0.0` and later) the major can no longer
+   change, version ordering alone is sufficient, and `halcompat.h` is **not required**: the adapter wraps the
+   standard `getInterfaceVersion()` check, as `FooClient` does.
 
 ---
 
@@ -82,7 +83,7 @@ The generated `IFoo.h` contains everything required — function definitions, in
 
 class FooClient {
 public:
-    static std::shared_ptr<FooClient> Connect(const char* serviceName = "com.example.IFoo/default") 
+    static std::shared_ptr<FooClient> Connect(const char* serviceName = "com.example.IFoo/default")
     {
         auto binder = AServiceManager_waitForService(serviceName);
         if (!binder) return nullptr;
@@ -102,7 +103,7 @@ public:
     int functionA(int x) {
         int out = 0;
         auto st = mRemote->functionA(x, &out);
-        if (!st.isOk()) 
+        if (!st.isOk())
         {
             throw std::runtime_error(st.getDescription());
         }
@@ -113,7 +114,7 @@ public:
     // Returns std::nullopt if functionB is not usable on this connection:
     // - either the method is missing on the server
     // - or the feature is currently disabled/unavailable
-    std::optional<int> tryFunctionB(int y) 
+    std::optional<int> tryFunctionB(int y)
     {
         // Version gate to avoid known-failing calls on older servers
         if (!supportsFunctionB()) return std::nullopt;
@@ -124,9 +125,12 @@ public:
         if (st.isOk()) return out;
 
         // Method genuinely missing on the remote side
-        if (st.getStatus() == STATUS_UNKNOWN_TRANSACTION ||
-            // Method exists but the feature is currently disabled/unavailable
-            st.getExceptionCode() == EX_UNSUPPORTED_OPERATION) {
+        if (st.getStatus() == STATUS_UNKNOWN_TRANSACTION) {
+            return std::nullopt;
+        }
+
+        // Method exists but the feature is currently disabled/unavailable
+        if (st.getExceptionCode() == EX_UNSUPPORTED_OPERATION) {
             return std::nullopt;
         }
 
@@ -141,9 +145,20 @@ private:
         std::string h;
 
         // We treat version 1 as the minimum supported version for IFoo.
-        // If the server cannot report its version, we default to v=1.
-        if (!mRemote->getInterfaceVersion(&v).isOk()) v = 1;
-        if (!mRemote->getInterfaceHash(&h).isOk()) h = "unknown";
+            // A failed version RPC has no compatible fallback. Refuse the connection
+            // rather than assuming a service version.
+            if (!mRemote->getInterfaceVersion(&v).isOk()) {
+                mRemote = nullptr;
+                throw std::runtime_error("Failed to read interface version");
+            }
+            if (!mRemote->getInterfaceHash(&h).isOk()) {
+                mRemote = nullptr;
+                throw std::runtime_error("Failed to read interface hash");
+            }
+            if (h == "notfrozen") {
+                mRemote = nullptr;
+                throw std::runtime_error("Unfrozen service in production");
+            }
 
         mVersion = v;
         mHash = std::move(h);
@@ -268,4 +283,3 @@ Project-specific error handling (logging macros, error types, etc.) can be layer
 
 **Author:** Gerald Weatherup
 **Date:** 13th October 2025
-

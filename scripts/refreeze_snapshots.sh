@@ -23,7 +23,7 @@
 #
 # Cohort snapshots cut before freeze-time stamping existed report the
 # generator defaults (VERSION=1 / HASH="notfrozen"). This tool re-freezes a
-# snapshot IN PLACE so its committed bindings carry the real positional
+# snapshot IN PLACE so its committed bindings carry the real interface
 # version int + toolchain contract hash, without changing anything else
 # about the frozen artefact:
 #
@@ -77,19 +77,29 @@ _restore_inflight() {
 trap _restore_inflight EXIT
 trap 'exit 130' INT TERM
 
-# Positional 1-2-2-1 encoding over X.Y.Z.W (same contract as
-# scripts/release.sh _snapshot_version_int).
+# Era 0: positional 1-2-2-1 encoding over X.Y.Z.W; era 1: Android ordinal
+# 1.0.N.0 -> N+1 (same contract as scripts/release.sh _snapshot_version_int).
 version_int() {
-    local ver="$1" out="" f i
+    local ver="$1" out="" i
     [[ "${ver}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo ""; return 0; }
     local widths=(1 2 2 1) fields
     IFS='.' read -ra fields <<< "${ver}"
-    for i in 0 1 2 3; do
-        f="$((10#${fields[i]}))"
-        (( f < 10 ** widths[i] )) || { echo ""; return 0; }
-        out+=$(printf "%0${widths[i]}d" "${f}")
-    done
-    echo "$((10#${out}))"
+    for i in 0 1 2 3; do fields[i]="$((10#${fields[i]}))"; done
+    case "${fields[0]}" in
+        0)
+            (( fields[1] >= 1 )) || { echo ""; return 0; }
+            for i in 0 1 2 3; do
+                (( fields[i] < 10 ** widths[i] )) || { echo ""; return 0; }
+                out+=$(printf "%0${widths[i]}d" "${fields[i]}")
+            done
+            echo "$((10#${out}))"
+            ;;
+        1)
+            (( fields[1] == 0 && fields[3] == 0 && fields[2] <= 998 )) || { echo ""; return 0; }
+            echo "$(( fields[2] + 1 ))"
+            ;;
+        *)  echo "" ;;
+    esac
 }
 
 set_interface_version() {

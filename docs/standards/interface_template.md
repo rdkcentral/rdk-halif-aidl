@@ -1,5 +1,11 @@
 # HAL Interface Name
 
+!!! note "Using this template"
+    Every HAL component shall carry a design document built from this template at `docs/<component>.md`, with
+    numbered, independently verifiable `HAL.<COMPONENT>.n` requirements. AIDL comments shall not be the only
+    specification: the comments document each declaration, and this document states the requirements that span them.
+    Remove this note from the component's copy.
+
 ## Overview
 
 Describe the role of this HAL service. Outline its responsibilities, how it abstracts platform-specific functionality, and its interaction with higher-level RDK components. Mention any excluded modes or operations.
