@@ -174,7 +174,7 @@ In the audio diagram:
   - SPDIF
   - Line out
 
-The diagram shows fan-out from the Audio Manager to multiple **Audio Output Ports**, highlighting:
+The diagram shows fan-out from the Audio Manager to the **Audio Mixer** (`IAudioMixer`) and its **Audio Output Ports**, highlighting:
 - Logical routing control in middleware
 - Physical routing handled in the vendor layer
 
@@ -186,6 +186,11 @@ In the video diagram:
 
 - The **Video Decoder** produces frames
 - Frames reach the **Video Sink** by the path the vendor's output mode selects
+
+The sink's video is bound to a video plane through the **Window Manager**,
+which calls `IPlaneControl.setVideoSourceDestinationPlaneMapping()`. The
+**Wayland master compositor** gets and commits graphics frame buffers through
+`IPlaneControl`.
 
 After the sink:
 - Frames are passed to the **SoC Compositor Manager**
@@ -252,7 +257,7 @@ The diagrams highlight a key difference:
 ### Audio
 - Routing-centric
 - Single stream → multiple outputs
-- Managed via Audio Manager and Output Ports
+- Managed via Audio Manager, Audio Mixer and Output Ports
 
 ### Video
 - Composition-centric
@@ -277,11 +282,12 @@ The diagrams explicitly label the HAL interfaces used:
 ### Audio
 - `IAudioDecoder`
 - `IAudioSink`
+- `IAudioMixer`
 - `IAudioOutputPort`
 
-The diagram does not label the mixer that owns the output ports. Middleware
-obtains each `IAudioOutputPort` from `IAudioMixer.getAudioOutputPort()` and
-sets mixer input routing with `IAudioMixerController.setInputRouting()`.
+The mixer owns the output ports. Middleware obtains each `IAudioOutputPort`
+from `IAudioMixer.getAudioOutputPort()` and sets mixer input routing with
+`IAudioMixerController.setInputRouting()`.
 
 ### Video
 - `IVideoDecoder`
