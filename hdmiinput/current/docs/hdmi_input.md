@@ -175,10 +175,10 @@ sequenceDiagram
 ### Active Format Description
 
 The source signals the Active Format Description (AFD) in the AVI InfoFrame:
-Data Byte 2 bits R3..R0, valid when Data Byte 1 bit A0 is 1. Data Byte 1 bit
-B0 validates the top and bottom bar coordinates in Data Bytes 6–9, and bit B1
-validates the left and right bar coordinates in Data Bytes 10–13. Ignore each
-coordinate pair when its corresponding bit is 0.
+Data Byte 2 bits R3..R0, valid when Data Byte 1 bit A0 is 1. Data Byte 1 B1
+(bit 3) validates the top and bottom bar coordinates in Data Bytes 6–9, and B0
+(bit 2) validates the left and right bar coordinates in Data Bytes 10–13.
+Ignore each coordinate pair when its corresponding bit is 0.
 
 The vendor layer passes these to the video plane mapped to the port, which applies them as described in [Plane Control](../planecontrol/plane_control.md#active-format-description). `onAVIInfoFrame()` reports the same InfoFrame to the client for information; the client does not forward the AFD. To ignore the AFD, the client sets `AFD_ENABLE` to 0 on the plane.
 

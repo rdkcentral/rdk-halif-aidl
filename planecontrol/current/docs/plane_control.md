@@ -457,9 +457,9 @@ flowchart LR
 
 The HDMI Input HAL also reports the AVI InfoFrame to the client through `IHDMIInputControllerListener.onAVIInfoFrame()`. The client does not pass the AFD on to Plane Control.
 
-For bar data, Data Byte 1 bit B0 validates the top and bottom coordinates in
-Data Bytes 6–9, and bit B1 validates the left and right coordinates in Data
-Bytes 10–13. Ignore each coordinate pair when its corresponding bit is 0.
+For bar data, Data Byte 1 B1 (bit 3) validates the top and bottom coordinates
+in Data Bytes 6–9, and B0 (bit 2) validates the left and right coordinates in
+Data Bytes 10–13. Ignore each coordinate pair when its corresponding bit is 0.
 
 For HDMI input, derive the source pixel aspect ratio from the full received
 picture's aspect ratio and pixel dimensions, using AVI M1M0 or the applicable
