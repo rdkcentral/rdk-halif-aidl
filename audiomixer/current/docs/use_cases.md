@@ -59,6 +59,8 @@ sequenceDiagram
         PP->>SNK: queueAudioFrame(nsPresentationTime, frameAVBufferHandle, metadata)
     end
     MIX-->>AM: onInputCodecChanged(0, codec, STREAM)
+    PP->>PP: decoder signalEndOfStream()
+    Note over PP: decoder drains: the last onFrameOutput() frames are queued,<br/>then decoder onEndOfStream()
     PP->>SNK: signalEndOfStream()
     SNK-->>PP: onEndOfStream(nsPresentationTime)
     AM->>MC: setInputRouting([{NONE,0,0.0}, {NONE,0,0.0}, {NONE,0,0.0}, {NONE,0,0.0}])
@@ -78,6 +80,10 @@ sequenceDiagram
 | `start()` | `IAudioMixerEventListener` | start events |
 | First audio on input 0 | `IAudioMixerEventListener` | `onInputCodecChanged(0, codec, STREAM)` |
 | `signalEndOfStream()`, then `close()` once `READY` | `IAudioMixerEventListener` | stop events (the drain ends in `READY`), close events |
+
+`queueAudioFrame()` needs metadata on every call. When `onFrameOutput()` carries null, its stream metadata is unchanged: the client passes the last non-null `FrameMetadata` with the per-frame fields cleared (`trimStartNs` and `trimEndNs` 0, `discontinuity` and `bitstreamEOS` false).
+
+The pipeline drains the decoder before it signals the sink, because the sink rejects any frame queued after its own `signalEndOfStream()`.
 
 The AIDL does not say whether `onInputCodecChanged()` reports `PCM` or the stream's source codec for a sink-fed input. `getProperty(OUTPUT_FORMAT)` returns the configured value (`AUTO` here); `IAudioOutputPort.getActiveOutputFormat()` returns the format it resolved to.
 
@@ -141,7 +147,9 @@ sequenceDiagram
     BP->>BP: decoders flush(true), sinks flush()
     AM->>MC: setInputRouting([{AUDIO_SINK,0,1.0}, {NONE,0,0.0}, {NONE,0,0.0}, {NONE,0,0.0}])
     AM->>MC: signalDiscontinuity()
-    BP->>BP: decoder 0 reopened as DOLBY_AC3_PLUS, decode resumes
+    Note over BP: flush(true) leaves both decoders READY
+    BP->>BP: decoder 0 close(), open(DOLBY_AC3_PLUS, true, listener)
+    BP->>BP: decoder 0 start(), decodeBufferWithMetadata() per frame
     MIX-->>AM: onInputCodecChanged(0, DOLBY_AC3_PLUS, STREAM)
 ```
 
@@ -327,6 +335,8 @@ sequenceDiagram
     MIX-->>AM: onInputCodecChanged(2, PCM, contentType)
     UI->>SNK1: signalEndOfStream()
     SNK1-->>UI: onEndOfStream(nsPresentationTime)
+    UI->>SNK1: flush()
+    Note over SNK1: Ready for the next tone
     UI->>AM: tone finished
     AM->>MC: setInputRouting([{AUDIO_SINK,0,1.0}, {NONE,0,0.0}, {AUDIO_SINK,1,0.0}, {NONE,0,0.0}])
     AM->>MIX: getInputRouting()
@@ -499,7 +509,7 @@ sequenceDiagram
 | Both sinks routed and B unrouted again | A continues without a gap; B's queue keeps draining |
 | View A's sink routed to `pcm1` (input 2) | Accepted; every input takes PCM |
 
-Each routing entry carries its own weight, so a switch needs no separate fade: the new source starts at the weight in its entry. A client that wants silence across the switch mutes the output ports first.
+Each routing entry carries its own weight, so a switch needs no separate fade: the new source starts at the weight in its entry. A client that wants silence across the switch mutes the output ports, waits `RAMP_TIME_MS` for the mute to complete, then changes the routing.
 
 ## UC-AM-09 Concurrent mixers and contention
 

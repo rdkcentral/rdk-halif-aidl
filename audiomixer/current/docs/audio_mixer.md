@@ -252,7 +252,7 @@ Changing a gain instantly during playback causes audible *clicks* or *zipper noi
 | Port volume | `setProperty(VOLUME, ...)` |
 | Port mute and unmute | `setProperty(MUTE, ...)` |
 
-The ramp starts when the call returns and reaches the new gain within `IAudioMixerController.RAMP_TIME_MS`. The curve is the vendor's choice; it is monotonic and free of clicks. A conformance test checks the rule on a capture port: after the call, the captured level reaches the new gain within `RAMP_TIME_MS` and never moves away from it on the way.
+The ramp starts when the call returns and reaches the new gain within `IAudioMixerController.RAMP_TIME_MS`. The curve is the vendor's choice; it is monotonic and free of clicks. A conformance test checks a change of weight on a capture port: after the call, the captured level reaches the new gain within `RAMP_TIME_MS` and never moves away from it on the way. `VOLUME` and `MUTE` act on one port only, so their ramps are measured at the output of the port that was changed, not on another port's capture.
 
 !!! warning "Ramp time under review"
     `RAMP_TIME_MS` is 250 ms as a placeholder. The value is a question for the audiomixer review and is not agreed.
@@ -261,7 +261,7 @@ The ramp starts when the call returns and reaches the new gain within `IAudioMix
 
 `setInputRouting()` sets the source and weight of every input in one atomic call: every entry is applied, or none is. An entry replaces whatever was routed to that input, so switching an input from one source to another is one call. The call is valid in every state in which the client holds the `IAudioMixerController`, including `READY` and `STARTED`.
 
-After `setInputRouting()` has returned, an input that has been unrouted delivers no more audio data into the mixer. Audio already in the mixer continues through the pipeline to the output ports; the HAL does not flush or mute it. A client that wants silence across a switch mutes the affected output ports first.
+After `setInputRouting()` has returned, an input that has been unrouted delivers no more audio data into the mixer. Audio already in the mixer continues through the pipeline to the output ports; the HAL does not flush or mute it. A client that wants silence across a switch mutes the affected output ports and waits `RAMP_TIME_MS` before it changes the routing: `setProperty(MUTE, ...)` returns when the ramp starts, not when the port is silent.
 
 ```mermaid
 sequenceDiagram

@@ -248,6 +248,8 @@ sequenceDiagram
 | Mixer inputs, mix bus, port output | Vendor layer; no handle crosses the AIDL | — |
 | Capture ring buffer | HAL owns the ring from `getSharedMemory()` to `releaseSharedMemory()`; each region signalled by `onDataAvailable()` is lent to the client until `releaseData()` with the same tuple | [AudioMixer HAL — Shared-Memory Offset/Length Usage](audio_mixer.md#shared-memoryoffsetlength-usage) |
 
+`queueAudioFrame()` needs metadata on every call. When `onFrameOutput()` carries null, its stream metadata is unchanged: the client passes the last non-null `FrameMetadata` with the per-frame fields cleared (`trimStartNs` and `trimEndNs` 0, `discontinuity` and `bitstreamEOS` false).
+
 Presentation timing exists only upstream of the mixer. Audio Sink consumes frames at `nsPresentationTime` against the AV Clock bound with `attachClock()`, and the clock's `ClockMode` (`AUTO`, `PCR`, `AUDIO_MASTER`, `VIDEO_MASTER`) selects the timebase; see [AV Clock](../avclock/av_clock.md). Downstream of the sink the AIDL exposes these timing values:
 
 | Value | Where | Meaning |
