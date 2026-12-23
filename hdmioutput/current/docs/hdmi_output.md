@@ -299,6 +299,8 @@ sequenceDiagram
 
 ### Aspect Ratio and Scaling Pipeline
 
+The following example shows a 16:9 composition; source content may have a different aspect ratio.
+
 ```mermaid
 flowchart LR
     A[Video Decoder<br/>16:9 Frame] --> B[Plane Control<br/>Scaling/Positioning]
@@ -320,15 +322,18 @@ flowchart LR
 **Scaling Responsibility:**
 
 - **Plane Control HAL**: Handles video plane scaling and positioning within the compositor frame buffer
-- **HDMI Output HAL**: Applies letterboxing when sink aspect ratio differs from compositor output
+- **HDMI Output HAL**: Applies letterboxing or pillarboxing when the output aspect ratio differs from the compositor output
 - **Middleware**: Configures appropriate VIC based on EDID and applies AFD metadata
 
 **4:3 Display Handling:**
 
 - Compositor produces 16:9 frame (e.g., 1920×1080)
-- HDMI Output HAL selects 4:3 VIC (e.g., VIC 4: 720×480)
+- Middleware selects a supported 4:3 VIC from the EDID (e.g., VIC 2: 720×480p)
 - Content is letterboxed with black bars top/bottom
-- AFD InfoFrame indicates "16:9 content in 4:3 frame" for sink-side processing
+- When supported and configured, AFD fields in the AVI InfoFrame indicate 16:9 content in the 4:3 frame
+
+For this STB example, scaling preserves the composition's aspect ratio without cropping.
+AFD signalling describes the active image; it does not replace correct scaling.
 
 ---
 

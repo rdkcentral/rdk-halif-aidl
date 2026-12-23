@@ -127,6 +127,21 @@ enum Property {
     ASPECT_RATIO = 9,
 
     /**
+     * Applies the Active Format Description (AFD) of the mapped video source.
+     * The AFD comes from FrameMetadata.afd for a Video Sink source and from
+     * the AVI InfoFrame for an HDMI input source.
+     * Only applied to `VIDEO` planes. On `GRAPHICS` planes the value is
+     * fixed at 0 and is read-only.
+     *
+     * Type: Integer
+     *  0 - AFD ignored; the plane presents the frame's active area as if
+     *      AFD 0 (unknown) were signalled.
+     *  1 - AFD applied (default for `VIDEO` planes).
+     * Access: Read-write on `VIDEO` planes, read-only on `GRAPHICS` planes.
+     */
+    AFD_ENABLE = 10,
+
+    /**
      * Metrics
      */
 

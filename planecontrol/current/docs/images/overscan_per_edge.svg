@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" role="img" aria-labelledby="title description">
+  <title id="title">Illustration of overscan cropping equally from each edge</title>
+  <desc id="description">A dashed outline marks the full source frame. A smaller highlighted rectangle shows the visible area when an example pipeline crops three percent from each edge, leaving 94 percent of the width and height.</desc>
+  <defs>
+    <clipPath id="visible-area"><rect x="226.2" y="69.1125" width="507.6" height="285.525"/></clipPath>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto-start-reverse">
+      <path d="M0 0 8 4 0 8z" fill="#52657e"/>
+    </marker>
+    <style>
+      .heading { font: 700 21px Arial, sans-serif; fill: #172b4d; }
+      .label { font: 16px Arial, sans-serif; fill: #344563; }
+      .small { font: 14px Arial, sans-serif; fill: #52657e; }
+    </style>
+  </defs>
+  <rect width="960" height="340" rx="12" fill="#f4f7fb"/>
+  <text x="480" y="35" text-anchor="middle" class="heading">Overscan example: crop 3% from each edge</text>
+
+  <rect x="210" y="60" width="540" height="303.75" fill="#eaf0f6" stroke="#52657e" stroke-width="3" stroke-dasharray="10 7"/>
+  <g clip-path="url(#visible-area)">
+    <rect x="210" y="60" width="540" height="303.75" fill="#b9e3f5"/>
+    <circle cx="658" cy="103" r="25" fill="#f4b942"/>
+    <path d="m210 255 132-118 109 118 92-88 207 88v109H210z" fill="#426b83"/>
+    <path d="m342 102 37 40-30-13-24 19zM543 132l45 44-32-14-26 15z" fill="#f4f7f8"/>
+    <rect x="210" y="255" width="540" height="109" fill="#3c9d9b"/>
+    <path d="M210 285q90-22 180 0t180 0 180 0v79H210z" fill="#287d83"/>
+    <rect x="226.2" y="69.1125" width="507.6" height="285.525" fill="none" stroke="#d95d39" stroke-width="4"/>
+  </g>
+
+  <text x="480" y="393" text-anchor="middle" class="label">Dashed outline: full source frame</text>
+  <text x="480" y="420" text-anchor="middle" class="label" fill="#a83c25">Highlighted outline: visible area after crop</text>
+  <line x1="210" y1="378" x2="226.2" y2="378" stroke="#52657e" stroke-width="2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="219" y="373" text-anchor="middle" class="small">3%</text>
+  <text x="765" y="149" class="small">3% from each edge</text>
+  <text x="765" y="173" class="small">94% of width remains</text>
+  <text x="765" y="197" class="small">94% of height remains</text>
+</svg>

@@ -36,6 +36,7 @@ Each plane is configurable through a set of properties that clients can read or 
 | **HAL.PLANECONTROL.7** | Shall provide a graphics frame buffer provider API for graphics planes where plane type is GRAPHICS. |
 | **HAL.PLANECONTROL.8** | Shall provide APIs to create, commit and destroy graphics frame buffers via `IGraphicsFbProvider`.|
 | **HAL.PLANECONTROL.9** | Shall notify clients when committed graphics frame buffers are released and available for reuse via `IGraphicsFbProviderListener`.|
+| **HAL.PLANECONTROL.10** | A video plane shall apply the Active Format Description of its mapped source before `ASPECT_RATIO`, unless `AFD_ENABLE` is 0. | The AFD comes from `FrameMetadata.afd` for a Video Sink and from the AVI InfoFrame for an HDMI input. See [active-format-description](#active-format-description). |
 
 ## Interface Definition
 
@@ -259,6 +260,38 @@ A video plane can only be mapped to one video source at a time, and any attempt 
 
 Mapping is a display-side operation and a video source keeps running across a mapping change. Unmapping a Video Sink leaves its session state, frame queue and AV Clock synchronisation untouched, which is what allows a source to be unmapped, swapped between planes and remapped while playing. Video Sink behaviour with no plane mapped is covered in [Video Sink](../videosink/video_sink.md).
 
+### Aspect Ratio and Overscan
+
+The aspect ratio of a video frame depends on both its stored dimensions and the shape of its pixels:
+
+| Term | Meaning |
+|------|---------|
+| Storage aspect ratio (SAR) | Stored frame width divided by frame height. For example, a 720 × 576 frame has a SAR of 5:4. |
+| Pixel aspect ratio (PAR) | Pixel width divided by pixel height. Pixels need not be square. |
+| Display aspect ratio (DAR) | Displayed image width divided by image height. Calculate it as `SAR × PAR`; for example, `5:4 × 16:15 = 4:3`. |
+
+Source metadata can also identify the active part of a frame. Depending on the source, this may include Active Format Description (AFD) or bar data. The video plane applies this information together with the aspect-ratio property, as described in [Active Format Description](#active-format-description).
+
+The `ASPECT_RATIO` property selects how a video frame is fitted to its plane:
+
+| Value | Behaviour |
+|-------|-----------|
+| `FULL_WITH_ASPECT` | Show the complete frame without distorting its proportions. Letterbox or pillarbox bars may be needed. |
+| `FULL_STRETCH` | Fill the plane with the complete frame; this may distort its proportions. |
+| `ZOOM_WITH_ASPECT` | Fill the plane without distorting proportions; some of the frame may be cropped. |
+
+For example, when presenting a 4:3 source with AFD 0 on a 16:9 plane,
+`FULL_WITH_ASPECT` adds pillarbox bars, `FULL_STRETCH` stretches the image,
+and `ZOOM_WITH_ASPECT` crops it to fill the plane.
+
+`OVERSCAN` is a read-write integer percentage applied equally to all edges of a video plane. A value of `0` displays the full image; the property applies only to `VIDEO` planes. The HAL definition does not specify a supported range or a universal percentage-to-pixel conversion, so clients must use the behaviour documented by the platform implementation.
+
+Some video pipelines define an overscan value per edge. For example, cropping 3% from each edge leaves 94% of the frame width and height visible. This is an example of a pipeline convention, not a conversion rule guaranteed by the Plane Control API.
+
+![Example of a per-edge overscan crop: three per cent removed from each edge leaves 94 per cent of the frame width and height visible.](images/overscan_per_edge.svg)
+
+Supported overscan values are platform-dependent. HDMI aspect-ratio signalling and sink capabilities are described in [HDMI Output](../hdmioutput/hdmi_output.md).
+
 A call to the `setVideoSourceDestinationPlaneMapping()` allows for multiple sources and planes to be mapped and can perform complex operations such as plane swapping between main and PIP video.
 
 The sequence of calls below shows how main video and PIP video can be mapped separately and then swapped.
@@ -388,11 +421,11 @@ There is no limitation on the positioning of a plane within its reference frame.
 
 **Reference frame: `frameWidth` and `frameHeight`**
 
- `frameWidth` and `frameHeight` define the coordinate space for a plane's geometry. The plane properties `X`, `Y`, `WIDTH` and `HEIGHT` are always given in this space, whatever the output resolution.
- - The vendor layer implementation sets the values for each plane. They do not change at runtime and are not the current output resolution.
- - On a product capable of UHD display, a video plane's frame is typically 3840 × 2160 pixels. A graphics plane's frame may be smaller, for example 1920 × 1080.
- - The vendor layer implements a blender that composites all visible planes, each using the geometry set in its plane properties, into the output coordinate space: the physical panel, or the current output video mode.
- - Clients position each plane in its own reference frame. They never need the output resolution, and they do not recompute geometry when it changes.
+`frameWidth` and `frameHeight` define the coordinate space for a plane's geometry. The plane properties `X`, `Y`, `WIDTH` and `HEIGHT` are always given in this space, whatever the output resolution.
+- The vendor layer implementation sets the values for each plane. They do not change at runtime and are not the current output resolution.
+- On a product capable of UHD display, a video plane's frame is typically 3840 × 2160 pixels. A graphics plane's frame may be smaller, for example 1920 × 1080.
+- The vendor layer implements a blender that composites all visible planes, each using the geometry set in its plane properties, into the output coordinate space: the physical panel, or the current output video mode.
+- Clients position each plane in its own reference frame. They never need the output resolution, and they do not recompute geometry when it changes.
 
 **Plane size limit: `maxWidth` and `maxHeight`**
 
@@ -401,6 +434,85 @@ There is no limitation on the positioning of a plane within its reference frame.
 **Graphics buffer size**
 
 A graphics buffer's size (up to `maxGraphicsFbWidth` × `maxGraphicsFbHeight`) is independent of the plane's reference frame. The plane scales the buffer to its `WIDTH` and `HEIGHT`.
+
+## Active Format Description
+
+A video plane applies the Active Format Description (AFD) of the source mapped to it. Each source type delivers the AFD to the plane inside the vendor layer; the client only sets `Property::AFD_ENABLE` and `Property::ASPECT_RATIO`.
+
+```mermaid
+flowchart LR
+    VD["Video Decoder<br/>afd_data, bar_data"] -- "FrameMetadata.afd<br/>active rectangle" --> VS["Video Sink"]
+    VS -- "frame + FrameMetadata" --> P["Video plane"]
+    HI["HDMI Input<br/>AVI InfoFrame"] -- "R3..R0, M1M0<br/>bar info" --> P
+    CI["Composite Input"] -- "no AFD" --> P
+    MW["RDK client"] -- "AFD_ENABLE<br/>ASPECT_RATIO" --> P
+    P --> D["Plane rectangle on the display"]
+```
+
+| Source | AFD | Active area | Picture aspect ratio |
+|---|---|---|---|
+| Video Sink | `FrameMetadata.afd`, extracted by the decoder as described in [Video Decoder](../videodecoder/video_decoder.md#active-format-description) | `FrameMetadata` `activeX`, `activeY`, `activeWidth`, `activeHeight` | Active area dimensions × `parX`:`parY` |
+| HDMI Input | AVI InfoFrame Data Byte 2 bits R3..R0, valid when Data Byte 1 bit A0 is 1 | Received frame less the valid bars indicated by Data Byte 1 bits B0 and B1, as described below | Active area dimensions × source pixel aspect ratio |
+| Composite Input | None; treated as AFD 0 | Received frame | Received frame |
+
+The HDMI Input HAL also reports the AVI InfoFrame to the client through `IHDMIInputControllerListener.onAVIInfoFrame()`. The client does not pass the AFD on to Plane Control.
+
+For bar data, Data Byte 1 B1 (bit 3) validates the top and bottom coordinates
+in Data Bytes 6–9, and B0 (bit 2) validates the left and right coordinates in
+Data Bytes 10–13. Ignore each coordinate pair when its corresponding bit is 0.
+
+For HDMI input, derive the source pixel aspect ratio from the full received
+picture's aspect ratio and pixel dimensions, using AVI M1M0 or the applicable
+VIC or timing fallback. Apply that pixel aspect ratio to the active area
+dimensions after bar removal. For example, a 1920 × 1080 picture signalled
+as 16:9 has square pixels; removing 240-pixel bars from both sides leaves a
+1440 × 1080 active area with a 4:3 display aspect ratio.
+
+### Applying the AFD
+
+The plane presents a source frame in three steps:
+
+1. The AFD code selects the **image area** within the active area, and for codes 13–15 a **protected area** within the image area, from the table below. The image area is the largest rectangle of its specified aspect ratio inside the active area; the protected area is the largest rectangle of its specified aspect ratio inside the selected image area. Both are centred unless the table says otherwise.
+2. `Property::ASPECT_RATIO` places the image area in the plane rectangle:
+    - `FULL_WITH_ASPECT`: the image area is scaled to fit inside the plane, with letterbox or pillarbox bars.
+    - `ZOOM_WITH_ASPECT`: the image area is scaled to fill the plane and cropped. When there is a protected area, the crop stops at the protected area's edges and the remaining space gets bars.
+    - `FULL_STRETCH`: the image area is stretched to the plane.
+3. `Property::OVERSCAN` is applied to the result.
+
+| AFD code | Image area within the active area | Protected area |
+|---|---|---|
+| 0 | Whole active area (AFD unknown or not signalled) | None |
+| 2 | 16:9, top-aligned | None |
+| 3 | 14:9, top-aligned | None |
+| 4 | Whole active area (the aspect ratio wider than 16:9 is given by the bar data) | None |
+| 8 | Whole active area | None |
+| 9 | 4:3 | None |
+| 10 | 16:9 | None |
+| 11 | 14:9 | None |
+| 13 | 4:3 | 14:9 |
+| 14 | 16:9 | 14:9 |
+| 15 | 16:9 | 4:3 |
+| 1, 5–7, 12 | Reserved: treated as AFD 0 | None |
+
+A reserved or otherwise invalid AFD value is treated as AFD 0. Bar data and
+codec cropping still define the active area.
+
+A change of AFD, active area or `ASPECT_RATIO` takes effect on the first frame it applies to, with no blank or repeated frame.
+
+The cases where the AFD changes the picture, on a full-screen plane:
+
+| Source frame | AFD | Plane | `ASPECT_RATIO` | Presented |
+|---|---|---|---|---|
+| 4:3, carrying a 16:9 letterboxed picture | 10 | 16:9 | `FULL_WITH_ASPECT` | The 16:9 picture fills the plane. Without the AFD it is pillarboxed with the coded letterbox inside it. |
+| 16:9, carrying a 4:3 pillarboxed picture | 9 | 4:3 | `FULL_WITH_ASPECT` | The 4:3 picture fills the plane. Without the AFD it is letterboxed with the coded pillarbox inside it. |
+| 16:9 | 14 | 4:3 | `ZOOM_WITH_ASPECT` | The centre 14:9 fills the plane width, with thin letterbox bars. |
+| 16:9 | 15 | 4:3 | `ZOOM_WITH_ASPECT` | The centre 4:3 fills the plane. |
+
+### Ignoring the AFD
+
+`Property::AFD_ENABLE` is set per video plane and defaults to 1. With `AFD_ENABLE` set to 0 the plane treats the AFD as 0 for every source: the image area is the whole active area, and `ASPECT_RATIO` alone decides the presentation. Bars signalled in bar data or by the codec's cropping still bound the active area. On graphics planes the property is fixed at 0 and is read-only.
+
+The setting belongs to the plane, not the source, so it holds across `setVideoSourceDestinationPlaneMapping()` changes. Like the other plane properties it takes effect at the next vsync and can be set atomically with the geometry through `setPropertyMultiAtomic()`.
 
 ## Alpha Blending
 
