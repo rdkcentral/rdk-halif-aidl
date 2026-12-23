@@ -1,31 +1,22 @@
 name: "Metadata — RAG report freshness"
 
-# RAG_STATUS_REPORT.md is generated FROM every component's metadata.yaml, but
-# release.sh only regenerated it on a write path with something staged. A PR
-# that edits metadata.yaml alone - flipping reviewers to `recheck` after a
-# breaking change, say - therefore left the committed report stale until the
-# next release. That is how videodecoder advertised "4/4 reviewed" for seven
-# weeks while its own metadata said `recheck`.
+# RAG_STATUS_REPORT.md is generated FROM every component's metadata.yaml and
+# changes only when a release is generated: a PR edits metadata.yaml and
+# never the report. So the check runs on release branches, where the cut
+# must leave the two in sync, and not on pull requests.
 #
 # `./release.sh --check-metadata` is the read-only form of the refresh: it
 # re-derives the report and compares, and separately checks each component's
 # `version:` against the highest frozen snapshot tracked in git. The report
 # embeds today's date, so the Generated row is excluded from the comparison.
 #
-# Safe on `pull_request`: the check needs no secrets, no network and no Binder
-# SDK (the toolchain preflight in release.sh deliberately does not gate
-# read-only modes), so it never hands a token to unreviewed code.
+# The check needs no secrets, no network and no Binder SDK (the toolchain
+# preflight in release.sh deliberately does not gate read-only modes).
 
 permissions:
   contents: read
 
 on:
-  pull_request:
-    paths:
-      - "*/metadata.yaml"
-      - "RAG_STATUS_REPORT.md"
-      - "scripts/generate_rag_report.sh"
-      - "scripts/release.sh"
   # A release cut commits snapshots and metadata straight onto release/X.Y.Z,
   # with no pull request to run the check; 0.23.0's first cut went out stale.
   push:
