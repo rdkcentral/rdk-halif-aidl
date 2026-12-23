@@ -222,5 +222,4 @@ interface IAVClock {
      * @see Metric
      */
     MetricSnapshot getMetrics(in Metric[] metrics);
-
 }

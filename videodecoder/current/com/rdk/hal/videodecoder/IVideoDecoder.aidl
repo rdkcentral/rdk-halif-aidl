@@ -312,5 +312,4 @@ interface IVideoDecoder {
      * @see Metric
      */
     MetricSnapshot getMetrics(in Metric[] metrics);
-
 }

@@ -582,7 +582,7 @@ The Audio Decoder also provides properties which allow for an override of the pl
 
 | Metric | Unit | Kind | Support | Meaning |
 |---|---|---|---|---|
-| `FRAMES_DECODED` | frames | counter | optional | Frames the decoder has output. |
+| `FRAMES_DECODED` | frames | counter | mandatory | Frames the decoder has output. |
 | `FRAMES_DROPPED` | frames | counter | mandatory | Input frames for which the decoder output nothing. |
 | `DECODE_ERRORS` | errors | counter | mandatory | Errors the decoder has raised. |
 

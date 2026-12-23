@@ -51,7 +51,7 @@ enum Metric {
      * How to use: FRAMES_RENDERED and FRAMES_DROPPED come from one latch when
      * asked for in one getMetrics() call.
      *
-     * Unit: frames. Kind: counter. Support: optional.
+     * Unit: frames. Kind: counter. Support: mandatory.
      */
     FRAMES_RENDERED = 0,
 
@@ -188,7 +188,7 @@ enum Metric {
      * How to use: sample it at intervals or after an output change; it is a
      * level, so do not difference it.
      *
-     * Unit: nanoseconds. Kind: gauge. Support: optional.
+     * Unit: nanoseconds. Kind: gauge. Support: mandatory.
      */
     RENDER_LATENCY_NS = 7,
 
@@ -209,7 +209,7 @@ enum Metric {
      * it. A value that falls towards zero while STARTED precedes an
      * Episode::UNDERFLOW episode.
      *
-     * Unit: nanoseconds. Kind: gauge. Support: optional.
+     * Unit: nanoseconds. Kind: gauge. Support: mandatory.
      */
     QUEUE_DEPTH_NS = 8,
 }

@@ -334,8 +334,8 @@ Live broadcasts which are driven by a PCR clock source cannot support playback r
 
 | Metric | Unit | Kind | Support | Meaning |
 |---|---|---|---|---|
-| `SYNC_OFFSET_NS` | nanoseconds, signed | gauge | optional | Current audio to video offset. |
-| `RESYNC_COUNT` | corrections | counter | optional | Corrections made to restore lip sync. |
+| `SYNC_OFFSET_NS` | nanoseconds, signed | gauge | mandatory | Current audio to video offset. |
+| `RESYNC_COUNT` | corrections | counter | mandatory | Corrections made to restore lip sync. |
 
 The `METRIC_*` properties that these metrics replace are deprecated and remain readable.
 

@@ -53,7 +53,7 @@ enum Metric {
      * divides; difference two snapshots and divide by the difference in
      * timestampNs for a frame rate.
      *
-     * Unit: frames. Kind: counter. Support: optional.
+     * Unit: frames. Kind: counter. Support: mandatory.
      */
     FRAMES_DECODED = 0,
 

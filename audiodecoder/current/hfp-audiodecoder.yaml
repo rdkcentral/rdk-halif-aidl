@@ -27,11 +27,11 @@ audiodecoder:                   # Component object begins
 
     # Metrics this product serves through IAudioDecoder.getMetrics(), for every
     # resource instance, and the episodes it raises; getCapabilities() reports
-    # the same lists in Capabilities. Entries marked mandatory are listed by every
-    # product; optional ones only where the product serves them.
+    # the same lists in Capabilities. Every member is mandatory; one left out
+    # has a comment giving the exception agreed for the product.
     metrics:
       supported:
-        - FRAMES_DECODED  # optional
+        - FRAMES_DECODED  # mandatory
         - FRAMES_DROPPED  # mandatory
         - DECODE_ERRORS   # mandatory
       supportedEpisodes:

@@ -423,7 +423,7 @@ The RDK media pipeline is responsible for parsing the SEI user data from the byt
 
 | Metric | Unit | Kind | Support | Meaning |
 |---|---|---|---|---|
-| `FRAMES_DECODED` | frames | counter | optional | Frames the decoder has output. |
+| `FRAMES_DECODED` | frames | counter | mandatory | Frames the decoder has output. |
 | `FRAMES_DROPPED` | frames | counter | mandatory | Input frames for which the decoder output nothing. |
 | `FRAMES_CORRUPTED` | frames | counter | mandatory | Frames output with visible damage or concealment. |
 | `DECODE_ERRORS` | errors | counter | mandatory | Errors the decoder has raised. |

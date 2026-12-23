@@ -51,7 +51,7 @@ enum Metric {
      * How to use: read it in the same getMetrics() call as the figure it
      * divides.
      *
-     * Unit: frames. Kind: counter. Support: optional.
+     * Unit: frames. Kind: counter. Support: mandatory.
      */
     FRAMES_DECODED = 0,
 

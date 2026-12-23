@@ -25,19 +25,19 @@ audiosink:
 
   # Metrics this product serves through IAudioSink.getMetrics(), for every
   # resource instance, and the episodes it raises; getCapabilities() reports
-  # the same lists in Capabilities. Entries marked mandatory are listed by every
-  # product; optional ones only where the product serves them.
+  # the same lists in Capabilities. Every member is mandatory; one left out
+  # has a comment giving the exception agreed for the product.
   metrics:
     supported:
-      - FRAMES_RENDERED        # optional
+      - FRAMES_RENDERED        # mandatory
       - FRAMES_DROPPED         # mandatory
       - GAP_EPISODES           # mandatory
       - GAP_FRAMES             # mandatory
       - GAP_DURATION_NS        # mandatory
       - UNDERFLOW_EPISODES     # mandatory
       - UNDERFLOW_DURATION_NS  # mandatory
-      - RENDER_LATENCY_NS      # optional
-      - QUEUE_DEPTH_NS         # optional
+      - RENDER_LATENCY_NS      # mandatory
+      - QUEUE_DEPTH_NS         # mandatory
     supportedEpisodes:
       - FRAME_DROP  # mandatory
       - GAP         # mandatory

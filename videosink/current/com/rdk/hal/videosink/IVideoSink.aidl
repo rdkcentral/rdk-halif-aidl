@@ -198,5 +198,4 @@ interface IVideoSink {
      * @see Metric
      */
     MetricSnapshot getMetrics(in Metric[] metrics);
-
 }

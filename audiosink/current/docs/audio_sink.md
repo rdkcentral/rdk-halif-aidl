@@ -260,15 +260,15 @@ For audio decoded by the Audio Decoder, the middleware forwards each decoded fra
 
 | Metric | Unit | Kind | Support | Meaning |
 |---|---|---|---|---|
-| `FRAMES_RENDERED` | frames | counter | optional | Frames played at their time. |
+| `FRAMES_RENDERED` | frames | counter | mandatory | Frames played at their time. |
 | `FRAMES_DROPPED` | frames | counter | mandatory | Frames discarded because they arrived too late. |
 | `GAP_EPISODES` | episodes | counter | mandatory | Audio gaps started. |
 | `GAP_FRAMES` | frames | counter | mandatory | Frame periods of silence output in gaps. |
 | `GAP_DURATION_NS` | nanoseconds | counter | mandatory | Total time spent in audio gaps. |
 | `UNDERFLOW_EPISODES` | episodes | counter | mandatory | Underflows started. |
 | `UNDERFLOW_DURATION_NS` | nanoseconds | counter | mandatory | Total time spent in underflow. |
-| `RENDER_LATENCY_NS` | nanoseconds | gauge | optional | Latency from leaving the sink queue to leaving the device. |
-| `QUEUE_DEPTH_NS` | nanoseconds | gauge | optional | Audio queued in the sink and not yet played, as time. |
+| `RENDER_LATENCY_NS` | nanoseconds | gauge | mandatory | Latency from leaving the sink queue to leaving the device. |
+| `QUEUE_DEPTH_NS` | nanoseconds | gauge | mandatory | Audio queued in the sink and not yet played, as time. |
 
 Events are episodes only: nothing is raised per frame. `IAudioSinkEventListener.onMetricEpisodeStarted()` is raised once when an episode starts and `onMetricEpisodeResolved()` once when it ends, each naming the `Episode`. Both events carry `episodeCount`, the number of episodes of that id started since the service initialised, so a client can pair a resolved event with its started event and see how often the episode recurs. The resolved event adds the episode's `durationNs` and `occurrences`. The events carry no metric values; a client that wants them calls `getMetrics()`. A product raises an episode where it supports the metric shown.
 

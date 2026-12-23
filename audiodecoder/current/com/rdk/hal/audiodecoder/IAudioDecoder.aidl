@@ -230,5 +230,4 @@ interface IAudioDecoder {
      * @see Metric
      */
     MetricSnapshot getMetrics(in Metric[] metrics);
-
 }

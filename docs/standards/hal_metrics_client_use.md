@@ -30,7 +30,7 @@ sequenceDiagram
 | `timestampNs` and episode times are `CLOCK_MONOTONIC_RAW`. | To stamp a report with wall-clock time, read `CLOCK_REALTIME` and `CLOCK_MONOTONIC_RAW` together and apply their offset. |
 | Episodes are raised once when they start and once when they end; nothing is raised per frame. | Per-occurrence detail is the episode's `occurrences`, the first and last `presentationTimeNs`, and the counters. |
 | Each episode event carries `episodeCount`, the number of episodes of that id started so far; the resolved event repeats its started event's value. It carries no metric values. | Pair a resolved event with its started event by `id` and `episodeCount`. Where the counters at the event matter, call `getMetrics()` on the event; the values are latched a little after it. |
-| Mandatory members are served by every product; optional ones only where `getCapabilities()` lists them. | Check `supportedMetrics` and `supportedEpisodes` once per resource instance before relying on an optional figure. |
+| Every member is mandatory, but a product can have an agreed exception, which `getCapabilities()` leaves out. | Check `supportedMetrics` and `supportedEpisodes` once per resource instance, and treat a missing figure as unavailable, not zero. |
 
 ## Basic figures
 

@@ -209,5 +209,4 @@ interface IAudioSink {
      * @see Metric
      */
     MetricSnapshot getMetrics(in Metric[] metrics);
-
 }
