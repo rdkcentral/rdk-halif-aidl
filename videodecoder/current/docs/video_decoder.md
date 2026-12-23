@@ -85,7 +85,9 @@ Upon starting, the service shall register the `IVideoDecoderManager` interface
 
 The `IVideoDecoderManager.getVideoDecoderIds()` should return an array of `IVideoDecoder.Id` parcelables to uniquely represent all of the video decoder resources supported by the vendor layer.  Typically, the ID value starts at 0 for the first video decoder and increments by 1 for each additional video decoder.
 
-The Capabilities parcelable returned by the IVideoDecoder.getCapabilities() function lists all of the Codec types and DynamicRange types supported by this video decoder instance and indicates if the secure audio path can be used.
+The Capabilities parcelable returned by the IVideoDecoder.getCapabilities() function lists all of the Codec types supported by this video decoder instance and indicates if the secure video path can be used.
+
+Each entry in `supportedCodecs[]` (a `CodecCapabilities` parcelable) also declares the `supportedDynamicRanges[]` (DynamicRange types) the decoder can handle for that codec.
 
 Each entry in `supportedCodecs[]` (a `CodecCapabilities` parcelable) declares an explicit `supportedOutputPixelFormats[]` list — the chroma formats the decoder hardware can produce on its output for that codec/profile/level. The middleware uses this at capability-discovery time to reject incompatible streams before binding the decoder, rather than failing inside `decodeBufferWithMetadata()` after start. Hardware support typically varies per codec block (e.g. a SoC's VP9 path may produce 4:4:4 on the same silicon where the H.264 path is 4:2:0 only), so the list is per-codec entry rather than a single global list.
 

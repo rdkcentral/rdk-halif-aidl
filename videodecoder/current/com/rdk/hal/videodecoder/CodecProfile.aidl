@@ -37,6 +37,7 @@ enum CodecProfile {
     H264_BASELINE = 100, //!< Low complexity, used in mobile and video conferencing
     H264_MAIN = 101,     //!< Standard for digital TV broadcasting (DVB, ATSC)
     H264_HIGH = 102,     //!< Used in HD and Blu-ray content
+    H264_HIGH_10 = 103,  //!< 10-bit 4:2:0, used for HDR content
 
     // H.265/HEVC Profiles
     H265_MAIN = 200,          //!< Used in standard UHD/4K broadcasting

@@ -18,6 +18,7 @@
  */
 package com.rdk.hal.videodecoder;
 import com.rdk.hal.videodecoder.Codec;
+import com.rdk.hal.videodecoder.DynamicRange;
 import com.rdk.hal.videodecoder.PixelFormat;
 import com.rdk.hal.videodecoder.Profile;
 
@@ -100,4 +101,12 @@ parcelable CodecCapabilities {
      * @see PixelFormat
      */
     PixelFormat[] supportedOutputPixelFormats;
+
+    /**
+     * Array of DynamicRange values supported by this video decoder instance
+     * for this codec.
+     *
+     * @see DynamicRange
+     */
+    DynamicRange[] supportedDynamicRanges;
 }
