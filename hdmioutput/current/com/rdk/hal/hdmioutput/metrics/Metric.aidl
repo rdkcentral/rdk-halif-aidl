@@ -99,11 +99,11 @@ enum Metric {
      *
      * Measures: changes of HDCPStatus to AUTHENTICATION_FAILURE, as
      * reported by IHDMIOutputControllerListener.onHDCPStatusChanged(),
-     * while the port is open, counting each failed attempt including the
-     * retries of the recovery sequence.
+     * while the port is open. The status changes once the automatic
+     * retries have all failed, so one failed sequence counts once.
      *
-     * Excludes: authentication ended by stop() or by a disconnect, which
-     * reports UNAUTHENTICATED.
+     * Excludes: a failed attempt that a retry recovers, and authentication
+     * ended by stop() or by a disconnect, which reports UNAUTHENTICATED.
      *
      * Used for: finding sinks, cables or revoked keys that stop protected
      * content from playing.
@@ -111,7 +111,7 @@ enum Metric {
      * How to use: difference two snapshots; compare with
      * HDCP_AUTHENTICATIONS for a failure ratio.
      *
-     * Unit: attempts. Kind: counter. Support: mandatory.
+     * Unit: failures. Kind: counter. Support: mandatory.
      */
     HDCP_AUTHENTICATION_FAILURES = 3,
 }

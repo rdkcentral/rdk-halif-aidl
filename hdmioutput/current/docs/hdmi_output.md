@@ -149,7 +149,7 @@ flowchart TD
 | `CONNECTS` | connections | counter | mandatory | Sinks connected, as reported by `onHotPlugDetectStateChanged(true)` while the port is open. |
 | `DISCONNECTS` | disconnections | counter | mandatory | Sinks disconnected, as reported by `onHotPlugDetectStateChanged(false)` while the port is open. |
 | `HDCP_AUTHENTICATIONS` | authentications | counter | mandatory | Changes of `HDCPStatus` to `AUTHENTICATED`. |
-| `HDCP_AUTHENTICATION_FAILURES` | attempts | counter | mandatory | Changes of `HDCPStatus` to `AUTHENTICATION_FAILURE`, retries included. |
+| `HDCP_AUTHENTICATION_FAILURES` | failures | counter | mandatory | Changes of `HDCPStatus` to `AUTHENTICATION_FAILURE`, counted once when every automatic retry has failed. |
 
 The metrics are counts only and the port raises no metric episodes: `IHDMIOutputControllerListener` already reports each change as it happens. The `METRIC_xxx` property was a placeholder that never defined a metric; it is deprecated with no replacement.
 
