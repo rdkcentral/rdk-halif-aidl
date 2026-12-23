@@ -1304,13 +1304,9 @@ done
 #      edit by hand").
 #   2. RAG_STATUS_REPORT.md — generated FROM every metadata.yaml.
 #
-# release.sh already maintains both, but only on a write path with something
-# staged. A PR that edits metadata.yaml alone (say, flipping reviewers to
-# `recheck` after a breaking change) therefore leaves the committed report
-# stale until the next release — which is exactly how videodecoder advertised
-# "4/4 reviewed" for seven weeks while its metadata said `recheck`.
-#
-# This mode closes that gap without touching the release pipeline:
+# Both change only when a release is generated: a PR edits metadata.yaml and
+# never the report, so the committed report reflects the last release. A
+# release cut must leave them in sync, which these modes check and fix:
 #   --refresh-metadata   sync version:, regenerate the report, git add both,
 #                        and stop. The operator reviews and commits.
 #   --check-metadata     same comparison, writes nothing, non-zero exit if
