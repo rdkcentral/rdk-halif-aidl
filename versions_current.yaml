@@ -29,6 +29,7 @@ components:
   deepsleep:      current
   deviceinfo:     current
   drm:            current
+  ffv:            current
   firmwareupdate: current
   halcompat:      current
   hdmicec:        current
