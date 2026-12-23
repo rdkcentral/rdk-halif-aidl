@@ -21,6 +21,8 @@ package com.rdk.hal.audiomixer;
 import com.rdk.hal.audiomixer.Codec;
 import com.rdk.hal.audiomixer.ContentType;
 import com.rdk.hal.audiomixer.State;
+import com.rdk.hal.audiomixer.metrics.EpisodeResolved;
+import com.rdk.hal.audiomixer.metrics.EpisodeStarted;
 
 /**
  * @brief     Listener interface for asynchronous Audio Mixer events.
@@ -56,4 +58,29 @@ oneway interface IAudioMixerEventListener {
     void onStateChanged(in State oldState, in State newState);
 
     // Add more events as needed, e.g. onResourceAvailable(), onEndOfStream(), etc.
+
+    /**
+     * Raised once when a mixer input episode starts (Episode::INPUT_UNDERFLOW
+     * or Episode::INPUT_OVERFLOW). onMetricEpisodeResolved() follows, with the
+     * same Episode, inputIndex and episodeCount, when it ends.
+     *
+     * Episodes are the only metric events: nothing is raised per occurrence,
+     * and per-occurrence figures are read with IAudioMixer.getMetrics().
+     *
+     * @param[in] event    Which episode started, on which input, and when.
+     *
+     * @see Episode, EpisodeStarted
+     */
+    void onMetricEpisodeStarted(in EpisodeStarted event);
+
+    /**
+     * Raised once when the input episode reported by onMetricEpisodeStarted()
+     * ends.
+     *
+     * @param[in] event    Which episode ended, on which input, when, how long
+     * it lasted and what it counted.
+     *
+     * @see Episode, EpisodeResolved
+     */
+    void onMetricEpisodeResolved(in EpisodeResolved event);
 }

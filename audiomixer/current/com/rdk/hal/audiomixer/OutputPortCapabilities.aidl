@@ -22,6 +22,8 @@ import com.rdk.hal.audiomixer.AQProcessor;
 import com.rdk.hal.audiomixer.OutputFormat;
 import com.rdk.hal.audiomixer.OutputPortProperty;
 import com.rdk.hal.audiomixer.OutputPortType;
+import com.rdk.hal.audiomixer.metrics.Episode;
+import com.rdk.hal.audiomixer.metrics.Metric;
 
 /**
  * @brief    Capabilities for an audio output port.
@@ -107,4 +109,21 @@ parcelable OutputPortCapabilities {
      *          OutputPortProperty.DOLBY_ATMOS_SUPPORT.
      */
     boolean supportsDolbyAtmos;
+
+    /**
+     * The output-port metrics this port serves through
+     * IAudioOutputPort.getMetrics(), as listed under metrics.supported in the
+     * HAL Feature Profile. getMetrics() leaves any other member out of its
+     * snapshot.
+     */
+    Metric[] supportedMetrics;
+
+    /**
+     * The episodes this resource instance raises through
+     * onMetricEpisodeStarted() and onMetricEpisodeResolved() on
+     * IAudioOutputPortListener (UNDERFLOW and OVERFLOW), as listed under
+     * metrics.supportedEpisodes in the HAL Feature Profile. No other member is
+     * raised.
+     */
+    Episode[] supportedEpisodes;
 }

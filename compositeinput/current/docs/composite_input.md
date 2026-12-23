@@ -51,7 +51,8 @@ The `ICompositeInputManager` provides discovery of port IDs and exposes global `
 | **HAL.CompositeInput.5**    | The service shall enforce `maximumConcurrentStartedPorts`.                | `start()` throws `EX_ILLEGAL_STATE` if limit exceeded |
 | **HAL.CompositeInput.6**    | Port lifecycle shall follow the open/close + start/stop controller pattern. | Mirrors the HDMI input controller pattern |
 | **HAL.CompositeInput.7**    | Property keys shall be `PortProperty` enum values declared in the HFP YAML. | Discoverable via `PortCapabilities.supportedProperties` |
-| **HAL.CompositeInput.8**    | Telemetry metrics shall be first-class `PortProperty` keys (METRIC_* prefix). | No separate metrics parcelable; read via `getProperty()` |
+| **HAL.CompositeInput.8**    | Telemetry metrics shall be served as `Metric` values through `getMetrics()`. | See [metrics](#metrics); the `METRIC_*` keys are deprecated. |
+| **HAL.CompositeInput.9** | Shall serve every metric listed under `metrics.supported` in the HAL Feature Profile through `getMetrics()`, in any state, counting from service initialisation. The list includes every metric marked mandatory. | See [metrics](#metrics). |
 
 ---
 
@@ -61,7 +62,7 @@ The `ICompositeInputManager` provides discovery of port IDs and exposes global `
 | -------------------------------------- | -------------------------------------------------------------------- |
 | `ICompositeInputManager.aidl`          | Manager interface for port discovery and platform capabilities       |
 | `ICompositeInputPort.aidl`             | Per-port interface for lifecycle, status, properties, and listener registration |
-| `ICompositeInputController.aidl`       | Exclusive write controller: start/stop, setProperty, resetMetrics    |
+| `ICompositeInputController.aidl`       | Exclusive write controller: start/stop, setProperty                  |
 | `ICompositeInputControllerListener.aidl` | Controller callbacks: connection, signal status, video mode changes |
 | `ICompositeInputEventListener.aidl`    | Multi-client observer: state transitions and property changes        |
 | `PlatformCapabilities.aidl`            | Platform-wide capabilities and feature flags                         |
@@ -74,6 +75,9 @@ The `ICompositeInputManager` provides discovery of port IDs and exposes global `
 | `VideoResolution.aidl`                 | Video resolution and format information                              |
 | `PropertyKVPair.aidl`                  | Key-value pair for batch property operations                         |
 | `PropertyMetadata.aidl`               | Property type metadata for runtime discovery                         |
+| `metrics/Metric.aidl` | Enum list of the metrics the composite input port serves. |
+| `metrics/MetricValue.aidl` | Parcelable pairing a `Metric` with its value. |
+| `metrics/MetricSnapshot.aidl` | Parcelable holding metric values latched at one instant. |
 
 ---
 
@@ -273,7 +277,9 @@ Runtime status and telemetry metrics are unified as `PortProperty` enum keys, re
 | `SIGNAL_STRENGTH`  | Long    | Read-only | Signal strength in dBm                           |
 | `SIGNAL_QUALITY`   | Integer | Read-only | Aggregated signal quality percentage (0–100)     |
 
-### Telemetry Metric Keys (1000+)
+### Telemetry Metric Keys (1000+), deprecated
+
+These keys are deprecated and remain readable. `METRIC_SIGNAL_DROPS`, `METRIC_SIGNAL_LOCK_COUNT` and `METRIC_UPTIME` are replaced by the [metrics](#metrics) `SIGNAL_DROPS`, `SIGNAL_LOCKS` and `STARTED_DURATION_NS`; the lock-time keys have no replacement.
 
 | Key                            | Type | Access    | Description                                           |
 | ------------------------------ | ---- | --------- | ----------------------------------------------------- |
@@ -284,9 +290,24 @@ Runtime status and telemetry metrics are unified as `PortProperty` enum keys, re
 | `METRIC_LAST_SIGNAL_LOCK_TIME` | Long | Read-only | Most recent lock acquisition time in ms               |
 | `METRIC_LAST_RESET_TIMESTAMP`  | Long | Read-only | Wall-clock timestamp (ms since epoch) of last reset   |
 
-All `METRIC_*` keys are reset atomically by `ICompositeInputController.resetMetrics()`.
+All `METRIC_*` keys are reset atomically by `ICompositeInputController.resetMetrics()`, which is deprecated with them.
 
 ---
+
+## Metrics
+
+`ICompositeInputPort.getMetrics()` returns the metrics asked for, latched at one instant with a `CLOCK_MONOTONIC_RAW` timestamp, and is callable in any state. Counters count from service initialisation and are never reset, so a session or interval figure is the difference of two snapshots. The rules common to every component are in the [HAL Metrics Pattern](../standards/hal_metrics_pattern.md); what each metric measures, excludes and is used for is in the Doxygen of `Metric.aidl`. The product lists what it supports under `metrics.supported` in the HAL Feature Profile, and `getCapabilities()` reports the same list at run time in `PortCapabilities`.
+
+The signal metrics each count one kind of change of the port's `SignalStatus` while the port is `STARTED`, and `STARTED_DURATION_NS` gives the time they were counted over. `ICompositeInputControllerListener.onSignalStatusChanged()` already reports each change as it happens, so the port raises no metric episodes; the counters say how often each change has happened. Every metric is mandatory.
+
+| Metric | Unit | Kind | Support | Counts |
+|---|---|---|---|---|
+| `SIGNAL_LOCKS` | locks | counter | mandatory | Changes into `STABLE` from any other status: the signal has been locked. |
+| `SIGNAL_DROPS` | drops | counter | mandatory | Changes from `STABLE` to any other status: the lock has been lost. |
+| `UNSUPPORTED_SIGNALS` | changes | counter | mandatory | Changes into `NOT_SUPPORTED`: a signal is present but its type is not supported or its timing is out of range. |
+| `STARTED_DURATION_NS` | nanoseconds | counter | mandatory | Total time the port has been STARTED, including the current session; the denominator for rates. |
+
+The `METRIC_*` properties these metrics replace are deprecated and remain readable.
 
 ## Platform Capabilities (HFP)
 

@@ -41,6 +41,8 @@ Mixer instances are accessed and controlled via `IAudioMixer`, with additional l
 | HAL.AUDIOMIXER.4 | The controller shall support `start`, `stop`, `flush`, and `signalEndOfStream`. | |
 | HAL.AUDIOMIXER.5 | Output port properties shall be readable via `IAudioOutputPort.getProperty()` and writable via `IAudioOutputPortController.setProperty()` (controller acquired via `IAudioOutputPort.open()`). | |
 | HAL.AUDIOMIXER.6 | Null values for `Capabilities.name` or `OutputPortCapabilities.portName` are allowed but discouraged. | For debugging support. |
+| HAL.AUDIOMIXER.7 | Shall serve every metric listed under `metrics.supported` in the HAL Feature Profile through `getMetrics()`, in any state, counting from service initialisation. The list includes every metric marked mandatory. | See [metrics](#metrics). |
+| HAL.AUDIOMIXER.8 | Shall raise `onMetricEpisodeStarted()` when an episode of a supported metric starts and `onMetricEpisodeResolved()` when it ends, for every episode listed under `metrics.supportedEpisodes`, which includes every episode marked mandatory. | See [metrics](#metrics). |
 
 ---
 
@@ -84,6 +86,12 @@ Mixer instances are accessed and controlled via `IAudioMixer`, with additional l
 | State.aidl                    | Lifecycle state machine (READY, STARTED, etc.)         |
 | ConnectionState.aidl          | Physical or logical connection status for output ports |
 | MixingMode.aidl               | Enumerates the mixer operating modes                   |
+| metrics/Metric.aidl | Enum list of the metrics the mixer serves, per input and per output port. |
+| metrics/MetricValue.aidl | Parcelable pairing a `Metric` with its value. |
+| metrics/MetricSnapshot.aidl | Parcelable holding metric values latched at one instant. |
+| metrics/Episode.aidl | Enum list of the episodes the mixer reports, per input and per output port. |
+| metrics/EpisodeStarted.aidl | Parcelable carried by `onMetricEpisodeStarted()`. |
+| metrics/EpisodeResolved.aidl | Parcelable carried by `onMetricEpisodeResolved()`. |
 
 ---
 
@@ -498,6 +506,36 @@ For these constrained arguments, out-of-range values shall raise `EX_ILLEGAL_ARG
 | `onError`             | IAudioCaptureListener    | Capture error notification                          |
 
 ---
+
+## Metrics
+
+The mixer keeps figures in two places, as Android does for its mixer (per track) and its outputs (per output stream). Each **mixer input** has its own figures, read with `IAudioMixer.getMetrics()`: an input underflow is the stream from one application failing to keep up, and names the input. Each **output port** has its own, read with `IAudioOutputPort.getMetrics()`: an output underflow is a dropout the inputs did not cause, counted only while the port is enabled, the mixer is `STARTED` and at least one input is playing.
+
+`getMetrics()` returns the metrics asked for, latched at one instant with a `CLOCK_MONOTONIC_RAW` timestamp, and is callable in any state. A per-input value carries the input's index into `Capabilities.inputs` in `MetricValue.inputIndex`; an output-port value carries `-1`. Counters count from service initialisation and are never reset, so a session or interval figure is the difference of two snapshots. The rules common to every component are in the [HAL Metrics Pattern](../standards/hal_metrics_pattern.md); what each metric measures, excludes and is used for is in the Doxygen of `Metric.aidl`. The product lists what it supports under `metrics.supported` and `metrics.supportedEpisodes` in the HAL Feature Profile, and reports the same lists at run time: the per-input members in `Capabilities` and the output-port members in `OutputPortCapabilities`.
+
+| Metric | Served by | Unit | Kind | Support | Meaning |
+|---|---|---|---|---|---|
+| `UNDERFLOW_EPISODES` | output port | episodes | counter | mandatory | Underflows started at the output port. |
+| `UNDERFLOW_DURATION_NS` | output port | nanoseconds | counter | mandatory | Total time spent in underflow at the output port. |
+| `OVERFLOWS` | output port | overflows | counter | mandatory | Writes refused for lack of buffer space at the output port. |
+| `OVERFLOW_EPISODES` | output port | episodes | counter | mandatory | Overflow episodes started at the output port. |
+| `INPUT_UNDERFLOW_EPISODES` | mixer, per input | episodes | counter | mandatory | Underflows started at a mixer input. |
+| `INPUT_UNDERFLOW_DURATION_NS` | mixer, per input | nanoseconds | counter | mandatory | Total time spent in underflow at a mixer input. |
+| `INPUT_OVERFLOWS` | mixer, per input | overflows | counter | mandatory | Writes refused for lack of buffer space at a mixer input. |
+| `INPUT_OVERFLOW_EPISODES` | mixer, per input | episodes | counter | mandatory | Overflow episodes started at a mixer input. |
+
+Events are episodes only: nothing is raised per occurrence. Input episodes are raised on `IAudioMixerEventListener` and output-port episodes on `IAudioOutputPortListener`, each by `onMetricEpisodeStarted()` once when the episode starts and `onMetricEpisodeResolved()` once when it ends. Both events carry the `Episode`, the `inputIndex` (`-1` for an output port) and `episodeCount`, the number of episodes of that id started so far, so a resolved event pairs with its started event. The resolved event adds `durationNs` and `occurrences`. The mixer carries no presentation time, so the events have no `presentationTimeNs`, and they carry no metric values: a client that wants them calls `getMetrics()`.
+
+| Episode | Raised on | Support | Starts and ends |
+|---|---|---|---|
+| `UNDERFLOW` | output port | mandatory | Starts when the consumer of the output port needs audio and finds none, and ends when audio flows to it again. Each episode adds one to `UNDERFLOW_EPISODES`. |
+| `OVERFLOW` | output port | mandatory | Covers overflows counted by `OVERFLOWS`. Starts at the first overflow when no such episode is open and ends when 1 second has passed without another. |
+| `INPUT_UNDERFLOW` | mixer | mandatory | Starts when the mixer needs audio from a playing input and finds none queued, and ends when audio is queued again. Each episode adds one to `INPUT_UNDERFLOW_EPISODES` for that input. |
+| `INPUT_OVERFLOW` | mixer | mandatory | Covers overflows counted by `INPUT_OVERFLOWS`. Starts at the first overflow when no such episode is open and ends when 1 second has passed without another. |
+
+An input episode still open ends when the input's routing changes and when the mixer is stopped or flushed. An output-port episode still open ends when the port is disabled and when the mixer is stopped or flushed; closing the port's controller alone does not end it. An underflow ends in two more cases: `INPUT_UNDERFLOW` when its source pauses or reaches end of stream, and `UNDERFLOW` when no input is playing. Starvation after playback resumes is a new episode. Each duration metric counts time to the end of its episodes. `IAudioMixer.getMetrics()` returns each `INPUT_*` metric once per mixer input, so a client matches values by `id` and `inputIndex` together.
+
+The `METRIC_*` properties that these metrics replace are deprecated and remain readable.
 
 ## Audio Mixer State Machine / Lifecycle
 

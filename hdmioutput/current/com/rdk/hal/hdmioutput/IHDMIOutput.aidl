@@ -27,6 +27,8 @@ import com.rdk.hal.hdmioutput.Property;
 import com.rdk.hal.hdmioutput.PropertyKVPair;
 import com.rdk.hal.hdmioutput.PropertyValue;
 import com.rdk.hal.hdmioutput.State;
+import com.rdk.hal.hdmioutput.metrics.Metric;
+import com.rdk.hal.hdmioutput.metrics.MetricSnapshot;
 
 /**
  *  @brief     HDMI Output HAL interface.
@@ -175,4 +177,30 @@ interface IHDMIOutput {
      * @see ActiveOutputFormat
      */
     @nullable ActiveOutputFormat getActiveOutputFormat();
+
+    /**
+     * Reads metrics, latched at one instant.
+     *
+     * Does not require the controller and can be called in any state. The
+     * values returned are those of this resource instance since the service
+     * initialised.
+     *
+     * Counters only rise and no call resets them. A figure for a session or an
+     * interval is the difference of two snapshots, and a rate is that
+     * difference divided by the difference of their timestampNs. A counter
+     * lower than in an earlier snapshot means the service restarted; the later
+     * snapshot is then the new baseline.
+     *
+     * @param[in] metrics    The metrics wanted. An empty array asks for every
+     * metric the product supports.
+     *
+     * @returns The latch time and one entry per requested metric that is
+     * supported and has a value. A metric that is not supported, or has no
+     * value at present, is left out; it is not an error.
+     *
+     * @exception binder::Status::Exception::EX_NONE for success.
+     *
+     * @see Metric
+     */
+    MetricSnapshot getMetrics(in Metric[] metrics);
 }

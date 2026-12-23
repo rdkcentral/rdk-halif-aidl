@@ -28,6 +28,15 @@
 hdmiinput:
   interfaceVersion: current  # (optional) Version of the interface definition
 
+  # Metrics this product serves through IHDMIInput.getMetrics(), for every
+  # resource instance; getCapabilities() reports the same list in
+  # Capabilities. Every metric is mandatory, so every product lists them all.
+  metrics:
+    supported:
+      - CONNECTS  # mandatory
+      - DISCONNECTS  # mandatory
+      - UNSTABLE_SIGNALS  # mandatory
+
   ports:
     - id: 0  # IHDMIInput.Id
       supportedVersions:     # Capabilities.supportedVersions[]

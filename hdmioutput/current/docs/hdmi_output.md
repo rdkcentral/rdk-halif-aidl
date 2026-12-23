@@ -50,6 +50,7 @@ The `HDMIOutput` HAL provides control over:
 | **HAL.HDMIOutput.8** | HDCP authentication shall initiate automatically immediately after device connection following `open()`. | Negotiate highest supported version (2.x over 1.x) |
 | **HAL.HDMIOutput.9** | HDCP Key Revocation List (KRL) management is the vendor layer responsibility, updated only via firmware update. | |
 | **HAL.HDMIOutput.10** | The HAL shall provide EDID data to RDK Middleware for parsing.           | Includes aspect ratio, dimensions, HDR support, pixel formats, HDMI version |
+| **HAL.HDMIOutput.11** | Shall serve every metric listed under `metrics.supported` in the HAL Feature Profile through `getMetrics()`, in any state, counting from service initialisation. Every metric is mandatory. | See [metrics](#metrics). |
 
 ---
 
@@ -69,6 +70,9 @@ The `HDMIOutput` HAL provides control over:
 | `SPDSource.aidl`                       | Enum for identifying SPD signal types                                |
 | `VIC.aidl`                             | Enum for HDMI Video ID Codes                                         |
 | `Property.aidl`, `PropertyKVPair.aidl` | General key-value properties and HDMI metadata support               |
+| `metrics/Metric.aidl` | Enum list of the metrics the HDMI output port serves. |
+| `metrics/MetricValue.aidl` | Parcelable pairing a `Metric` with its value. |
+| `metrics/MetricSnapshot.aidl` | Parcelable holding metric values latched at one instant. |
 
 ---
 
@@ -133,6 +137,21 @@ flowchart TD
 | EDID Change | `onEDID()`                       | Indicates that sink EDID has changed                 |
 | HDCP        | `onHDCPStatusChanged()`          | HDCP authentication state updates                    |
 | Active format | `onActiveOutputFormatChanged()` | The signal on the wire changed; delivered whole     |
+
+---
+
+## Metrics
+
+`IHDMIOutput.getMetrics()` returns the metrics asked for, latched at one instant with a `CLOCK_MONOTONIC_RAW` timestamp, and is callable in any state. Counters count from service initialisation and are never reset, so a session or interval figure is the difference of two snapshots. The rules common to every component are in the [HAL Metrics Pattern](../standards/hal_metrics_pattern.md); what each metric measures, excludes and is used for is in the Doxygen of `Metric.aidl`. Every metric is mandatory. The product lists them under `metrics.supported` in the HAL Feature Profile, and `getCapabilities()` reports the same list at run time in `Capabilities`.
+
+| Metric | Unit | Kind | Support | Meaning |
+|---|---|---|---|---|
+| `CONNECTS` | connections | counter | mandatory | Sinks connected, as reported by `onHotPlugDetectStateChanged(true)` while the port is open. |
+| `DISCONNECTS` | disconnections | counter | mandatory | Sinks disconnected, as reported by `onHotPlugDetectStateChanged(false)` while the port is open. |
+| `HDCP_AUTHENTICATIONS` | authentications | counter | mandatory | Changes of `HDCPStatus` to `AUTHENTICATED`. |
+| `HDCP_AUTHENTICATION_FAILURES` | failures | counter | mandatory | Changes of `HDCPStatus` to `AUTHENTICATION_FAILURE`, counted once when every automatic retry has failed. |
+
+The metrics are counts only and the port raises no metric episodes: `IHDMIOutputControllerListener` already reports each change as it happens. The `METRIC_xxx` property was a placeholder that never defined a metric; it is deprecated with no replacement.
 
 ---
 

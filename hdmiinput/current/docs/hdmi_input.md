@@ -50,6 +50,7 @@ The `IHDMIInputManager` provides discovery of port IDs and exposes global `Platf
 | **HAL.HDMIINPUT.3** | Must enforce SVP when HDCP 2.2 is engaged                 | Secure Video Path required            |
 | **HAL.HDMIINPUT.4** | CEC remains active even in CLOSED state                   | Required for hotplug detection        |
 | **HAL.HDMIINPUT.5** | HPD is unasserted until `STARTED` state                   | Avoid false negotiation before config |
+| **HAL.HDMIINPUT.6** | Shall serve every metric listed under `metrics.supported` in the HAL Feature Profile through `getMetrics()`, in any state, counting from service initialisation. The list includes every metric marked mandatory. | See [metrics](#metrics). |
 
 ---
 
@@ -69,6 +70,9 @@ The `IHDMIInputManager` provides discovery of port IDs and exposes global `Platf
 | `HDMIVersion.aidl`, `VIC.aidl`, `HDCPProtocolVersion.aidl`, `HDCPStatus.aidl`, `FreeSync.aidl` | Enums and constants used throughout              |
 | `State.aidl`                                                                                   | State machine for HDMI input lifecycle           |
 | `SignalState.aidl`                                                                             | HDMI signal state enum                           |
+| `metrics/Metric.aidl` | Enum list of the metrics the HDMI input port serves. |
+| `metrics/MetricValue.aidl` | Parcelable pairing a `Metric` with its value. |
+| `metrics/MetricSnapshot.aidl` | Parcelable holding metric values latched at one instant. |
 
 ---
 
@@ -180,6 +184,20 @@ sequenceDiagram
 | `onEDIDChange(edid)`               | EDID changed via setEDID()                                         |
 
 ---
+
+## Metrics
+
+`IHDMIInput.getMetrics()` returns the metrics asked for, latched at one instant with a `CLOCK_MONOTONIC_RAW` timestamp, and is callable in any state. Counters count from service initialisation and are never reset, so a session or interval figure is the difference of two snapshots. The rules common to every component are in the [HAL Metrics Pattern](../standards/hal_metrics_pattern.md); what each metric measures, excludes and is used for is in the Doxygen of `Metric.aidl`. Every metric is mandatory. The product lists them under `metrics.supported` in the HAL Feature Profile, and `getCapabilities()` reports the same list at run time in `Capabilities`.
+
+| Metric | Unit | Kind | Support | Meaning |
+|---|---|---|---|---|
+| `CONNECTS` | connections | counter | mandatory | Source devices connected, as reported by `onConnectionStateChanged(true)` while the port is open. |
+| `DISCONNECTS` | disconnections | counter | mandatory | Source devices disconnected, as reported by `onConnectionStateChanged(false)` while the port is open. |
+| `UNSTABLE_SIGNALS` | entries | counter | mandatory | Entries into `SignalState::UNSTABLE` while STARTED, leaving out the start-up before the first lock. |
+
+The metrics are counts only and the port raises no metric episodes: `IHDMIInputControllerListener` already reports each change as it happens.
+
+The `METRIC_PACKET_ERRORS` property is deprecated with no typed replacement and remains readable: no requirement asks for packet error counts, and Android's HDMI input HAL has none.
 
 ## State Machine / Lifecycle
 
