@@ -101,11 +101,12 @@ for line in lines:
         continue
     where = rest.split("  ")[0]
     kind, name = where.split()
+    added_kind = "union_arm_added" if kind == "union" else change.replace("reordered", "added")
     before = {aidl_surface._member_name(kind, m) for m in old[name]["members"]}
     for member in new[name]["members"]:
         if member.startswith("const "):  # always listed, as const_added
             continue
-        added = f"  {change.replace('reordered', 'added')}  {where}  {member}"
+        added = f"  {added_kind}  {where}  {member}"
         if aidl_surface._member_name(kind, member) not in before and added not in lines:
             print(added)
 EOF
