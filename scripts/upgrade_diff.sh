@@ -128,7 +128,13 @@ rc=0
     > "${OUT}/contract.diff" || rc=$?
 [[ "${rc}" -le 1 ]] || die "git diff failed."
 
-profile_row="" profile_step=""
+header_row="" profile_row="" profile_step=""
+headers="$(find "${COMPONENT}/${NEW}" -maxdepth 1 -name '*.h' -printf '%f\n' | sort | paste -sd ' ')"
+if [[ -n "${headers}" ]]; then
+    header_row="
+   - every changed declaration in the hand-written headers (${headers// /, }),
+     linkage included: interface-changes.txt does not cover them"
+fi
 # Some components keep their profiles beside the AIDL, one for each interface.
 profiles="$(find "${COMPONENT}/${NEW}" -name 'hfp-*.yaml' -printf '%f\n' | sort | paste -sd ' ')"
 if [[ -n "${profiles}" ]]; then
@@ -147,7 +153,7 @@ Upgrade my HAL service from ${COMPONENT} ${OLD} to ${COMPONENT} ${NEW}.
 - New contract: ${REPO_ROOT}/${COMPONENT}/${NEW}
 
 1. Before changing any code, give me a table with a row for each of these:
-   - every line of interface-changes.txt
+   - every line of interface-changes.txt${header_row}
    - every behaviour change in the comments and documentation in contract.diff
    - every changed import in interface.yaml: my service must build against the
      new versions of those interfaces too${profile_row}

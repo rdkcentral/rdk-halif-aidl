@@ -82,6 +82,7 @@ class UpgradeDiff(unittest.TestCase):
         diff = (out / "contract.diff").read_text()
         self.assertIn("avbufferhelper.h", diff)
         self.assertIn("releaseAVBufferHelperInstance", diff)
+        self.assertIn("avbufferhelper.h", (out / "prompt.md").read_text())
 
     def test_rejects_bad_arguments(self):
         for args, message in (
