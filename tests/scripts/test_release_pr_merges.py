@@ -22,6 +22,8 @@ class ReleasePrMerges(unittest.TestCase):
             "Merge pull request #910 from rdkcentral/feature/869-common-removal",
             "Merge #1010: Sort IAudioSinkController imports (#1007)",
             "Fix #954: Script needs only Python and git",
+            "Merge branch 'maintenance' into develop",
+            "Merge branch 'main-feature' into develop",
         ):
             with self.subTest(subject=subject):
                 self.assertFalse(is_back_merge(subject))

@@ -9,7 +9,7 @@ This codebase defines **RDK Hardware Abstraction Layer interfaces using Android 
 - Use `@return` in Doxygen comments (always use `@returns`)
 - Introduce custom logging frameworks (only use syslog-ng macros)
 - Edit a released version (`<module>/<version>/`), or a component's `version:` in `metadata.yaml`
-- Commit generated C++ from `current/include/` or `current/src/`
+- Commit generated C++ from `current/include/` or `current/src/` (`halcompat/current/include/halcompat.h` is written by hand and is committed)
 - Omit `@VintfStability` annotation on AIDL interfaces
 - Use development scripts (`build_binder.sh`, `build_interfaces.sh`) in production/Yocto builds
 - Use British English alternatives to UK English spelling in documentation
@@ -19,20 +19,20 @@ This codebase defines **RDK Hardware Abstraction Layer interfaces using Android 
 **ALWAYS:**
 - Annotate all AIDL interfaces with `@VintfStability`
 - Use UK English spelling in comments and documentation
-- Validate and build before committing AIDL changes (`xts halif interface validate <module>`, `xts halif build interfaces <module>`)
+- Validate and build before committing AIDL changes (`./scripts/validate_aidl.sh <module>`, `./build_modules.sh <module>`)
 - Give every PR exactly one change class label; a breaking change is `Major Change`
 - Include `serviceName` constant in main AIDL interfaces
 - Use lowercase with dots for service names (`"boot"`, `"sensor.motion"`)
 
 ## Commands and Skill
 
-Use the `xts halif` commands. `skills/halif/SKILL.md` says how to change an interface, add a component and build; read it before doing any of these. `COMMANDS.md` lists every command with the script it runs.
+`skills/halif/SKILL.md` says how to change an interface, add a component and build; read it before doing any of these. `COMMANDS.md` lists every script with the `xts halif` command that runs it; either way is fine.
 
 ```bash
-xts alias add ./halif.xts --name halif     # register the commands, once
-xts halif setup binder                     # build the Binder SDK, once per checkout
-xts halif interface validate bootreason    # check the AIDL in seconds
-xts halif build interfaces bootreason      # generate the C++ and build
+# Script                                  # xts command
+./scripts/setup.sh                        # xts halif setup (once per checkout)
+./scripts/validate_aidl.sh bootreason     # xts halif interface validate bootreason
+./build_modules.sh bootreason             # xts halif build modules bootreason
 ```
 
 ## Project Overview
@@ -342,7 +342,7 @@ State getState();
 2. **Design AIDL**: Start with main interface, add supporting types
 3. **Add @VintfStability**: Ensure all interfaces have `@VintfStability` annotation
 4. **Update HFP**: Define static capabilities in `hfp-{module}.yaml` (this is the max capabilities of the module from the API definition, and will be tailored per platform later)
-5. **Build**: `xts halif build interfaces <module>`
+5. **Build**: `./build_modules.sh <module>`
 6. **Document**: Follow established documentation patterns in each component's `current/docs/`
 7. **Add Logging**: Use syslog-ng macros for all logging
 
@@ -426,7 +426,7 @@ if (halcompat::atLeast(bootService, 0, 3, 0)) {  // release 0.3.0.0 added it
 
 | Error | Cause | Solution |
 |-------|-------|----------|
-| `aidl compiler not found` or `AIDL toolchain not found` | Binder SDK not built | `xts halif setup binder` |
+| `aidl compiler not found` or `AIDL toolchain not found` | Binder SDK not built | `./scripts/setup.sh` |
 | `Package path mismatch` | AIDL package doesn't match directory | Ensure `package com.rdk.hal.X` matches `com/rdk/hal/X/` path |
 | `serviceName not found` | Missing service name constant | Add `const @utf8InCpp String serviceName = "module"` to main interface |
 | `@VintfStability missing` | Annotation missing | Add `@VintfStability` above interface declaration |

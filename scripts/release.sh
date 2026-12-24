@@ -2054,7 +2054,7 @@ gh_cache_load
 # "Merge tag '0.21.0' into develop", "Merge branch 'release/0.22.0' into
 # develop" or "Merge branch 'main' into develop".
 is_release_back_merge() {
-    [[ "$1" =~ ^Merge\ (tag\ |branch\ \'(main|release/)) ]]
+    [[ "$1" =~ ^Merge\ (tag\ |branch\ \'(main\'|release/)) ]]
 }
 
 get_pr_for_commit() {

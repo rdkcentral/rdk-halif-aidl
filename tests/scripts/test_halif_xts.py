@@ -14,13 +14,18 @@ RETIRED = ("git add stable/", "stable/generated", "stable/aidl", "./freeze_inter
 
 
 def commands():
-    """Map "group command" to its entry in halif.xts."""
-    groups = yaml.safe_load((REPO / "halif.xts").read_text())
-    return {
-        f"{group} {name}": entry
-        for group, body in groups.items() if isinstance(body, dict)
-        for name, entry in body.items() if isinstance(entry, dict)
-    }
+    """Map "command" or "group command" to its entry in halif.xts."""
+    found = {}
+    for name, body in yaml.safe_load((REPO / "halif.xts").read_text()).items():
+        if not isinstance(body, dict):
+            continue
+        if "command" in body:
+            found[name] = body
+            continue
+        for command, entry in body.items():
+            if isinstance(entry, dict):
+                found[f"{name} {command}"] = entry
+    return found
 
 
 class HalifXts(unittest.TestCase):
@@ -30,6 +35,7 @@ class HalifXts(unittest.TestCase):
             with self.subTest(command=name):
                 self.assertTrue(entry["description"])
                 script = entry["command"].split(' && ')[-1].split()[0]
+                script = script.strip('"').replace("$root/", "")
                 if script == "python3":
                     self.assertIn("-s tests/scripts", entry["command"])
                     continue
@@ -39,7 +45,7 @@ class HalifXts(unittest.TestCase):
 
     def test_command_names_are_unique(self):
         # xts 2.0.0 runs the first command with a given name, whatever its group.
-        names = [name.split()[1] for name in commands()]
+        names = [name.split()[-1] for name in commands()]
         self.assertEqual(sorted(set(names)), sorted(names))
 
     def test_options_are_passed_unquoted(self):
@@ -58,7 +64,7 @@ class HalifXts(unittest.TestCase):
             for group, name in re.findall(r"xts halif ([a-z]+)(?: ([a-z]+))?", text):
                 with self.subTest(document=document, command=f"{group} {name}"):
                     self.assertIn(group, groups)
-                    if name:
+                    if name and group not in known:
                         self.assertIn(f"{group} {name}", known)
 
     def test_command_reference_is_complete(self):

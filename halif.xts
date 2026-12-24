@@ -16,19 +16,17 @@
 # limitations under the License.
 
 # xts commands for this repository, used as "xts halif ...". Register once:
-#   xts alias add ./halif.xts --name halif
+#   xts alias add halif.xts
 # Each command runs a script of the checkout you are in, passes your options to
 # it, and works from any folder of that checkout. Give every command a name no
-# other group uses: xts 2.0.0 runs the first command with that name.
+# other group uses: xts 2.0.0 runs the first command with that name. It also
+# splits an option that contains spaces, so run the script itself for those.
 schema: xts/1
 brief: "RDK HAL AIDL interfaces: set up, build, validate, test, document and release"
 
 setup:
-  description: "Prepare a checkout for development"
-  binder:
-    description: "Build the Binder SDK and AIDL compiler into out/. Run once, before anything else"
-    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./build_binder.sh $@
-    params: {passthrough: true}
+  description: "Get a checkout ready: check the tools and build the Binder SDK. Run once, before anything else"
+  command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./scripts/setup.sh
 
 build:
   description: "Build the interface libraries for this machine. Set CC and CXX to choose the compiler"
@@ -56,7 +54,7 @@ interface:
     params: {passthrough: true}
   format:
     description: "Format a component's AIDL files in place. --all for every component"
-    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./scripts/format_aidl.sh $@
+    command: root=$(git rev-parse --show-toplevel) && "$root/scripts/format_aidl.sh" $@
     params: {passthrough: true}
 
 test:
@@ -82,10 +80,11 @@ docs:
     params: {passthrough: true}
 
 release:
-  description: "Release components. Follow docs/governance/release-runbook.md"
+  description: "See what the next release would contain. To release, follow docs/governance/release-runbook.md"
   plan:
     description: "Show the next version and the bump of each staged component. Changes nothing"
-    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./release.sh plan
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./release.sh plan $@
+    params: {passthrough: true}
   check:
     description: "Show the changes found in every component, or in one. Changes nothing"
     command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./release.sh check $@
@@ -93,10 +92,6 @@ release:
   audit:
     description: "Check each component's declared change class against its AIDL. Changes nothing"
     command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./release.sh --audit $@
-    params: {passthrough: true}
-  run:
-    description: "WRITES RELEASE FILES, and with --commit or --complete PUSHES AND PUBLISHES. Release managers only"
-    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./release.sh $@
     params: {passthrough: true}
 
 pr:

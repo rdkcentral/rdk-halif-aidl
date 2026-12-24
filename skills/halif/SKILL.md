@@ -5,12 +5,12 @@ description: Use when working in rdk-halif-aidl - changing an interface, adding 
 
 # Working with the RDK HAL AIDL interfaces
 
-Run everything through `xts halif`. `xts halif --help` lists the commands, and `xts halif <group> --help` describes each one. Commands act on the checkout you are in.
+The `xts halif` commands run the repository's scripts, and act on the checkout you are in. `xts halif --help` lists them. Without xts, run the script itself: `COMMANDS.md` gives the script behind each command.
 
 ```bash
 uv tool install git+https://github.com/rdkcentral/xts_core.git@2.0.0
-xts alias add ./halif.xts --name halif    # from the root of the checkout, once
-xts halif setup binder                    # builds the Binder SDK, once per checkout
+xts alias add halif.xts         # from the root of the checkout, once
+xts halif setup                 # checks the tools and builds the Binder SDK, once per checkout
 ```
 
 After `halif.xts` changes, run `xts alias refresh halif`.
@@ -20,7 +20,7 @@ After `halif.xts` changes, run `xts alias refresh halif`.
 - `<component>/current/` is the interface in development. Edit here.
 - `<component>/<version>/` is a released version. Never edit it.
 - `<component>/metadata.yaml` describes the component. Never edit `version:`; the release sets it.
-- `current/include/` and `current/src/` are generated and ignored by git. Never commit them.
+- `current/include/` and `current/src/` are generated and ignored by git. Never commit them. The one exception is `halcompat/current/include/halcompat.h`, which is written by hand: edit and commit it.
 
 ## Change an interface
 
@@ -76,13 +76,13 @@ The `xts halif` build commands are for a development machine. Yocto and other cr
 
 Only release managers release, following `docs/governance/release-runbook.md`. `xts halif release plan`, `xts halif release check` and `xts halif release audit` change nothing and are safe to run.
 
-Never run `xts halif release run`, or the `xts halif pr` commands marked CHANGES GITHUB, unless you are asked to.
+Never run `./release.sh stage`, `--apply` or `--complete`, or the `xts halif pr` commands marked CHANGES GITHUB, unless you are asked to.
 
 ## If something fails
 
 | Message | Do this |
 | --- | --- |
-| `aidl compiler not found`, `AIDL toolchain not found` | `xts halif setup binder` |
+| `aidl compiler not found`, `AIDL toolchain not found` | `xts halif setup` |
 | A build refuses to run in a cross environment | Open a shell without the Yocto SDK environment |
 | `line length`, `formatting` | `xts halif interface format <component>`, then wrap any long line by hand |
 | `documentation: incomplete` | Add the comment it names |

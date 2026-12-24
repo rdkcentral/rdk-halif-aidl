@@ -76,24 +76,33 @@ A **release** is a plain copy of `current/` into a `<version>/` directory
 **Purpose**: modify AIDL interfaces, regenerate C++, build the libraries.
 
 ```bash
-# 1. Register the commands, and build the Binder SDK (once)
-uv tool install git+https://github.com/rdkcentral/xts_core.git@2.0.0
-xts alias add ./halif.xts --name halif
-xts halif setup binder
+# 1. Check the tools and build the Binder SDK (once)
+./scripts/setup.sh
 
 # 2. Edit AIDL in a component's current/ directory
 vim bootreason/current/com/rdk/hal/bootreason/IBootReason.aidl
 
-# 3. Check it, then build it
-xts halif interface validate bootreason
-xts halif build interfaces bootreason      # or all, for every component
+# 3. Check it, then build it: regenerates the C++ and compiles the library
+./scripts/validate_aidl.sh bootreason
+./build_modules.sh bootreason          # one component
+./build_modules.sh all                 # every component
 
 # 4. Commit the AIDL, documentation and feature profile
 git add bootreason/current/
 git commit
 ```
 
-[COMMANDS.md](COMMANDS.md) lists every command and the script it runs.
+The same steps are available as [xts](https://github.com/rdkcentral/xts_core)
+commands, which run these scripts:
+
+```bash
+xts alias add halif.xts     # register the commands (once)
+xts halif setup
+xts halif interface validate bootreason
+xts halif build modules bootreason
+```
+
+[COMMANDS.md](COMMANDS.md) lists each script with its xts command.
 
 The generated C++ in `current/{include,src}/` is ignored by git. A release commits
 it with each `<version>/`, so a production build needs no Python or AIDL
@@ -168,6 +177,7 @@ build with CMake directly — see [Consuming the interfaces](#consuming-the-inte
 
 | Script | Role |
 | ------ | ---- |
+| `scripts/setup.sh` | Get a checkout ready: check the tools, then run `build_binder.sh`. |
 | `build_binder.sh` | **Stage 1** — clone, build and install the Binder SDK into `out/target/`. |
 | `build_modules.sh` | **Stage 3** — compile the HAL libraries (`.so`) from each component's generated C++. The build regenerates the sources whenever an AIDL file changes. `build_modules.sh manifest` builds the set in `versions_released.yaml` (or the file passed with `--file`). |
 | `build_interfaces.sh` | **Admin / orchestration** — stages the Binder SDK then delegates the build to `build_modules.sh`; also test/clean helpers. |
