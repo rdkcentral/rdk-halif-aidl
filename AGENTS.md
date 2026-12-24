@@ -33,8 +33,8 @@ This codebase defines **RDK Hardware Abstraction Layer interfaces using Android 
 ./scripts/setup.sh                      # Check the tools and build the Binder SDK (one-time)
 
 # Development workflow (interface authors)
-./scripts/format_aidl.sh bootreason     # Format the AIDL
-./scripts/validate_aidl.sh bootreason   # Check the AIDL in seconds
+./scripts/format_aidl.sh bootreason     # After changing AIDL: format it
+./scripts/validate_aidl.sh bootreason   # After changing AIDL: check it, in seconds
 ./build_interfaces.sh bootreason        # Generate the C++ and build a specific module
 ./build_interfaces.sh all               # Build all modules
 ./build_interfaces.sh clean             # Clean build outputs
@@ -45,8 +45,9 @@ cmake --build build
 cmake --install build
 
 # Validation & testing
-python3 -m unittest discover -s tests/scripts   # Test the scripts
-./tests/test.sh --list                          # List the build system tests
+./build_interfaces.sh test              # Quick validation test: the scripts
+./build_interfaces.sh test-validation   # Test compatibility checks
+./build_interfaces.sh test-all          # Test the whole build system
 ```
 
 ## Project Overview
@@ -172,14 +173,18 @@ Each `hfp-{module}.yaml` declares static capabilities:
 # 2. Modify AIDL interfaces in {module}/current/
 vim bootreason/current/com/rdk/hal/bootreason/IBootReason.aidl
 
-# 3. Validate and build (generates C++, compiles)
+# 3. Check the AIDL you changed
 ./scripts/validate_aidl.sh bootreason
+
+# 4. Build (generates C++, compiles)
 ./build_interfaces.sh bootreason
 
-# 4. Commit the AIDL, documentation and feature profile
+# 5. Commit the AIDL, documentation and feature profile
 git add bootreason/current/
 git commit
 ```
+
+`validate_aidl.sh` is needed only when you change AIDL. The build does not run it; CI does, on every PR that changes AIDL.
 
 **What `build_interfaces.sh` does:**
 1. Stages the Binder SDK in `out/target/`
@@ -192,6 +197,7 @@ git commit
 ./build_interfaces.sh bootreason                # Build specific module
 ./build_modules.sh bootreason --version 0.2.0.0 # Build a released version
 ./build_interfaces.sh clean                     # Remove out/ directory
+./build_interfaces.sh test                      # Quick validation test
 ```
 
 ### Production Workflow (Yocto/BitBake)
@@ -504,6 +510,17 @@ if (halcompat::atLeast(bootService, 0, 3, 0)) {  // release 0.3.0.0 added it
 - **Versioning Guide**: [docs/standards/versioning-guide.md](docs/standards/versioning-guide.md) - Complete versioning strategy and workflow
 - **Client Patterns**: [docs/standards/client-patterns.md](docs/standards/client-patterns.md) - Version discovery and graceful degradation patterns
 - **Examples**: [examples/aidl_versioning/](examples/aidl_versioning/) - Working multi-version examples
+
+### Testing Versioning
+
+```bash
+# Test validation logic
+./build_interfaces.sh test-validation
+
+# Tests verify, for example:
+# ✅ Adding a field or method is a Minor Change
+# ✅ Changing a method signature is a Major Change
+```
 
 ## Workflow Decision Tree
 

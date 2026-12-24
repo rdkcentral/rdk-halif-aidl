@@ -36,9 +36,6 @@ class HalifXts(unittest.TestCase):
                 self.assertTrue(entry["description"])
                 script = entry["command"].split(' && ')[-1].split()[0]
                 script = script.strip('"').replace("$root/", "")
-                if script == "python3":
-                    self.assertIn("-s tests/scripts", entry["command"])
-                    continue
                 path = REPO / script
                 self.assertTrue(path.is_file(), f"{script} does not exist")
                 self.assertTrue(path.stat().st_mode & 0o100, f"{script} is not executable")

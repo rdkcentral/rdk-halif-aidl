@@ -104,8 +104,9 @@ Commands:
   cleanstable     Remove a legacy stable/ directory if one is present
   cleanall        Remove out/, stable/, and build-tools/ directories
 
-  (The stable/-based test* subcommands were retired with the module-local
-   restructure (#493); build verification lives under tests/.)
+  test            Test the scripts (tests/scripts/). Option: -k <name>
+  test-validation Test the compatibility checks only
+  test-all        Test the whole build system (tests/test.sh). Option: --list
 
 Options:
   --version <ver>    Version to build (default: current)
@@ -248,15 +249,17 @@ case "${1:-}" in
         echo "✅ Removed out/, stable/, and build-tools/ directories"
         exit 0
         ;;
-    test|test-all|test-validation|test-cmake)
-        # The stable/-based test subcommands were retired with the
-        # module-local restructure (#493) - they exercised the central
-        # stable/generated tree that no longer exists. Module-local build
-        # verification is moving to the tests/ smoke harness.
-        echo "ℹ️  '$1' was retired with the module-local restructure (#493)."
-        echo "    Build verification now lives under tests/ (smoke harness)."
-        echo "    Quick check: ./build_modules.sh all"
-        exit 0
+    test)
+        shift
+        exec python3 -m unittest discover -s tests/scripts "$@"
+        ;;
+    test-validation)
+        shift
+        exec python3 -m unittest discover -s tests/scripts -p 'test_aidl_compat.py' "$@"
+        ;;
+    test-all)
+        shift
+        exec ./tests/test.sh "$@"
         ;;
 esac
 

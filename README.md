@@ -82,12 +82,14 @@ A **release** is a plain copy of `current/` into a `<version>/` directory
 # 2. Edit AIDL in a component's current/ directory
 vim bootreason/current/com/rdk/hal/bootreason/IBootReason.aidl
 
-# 3. Check it, then build it: regenerates the C++ and compiles the library
+# 3. Check the AIDL you changed
 ./scripts/validate_aidl.sh bootreason
+
+# 4. Build: regenerates the C++ and compiles the library
 ./build_modules.sh bootreason          # one component
 ./build_modules.sh all                 # every component
 
-# 4. Commit the AIDL, documentation and feature profile
+# 5. Commit the AIDL, documentation and feature profile
 git add bootreason/current/
 git commit
 ```

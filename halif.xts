@@ -65,7 +65,7 @@ test:
     params: {passthrough: true}
   scripts:
     description: "Test the scripts in scripts/. Option: -k <name> to run some of them"
-    command: root=$(git rev-parse --show-toplevel) && cd "$root" && python3 -m unittest discover -s tests/scripts $@
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./build_interfaces.sh test $@
     params: {passthrough: true}
 
 docs:

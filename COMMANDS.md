@@ -93,10 +93,10 @@ C++. Release managers follow the
 | `./build_modules.sh` | Build libraries with more control | `./build_modules.sh all --jobs 8` | `xts halif build modules` |
 | `./build_modules.sh manifest` | Build the released version of every component | `./build_modules.sh manifest` | `xts halif build released` |
 | `./build_interfaces.sh clean` | Delete `out/`, including the Binder SDK | `./build_interfaces.sh clean` | `xts halif build clean` |
-| `./scripts/validate_aidl.sh` | Check AIDL in seconds | `./scripts/validate_aidl.sh bootreason` | `xts halif interface validate` |
+| `./scripts/validate_aidl.sh` | Check AIDL you have changed, in seconds | `./scripts/validate_aidl.sh bootreason` | `xts halif interface validate` |
 | `./scripts/format_aidl.sh` | Format AIDL files | `./scripts/format_aidl.sh bootreason` | `xts halif interface format` |
+| `./build_interfaces.sh test` | Test the scripts | `./build_interfaces.sh test` | `xts halif test scripts` |
 | `./tests/test.sh` | Test the build system | `./tests/test.sh --list` | `xts halif test system` |
-| `python3 -m unittest discover -s tests/scripts` | Test the scripts | | `xts halif test scripts` |
 | `./docs/build_docs.sh build` | Build the documentation site | | `xts halif docs build` |
 | `./docs/build_docs.sh serve` | Serve the documentation on this machine | | `xts halif docs serve` |
 | `./release.sh plan` | Show the next version of each staged component | | `xts halif release plan` |
@@ -121,7 +121,7 @@ For maintainers. These change GitHub or `metadata.yaml`:
 # 1. Edit source files
 vim bootreason/current/com/rdk/hal/bootreason/IBootReason.aidl
 
-# 2. Format and check
+# 2. Format and check the AIDL you changed (the build does not do this)
 ./scripts/format_aidl.sh bootreason      # xts halif interface format bootreason
 ./scripts/validate_aidl.sh bootreason    # xts halif interface validate bootreason
 
