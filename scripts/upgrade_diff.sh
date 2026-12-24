@@ -128,6 +128,14 @@ rc=0
     > "${OUT}/contract.diff" || rc=$?
 [[ "${rc}" -le 1 ]] || die "git diff failed."
 
+profile_row="" profile_step=""
+if [[ -f "${COMPONENT}/${NEW}/hfp-${COMPONENT}.yaml" ]]; then
+    profile_row="
+   - every change to the feature profile (hfp-${COMPONENT}.yaml)"
+    profile_step=" Update my platform's feature
+   profile, and make getCapabilities() return the same values."
+fi
+
 cat > "${OUT}/prompt.md" <<EOF
 Upgrade my HAL service from ${COMPONENT} ${OLD} to ${COMPONENT} ${NEW}.
 
@@ -136,14 +144,18 @@ Upgrade my HAL service from ${COMPONENT} ${OLD} to ${COMPONENT} ${NEW}.
 - Full contract diff: ${REPO_ROOT}/${OUT}/contract.diff
 - New contract: ${REPO_ROOT}/${COMPONENT}/${NEW}
 
-1. Before changing any code, give me a table with a row for every line of
-   interface-changes.txt, and for every behaviour change in contract.diff. In
-   each row, name the file and function in my code it affects and the change
+1. Before changing any code, give me a table with a row for each of these:
+   - every line of interface-changes.txt
+   - every behaviour change in the comments and documentation in contract.diff
+   - every changed import in interface.yaml: my service must build against the
+     new versions of those interfaces too${profile_row}
+   In each row, name the file and function in my code it affects and the change
    needed, or say why none is needed.
 2. List anything that needs a decision from me or information about the
    hardware. Don't guess hardware behaviour or return placeholder values.
-3. When I have agreed the table, make the changes, build against ${NEW} and
-   report the result for each row. Change nothing else.
+3. When I have agreed the table, make the changes.${profile_step}
+   Set every new field explicitly: a field left at its default still compiles.
+4. Build against ${NEW} and report the result for each row. Change nothing else.
 EOF
 
 echo "${COMPONENT} ${OLD} -> ${NEW}"

@@ -35,6 +35,8 @@ class UpgradeDiff(unittest.TestCase):
         # common has released versions but no metadata.yaml.
         out, _ = self.compare("common", "0.1.0.0", "0.3.0.0")
         self.assertTrue((out / "contract.diff").read_text())
+        # It has no feature profile either, so the prompt does not ask for one.
+        self.assertNotIn("feature profile", (out / "prompt.md").read_text())
 
     def test_writes_the_three_files(self):
         out, stdout = self.compare("audiomixer", "0.2.0.0", "0.3.0.0")
@@ -47,6 +49,8 @@ class UpgradeDiff(unittest.TestCase):
         prompt = (out / "prompt.md").read_text()
         self.assertIn("from audiomixer 0.2.0.0 to audiomixer 0.3.0.0", prompt)
         self.assertIn(str(out / "interface-changes.txt"), prompt)
+        self.assertIn("interface.yaml", prompt)
+        self.assertIn("hfp-audiomixer.yaml", prompt)
 
     def test_lists_methods_added_beside_a_reorder(self):
         out, _ = self.compare("audiomixer", "0.2.0.0", "0.3.0.0")

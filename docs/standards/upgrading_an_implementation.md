@@ -13,6 +13,12 @@ straight to the target, without stepping through the versions in between.
 ./scripts/upgrade_diff.sh audiomixer 0.3.0.0 0.4.1.0    # compare two of them
 ```
 
+or, with xts (`xts alias add halif.xts` registers the commands):
+
+```bash
+xts halif interface upgrade audiomixer 0.3.0.0 0.4.1.0
+```
+
 It prints the interface changes and writes three files to
 `out/upgrade/audiomixer-0.3.0.0-to-0.4.1.0/`:
 

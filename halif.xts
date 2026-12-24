@@ -22,7 +22,7 @@
 # other group uses: xts 2.0.0 runs the first command with that name. It also
 # splits an option that contains spaces, so run the script itself for those.
 schema: xts/1
-brief: "RDK HAL AIDL interfaces: set up, build, validate, test, document and release"
+brief: "RDK HAL AIDL interfaces: set up, build, validate, compare versions, test, document and release"
 
 setup:
   description: "Get a checkout ready: check the tools and build the Binder SDK. Run once, before anything else"
@@ -55,6 +55,10 @@ interface:
   format:
     description: "Format a component's AIDL files in place. --all for every component"
     command: root=$(git rev-parse --show-toplevel) && "$root/scripts/format_aidl.sh" $@
+    params: {passthrough: true}
+  upgrade:
+    description: "Show what changed between two released versions. Example: upgrade audiomixer 0.3.0.0 0.4.1.0"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./scripts/upgrade_diff.sh $@
     params: {passthrough: true}
 
 test:
