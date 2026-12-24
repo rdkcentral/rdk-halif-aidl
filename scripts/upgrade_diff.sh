@@ -31,7 +31,7 @@ die() {
 versions() {
     local dir
     for dir in "$1"/[0-9]*/; do
-        [[ -d "${dir}" ]] && basename "${dir}"
+        if [[ -f "${dir}interface.yaml" ]]; then basename "${dir}"; fi
     done | sort -V
 }
 
@@ -41,7 +41,8 @@ case "${1:-}" in
 esac
 
 COMPONENT="${1%/}"
-[[ "${COMPONENT}" != */* && -f "${COMPONENT}/metadata.yaml" ]] || die "No such component: ${COMPONENT}"
+[[ "${COMPONENT}" != */* && -n "$(versions "${COMPONENT}")" ]] \
+    || die "No component with released versions: ${COMPONENT}"
 if [[ $# -eq 1 ]]; then
     versions "${COMPONENT}"
     exit 0

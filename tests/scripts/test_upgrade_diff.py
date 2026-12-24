@@ -31,6 +31,11 @@ class UpgradeDiff(unittest.TestCase):
         self.assertLessEqual({"0.2.0.0", "0.3.0.0"}, set(listed))
         self.assertNotIn("current", listed)
 
+    def test_retired_component_can_still_be_compared(self):
+        # common has released versions but no metadata.yaml.
+        out, _ = self.compare("common", "0.1.0.0", "0.3.0.0")
+        self.assertTrue((out / "contract.diff").read_text())
+
     def test_writes_the_three_files(self):
         out, stdout = self.compare("audiomixer", "0.2.0.0", "0.3.0.0")
         self.assertEqual(
@@ -68,7 +73,7 @@ class UpgradeDiff(unittest.TestCase):
 
     def test_rejects_bad_arguments(self):
         for args, message in (
-            (("nosuch",), "No such component"),
+            (("nosuch",), "No component with released versions"),
             (("audiomixer", "9.9.9.9", "0.3.0.0"), "no released version 9.9.9.9"),
             (("audiomixer", "0.3.0.0", "current"), "no released version current"),
             (("audiomixer", "0.3.0.0", "0.3.0.0"), "the same"),
