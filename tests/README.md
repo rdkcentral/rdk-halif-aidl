@@ -7,6 +7,7 @@ On-demand build verification for the root-CMake interface build.
 | Does the system build? | `./tests/test.sh` — the top-level suite: build paths, direct-CMake, and cross-compile |
 | Module build smoke | `tests/smoke/` — the `build_modules.sh` paths in depth (standalone) |
 | Is a release's structure OK? | `./scripts/release.sh` — link-check, no-untracked-generated-files, and a clean-checkout verification build |
+| Does the upgrade comparison work? | `python3 -m pytest tests/scripts/test_upgrade_diff.py` — `scripts/upgrade_diff.sh` on released snapshots |
 
 Yocto packaging and consumption are documented in
 [`docs/standards/yocto_integration.md`](../docs/standards/yocto_integration.md).

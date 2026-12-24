@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Show what changed in a component's contract between two released versions.
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${REPO_ROOT}"
+
+usage() {
+    cat <<EOF
+Usage: ./scripts/upgrade_diff.sh <component> <old-version> <new-version>
+       ./scripts/upgrade_diff.sh <component>      List its released versions
+
+Shows what changed in a component's contract between the version your HAL
+service implements and the version you are moving to.
+
+Example: ./scripts/upgrade_diff.sh audiomixer 0.3.0.0 0.4.1.0
+
+Writes to out/upgrade/<component>-<old-version>-to-<new-version>/:
+  interface-changes.txt  Every type, method, field and enum value changed
+  contract.diff          Full diff: AIDL, documentation, feature profile and
+                         imported versions
+  prompt.md              Prompt for an AI agent, to upgrade your code
+EOF
+}
+
+die() {
+    echo "❌ $*" >&2
+    exit 1
+}
+
+versions() {
+    local dir
+    for dir in "$1"/[0-9]*/; do
+        [[ -d "${dir}" ]] && basename "${dir}"
+    done | sort -V
+}
+
+case "${1:-}" in
+    -h | --help) usage; exit 0 ;;
+    "") usage >&2; exit 1 ;;
+esac
+
+COMPONENT="${1%/}"
+[[ "${COMPONENT}" != */* && -f "${COMPONENT}/metadata.yaml" ]] || die "No such component: ${COMPONENT}"
+if [[ $# -eq 1 ]]; then
+    versions "${COMPONENT}"
+    exit 0
+fi
+[[ $# -eq 3 ]] || { usage >&2; exit 1; }
+
+OLD="$2"
+NEW="$3"
+for version in "${OLD}" "${NEW}"; do
+    versions "${COMPONENT}" | grep -qxF -- "${version}" \
+        || die "${COMPONENT} has no released version ${version}. Released: $(versions "${COMPONENT}" | xargs)"
+done
+[[ "${OLD}" != "${NEW}" ]] || die "The two versions are the same."
+
+# The structural comparison is part of the AIDL toolchain. Use the copy that
+# build_binder.sh staged, or fetch the pinned release; neither needs a build.
+TOOLCHAIN="build-tools/linux_binder_idl"
+if [[ ! -f "${TOOLCHAIN}/host/aidl_ops.py" ]]; then
+    PIN="$(grep -vE '^[[:space:]]*(#|$)' binder_sdk.version | tr -d '[:space:]')"
+    TOOLCHAIN="out/upgrade/.linux_binder_idl-${PIN}"
+    if [[ ! -f "${TOOLCHAIN}/host/aidl_ops.py" ]]; then
+        echo "Fetching linux_binder_idl ${PIN} ..."
+        rm -rf "${TOOLCHAIN}"
+        git -c advice.detachedHead=false clone --quiet --depth 1 --branch "${PIN}" \
+            https://github.com/rdkcentral/linux_binder_idl "${TOOLCHAIN}" \
+            || die "Could not fetch linux_binder_idl ${PIN}."
+    fi
+fi
+
+OUT="out/upgrade/${COMPONENT}-${OLD}-to-${NEW}"
+rm -rf "${OUT}"
+mkdir -p "${OUT}"
+WORK="$(mktemp -d)"
+trap 'rm -rf "${WORK}"' EXIT
+
+python3 "${TOOLCHAIN}/host/aidl_ops.py" dump-surface "${COMPONENT}/${OLD}" --out "${WORK}/old"
+python3 "${TOOLCHAIN}/host/aidl_ops.py" dump-surface "${COMPONENT}/${NEW}" --out "${WORK}/new"
+python3 "${TOOLCHAIN}/host/aidl_ops.py" diff-surface "${WORK}/old" "${WORK}/new" \
+    > "${OUT}/interface-changes.txt"
+
+# Copy only the contract: include/ and src/ are C++ generated from the AIDL.
+for version in "${OLD}" "${NEW}"; do
+    mkdir -p "${WORK}/${COMPONENT}/${version}"
+    for item in com docs interface.yaml "hfp-${COMPONENT}.yaml"; do
+        if [[ -e "${COMPONENT}/${version}/${item}" ]]; then
+            cp -r "${COMPONENT}/${version}/${item}" "${WORK}/${COMPONENT}/${version}/"
+        fi
+    done
+done
+# git diff exits 1 when it finds differences; anything higher is an error.
+rc=0
+(cd "${WORK}" && git diff --no-index --no-color "${COMPONENT}/${OLD}" "${COMPONENT}/${NEW}") \
+    > "${OUT}/contract.diff" || rc=$?
+[[ "${rc}" -le 1 ]] || die "git diff failed."
+
+cat > "${OUT}/prompt.md" <<EOF
+Upgrade my HAL service from ${COMPONENT} ${OLD} to ${COMPONENT} ${NEW}.
+
+- My code: <path to your source>
+- Interface changes: ${REPO_ROOT}/${OUT}/interface-changes.txt
+- Full contract diff: ${REPO_ROOT}/${OUT}/contract.diff
+- New contract: ${REPO_ROOT}/${COMPONENT}/${NEW}
+
+1. Before changing any code, give me a table with a row for every line of
+   interface-changes.txt, and for every behaviour change in contract.diff. In
+   each row, name the file and function in my code it affects and the change
+   needed, or say why none is needed.
+2. List anything that needs a decision from me or information about the
+   hardware. Don't guess hardware behaviour or return placeholder values.
+3. When I have agreed the table, make the changes, build against ${NEW} and
+   report the result for each row. Change nothing else.
+EOF
+
+echo "${COMPONENT} ${OLD} -> ${NEW}"
+cat "${OUT}/interface-changes.txt"
+echo
+echo "✅ Written to ${OUT}/"
