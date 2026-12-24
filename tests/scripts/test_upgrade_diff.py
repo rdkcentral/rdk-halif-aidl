@@ -61,6 +61,14 @@ class UpgradeDiff(unittest.TestCase):
                 "method_added  interface com.rdk.hal.audiomixer.IAudioMixer  "
                 f"boolean {method}("), 1, changes)
 
+    def test_prompt_names_profiles_kept_beside_the_aidl(self):
+        out, _ = self.compare("sensor", "0.1.0.0", "0.3.0.0")
+        prompt = (out / "prompt.md").read_text()
+        diff = (out / "contract.diff").read_text()
+        for profile in ("hfp-sensor-motion.yaml", "hfp-sensor-thermal.yaml"):
+            self.assertIn(profile, prompt)
+        self.assertIn("hfp-sensor-thermal.yaml", diff)
+
     def test_contract_diff_leaves_out_generated_code(self):
         out, _ = self.compare("audiomixer", "0.2.0.0", "0.3.0.0")
         diff = (out / "contract.diff").read_text()

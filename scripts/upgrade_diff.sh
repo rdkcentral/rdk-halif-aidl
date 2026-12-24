@@ -129,9 +129,11 @@ rc=0
 [[ "${rc}" -le 1 ]] || die "git diff failed."
 
 profile_row="" profile_step=""
-if [[ -f "${COMPONENT}/${NEW}/hfp-${COMPONENT}.yaml" ]]; then
+# Some components keep their profiles beside the AIDL, one for each interface.
+profiles="$(find "${COMPONENT}/${NEW}" -name 'hfp-*.yaml' -printf '%f\n' | sort | paste -sd ' ')"
+if [[ -n "${profiles}" ]]; then
     profile_row="
-   - every change to the feature profile (hfp-${COMPONENT}.yaml)"
+   - every change to the feature profile (${profiles// /, })"
     profile_step=" Update my platform's feature
    profile, and make getCapabilities() return the same values."
 fi
