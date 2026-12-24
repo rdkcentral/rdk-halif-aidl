@@ -19,7 +19,7 @@ It prints the interface changes and writes three files to
 | File | What it is | How to use it |
 | --- | --- | --- |
 | `interface-changes.txt` | Every type, method, field and enum value added, removed or changed | Your checklist: work through it line by line |
-| `contract.diff` | The full diff of the AIDL, documentation, HAL Feature Profile and imported versions | Read it for the behaviour behind each change |
+| `contract.diff` | The full diff of the AIDL, hand-written headers, documentation, HAL Feature Profile and imported versions | Read it for the behaviour behind each change |
 | `prompt.md` | A prompt for an AI agent | Add the path to your code and give it to the agent |
 
 The first line of `interface-changes.txt` tells you the size of the job:

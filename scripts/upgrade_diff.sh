@@ -17,8 +17,8 @@ Example: ./scripts/upgrade_diff.sh audiomixer 0.3.0.0 0.4.1.0
 
 Writes to out/upgrade/<component>-<old-version>-to-<new-version>/:
   interface-changes.txt  Every type, method, field and enum value changed
-  contract.diff          Full diff: AIDL, documentation, feature profile and
-                         imported versions
+  contract.diff          Full diff: AIDL, hand-written headers, documentation,
+                         feature profile and imported versions
   prompt.md              Prompt for an AI agent, to upgrade your code
 EOF
 }
@@ -59,10 +59,10 @@ done
 # The structural comparison is part of the AIDL toolchain. Use the copy that
 # build_binder.sh staged, or fetch the pinned release; neither needs a build.
 TOOLCHAIN="build-tools/linux_binder_idl"
-if [[ ! -f "${TOOLCHAIN}/host/aidl_ops.py" ]]; then
+if [[ ! -f "${TOOLCHAIN}/host/aidl_surface.py" ]]; then
     PIN="$(grep -vE '^[[:space:]]*(#|$)' binder_sdk.version | tr -d '[:space:]')"
     TOOLCHAIN="out/upgrade/.linux_binder_idl-${PIN}"
-    if [[ ! -f "${TOOLCHAIN}/host/aidl_ops.py" ]]; then
+    if [[ ! -f "${TOOLCHAIN}/host/aidl_surface.py" ]]; then
         echo "Fetching linux_binder_idl ${PIN} ..."
         rm -rf "${TOOLCHAIN}"
         git -c advice.detachedHead=false clone --quiet --depth 1 --branch "${PIN}" \
@@ -77,12 +77,13 @@ mkdir -p "${OUT}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
 
-python3 "${TOOLCHAIN}/host/aidl_ops.py" dump-surface "${COMPONENT}/${OLD}" --out "${WORK}/old"
-python3 "${TOOLCHAIN}/host/aidl_ops.py" dump-surface "${COMPONENT}/${NEW}" --out "${WORK}/new"
-python3 "${TOOLCHAIN}/host/aidl_ops.py" diff-surface "${WORK}/old" "${WORK}/new" \
+python3 "${TOOLCHAIN}/host/aidl_surface.py" dump-surface "${COMPONENT}/${OLD}" --out "${WORK}/old"
+python3 "${TOOLCHAIN}/host/aidl_surface.py" dump-surface "${COMPONENT}/${NEW}" --out "${WORK}/new"
+python3 "${TOOLCHAIN}/host/aidl_surface.py" diff-surface "${WORK}/old" "${WORK}/new" \
     > "${OUT}/interface-changes.txt"
 
-# Copy only the contract: include/ and src/ are C++ generated from the AIDL.
+# Copy only the contract, with any hand-written headers beside it. include/ and
+# src/ are C++ generated from the AIDL.
 for version in "${OLD}" "${NEW}"; do
     mkdir -p "${WORK}/${COMPONENT}/${version}"
     for item in com docs interface.yaml "hfp-${COMPONENT}.yaml"; do
@@ -90,6 +91,8 @@ for version in "${OLD}" "${NEW}"; do
             cp -r "${COMPONENT}/${version}/${item}" "${WORK}/${COMPONENT}/${version}/"
         fi
     done
+    find "${COMPONENT}/${version}" -maxdepth 1 -name '*.h' \
+        -exec cp {} "${WORK}/${COMPONENT}/${version}/" \;
 done
 # git diff exits 1 when it finds differences; anything higher is an error.
 rc=0
