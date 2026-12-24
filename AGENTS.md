@@ -24,15 +24,29 @@ This codebase defines **RDK Hardware Abstraction Layer interfaces using Android 
 - Include `serviceName` constant in main AIDL interfaces
 - Use lowercase with dots for service names (`"boot"`, `"sensor.motion"`)
 
-## Commands and Skill
+## Quick Reference Commands
 
-`skills/halif/SKILL.md` says how to change an interface, add a component and build; read it before doing any of these. `COMMANDS.md` lists every script with the `xts halif` command that runs it; either way is fine.
+`skills/halif/SKILL.md` says how to change an interface, add a component and build; read it before doing any of these. Every script has an `xts halif` command that runs it, listed in `COMMANDS.md`; either way is fine.
 
 ```bash
-# Script                                  # xts command
-./scripts/setup.sh                        # xts halif setup (once per checkout)
-./scripts/validate_aidl.sh bootreason     # xts halif interface validate bootreason
-./build_modules.sh bootreason             # xts halif build modules bootreason
+# First-time setup (development only)
+./scripts/setup.sh                      # Check the tools and build the Binder SDK (one-time)
+
+# Development workflow (interface authors)
+./scripts/format_aidl.sh bootreason     # Format the AIDL
+./scripts/validate_aidl.sh bootreason   # Check the AIDL in seconds
+./build_interfaces.sh bootreason        # Generate the C++ and build a specific module
+./build_interfaces.sh all               # Build all modules
+./build_interfaces.sh clean             # Clean build outputs
+
+# Production build (Yocto/BitBake - uses the C++ committed in each released version)
+cmake -S . -B build -DINTERFACE_RELEASE_FILE=versions_released.yaml -DCMAKE_PREFIX_PATH=${STAGING_DIR}/usr
+cmake --build build
+cmake --install build
+
+# Validation & testing
+python3 -m unittest discover -s tests/scripts   # Test the scripts
+./tests/test.sh --list                          # List the build system tests
 ```
 
 ## Project Overview
@@ -147,6 +161,38 @@ Each `hfp-{module}.yaml` declares static capabilities:
 **Stage 2 (Development & Production)**: HAL module compilation
 - Development: `./build_interfaces.sh <module>` - generates C++ from AIDL + compiles
 - Production: CMake directly - compiles the C++ committed in each released `{module}/{version}/`
+
+### Development Workflow (Interface Authors)
+
+**Quick Start:**
+```bash
+# 1. One-time setup: check the tools and build the Binder SDK
+./scripts/setup.sh
+
+# 2. Modify AIDL interfaces in {module}/current/
+vim bootreason/current/com/rdk/hal/bootreason/IBootReason.aidl
+
+# 3. Validate and build (generates C++, compiles)
+./scripts/validate_aidl.sh bootreason
+./build_interfaces.sh bootreason
+
+# 4. Commit the AIDL, documentation and feature profile
+git add bootreason/current/
+git commit
+```
+
+**What `build_interfaces.sh` does:**
+1. Stages the Binder SDK in `out/target/`
+2. Generates C++ code → `{module}/current/include/` and `{module}/current/src/` (ignored by git)
+3. Compiles to `out/target/lib/rdk-halif-aidl/lib{module}-vcurrent-cpp.so`
+
+**Common Commands:**
+```bash
+./build_interfaces.sh all                       # Build all modules
+./build_interfaces.sh bootreason                # Build specific module
+./build_modules.sh bootreason --version 0.2.0.0 # Build a released version
+./build_interfaces.sh clean                     # Remove out/ directory
+```
 
 ### Production Workflow (Yocto/BitBake)
 
@@ -399,10 +445,47 @@ State getState();
 
 ## Versioning & Compatibility
 
-- A component's version is `<era>.<major>.<minor>.<bugfix>`. The release sets it from the change class of the merged PRs.
-- In era `0`, a breaking change is allowed and bumps the major. From era `1`, only additions are allowed.
-- Additions go at the end: methods of an interface, fields of a parcelable. Enum values and new types can also be added.
-- Removing, renaming, changing or reordering anything is breaking, and so is adding an arm to a union.
+### Core Versioning Principles
+
+- **Version format**: `<era>.<major>.<minor>.<bugfix>`. The release sets it from the change class of the merged PRs; never edit it by hand
+- **Era `0`**: a breaking change is allowed and bumps the major. Label the PR `Major Change`
+- **Era `1`**: breaking changes are not allowed. They need a completely new interface (e.g. `IBootNew`)
+
+### Compatibility Rules
+
+**✅ Backward-Compatible Changes (`Minor Change`):**
+- ADD new methods at the END of an interface
+- ADD new fields at the END of a parcelable
+- ADD new enum values (with fallback handling)
+- ADD new types
+
+**❌ Breaking Changes (`Major Change`):**
+- Remove or rename methods, fields or enum values
+- Change method signatures or field types
+- Reorder methods or fields
+- ADD an arm to a union
+
+### Compatibility Validation
+
+CI compares each PR's AIDL with the base branch and fails if the change class label is lower than the compiler's class. `./release.sh --audit` makes the same comparison with the last released version of every component.
+
+### Versioning Workflow
+
+```bash
+# 1. Develop in module/current/
+vim bootreason/current/com/rdk/hal/bootreason/IBootReason.aidl
+
+# 2. Validate and build
+./scripts/validate_aidl.sh bootreason
+./build_interfaces.sh bootreason
+
+# 3. Open a PR with one change class label
+
+# 4. At a release, the release manager creates bootreason/<version>/
+#    by following docs/governance/release-runbook.md
+
+# 5. Continue development in bootreason/current/
+```
 
 ### Client Version Discovery
 
@@ -421,6 +504,48 @@ if (halcompat::atLeast(bootService, 0, 3, 0)) {  // release 0.3.0.0 added it
 - **Versioning Guide**: [docs/standards/versioning-guide.md](docs/standards/versioning-guide.md) - Complete versioning strategy and workflow
 - **Client Patterns**: [docs/standards/client-patterns.md](docs/standards/client-patterns.md) - Version discovery and graceful degradation patterns
 - **Examples**: [examples/aidl_versioning/](examples/aidl_versioning/) - Working multi-version examples
+
+## Workflow Decision Tree
+
+**I need to...**
+
+### Modify an existing AIDL interface
+1. Edit `{module}/current/com/rdk/hal/{module}/*.aidl`
+2. Update `{module}/current/docs/`, and `hfp-{module}.yaml` if capabilities change
+3. Run `./scripts/validate_aidl.sh {module}`, then `./build_interfaces.sh {module}`
+4. Commit the source: `git add {module}/current`
+5. Label the PR with its change class
+
+### Create a new HAL module
+1. Copy structure from existing module (e.g., `bootreason/`), including `metadata.yaml`
+2. Update package names in AIDL files (`com.rdk.hal.{newmodule}`)
+3. Create `hfp-{module}.yaml` with capabilities
+4. Update `interface.yaml`: the module name, its `srcs` path and any `imports`. Do not add a `CMakeLists.txt`
+5. Add it to `versions_current.yaml`, to `ALL_DIRS` in `scripts/format_aidl.sh` and to `mkdocs.yml`
+6. Build: `./build_interfaces.sh {module}`
+
+### Prepare for production release
+1. Ensure interface is stable and tested
+2. Follow `docs/governance/release-runbook.md`; `./release.sh check {module}` shows what would be released
+
+### Cross-compile for embedded target (Yocto)
+- **DO NOT** use `build_interfaces.sh` or `build_binder.sh`
+- Use direct CMake with Yocto-provided compilers and SDK
+- See "Production Workflow (Yocto/BitBake)" section above
+
+### Debug build failures
+```bash
+# Check if Binder SDK is built
+ls out/target/.sdk_ready  # Should exist for development builds
+
+# Check the AIDL on its own
+./scripts/validate_aidl.sh {module}
+
+# Clean rebuild
+./build_interfaces.sh cleanall
+./scripts/setup.sh
+./build_interfaces.sh {module}
+```
 
 ## Common Error Messages
 
