@@ -43,6 +43,15 @@ class UpgradeDiff(unittest.TestCase):
         self.assertIn("from audiomixer 0.2.0.0 to audiomixer 0.3.0.0", prompt)
         self.assertIn(str(out / "interface-changes.txt"), prompt)
 
+    def test_lists_methods_added_beside_a_reorder(self):
+        out, _ = self.compare("audiomixer", "0.2.0.0", "0.3.0.0")
+        changes = (out / "interface-changes.txt").read_text()
+        self.assertIn("method_reordered  interface com.rdk.hal.audiomixer.IAudioMixer ", changes)
+        for method in ("registerEventListener", "unregisterEventListener"):
+            self.assertEqual(changes.count(
+                "method_added  interface com.rdk.hal.audiomixer.IAudioMixer  "
+                f"boolean {method}("), 1, changes)
+
     def test_contract_diff_leaves_out_generated_code(self):
         out, _ = self.compare("audiomixer", "0.2.0.0", "0.3.0.0")
         diff = (out / "contract.diff").read_text()

@@ -80,7 +80,32 @@ trap 'rm -rf "${WORK}"' EXIT
 python3 "${TOOLCHAIN}/host/aidl_surface.py" dump-surface "${COMPONENT}/${OLD}" --out "${WORK}/old"
 python3 "${TOOLCHAIN}/host/aidl_surface.py" dump-surface "${COMPONENT}/${NEW}" --out "${WORK}/new"
 python3 "${TOOLCHAIN}/host/aidl_surface.py" diff-surface "${WORK}/old" "${WORK}/new" \
-    > "${OUT}/interface-changes.txt"
+    > "${WORK}/changes"
+# When a type's members are reordered, diff-surface does not list the members
+# added to it (rdkcentral/linux_binder_idl#110). Add any that are missing.
+python3 -B - "${TOOLCHAIN}/host" "${WORK}" > "${OUT}/interface-changes.txt" <<'EOF'
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+import aidl_surface
+
+work = Path(sys.argv[2])
+old, new = (aidl_surface.parse_dump((work / v).read_text()) for v in ("old", "new"))
+lines = (work / "changes").read_text().splitlines()
+for line in lines:
+    print(line)
+    change, _, rest = line.strip().partition("  ")
+    if not change.endswith("_reordered"):
+        continue
+    where = rest.split("  ")[0]
+    kind, name = where.split()
+    before = {aidl_surface._member_name(kind, m) for m in old[name]["members"]}
+    for member in new[name]["members"]:
+        added = f"  {change.replace('reordered', 'added')}  {where}  {member}"
+        if aidl_surface._member_name(kind, member) not in before and added not in lines:
+            print(added)
+EOF
 
 # Copy only the contract, with any hand-written headers beside it. include/ and
 # src/ are C++ generated from the AIDL.
