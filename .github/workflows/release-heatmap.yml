@@ -24,6 +24,7 @@ on:
   # checks out the pull request's code, so a fork cannot change what runs.
   pull_request_target:
     types: [opened, edited, closed, reopened,
+            ready_for_review, converted_to_draft,
             labeled, unlabeled, milestoned, demilestoned]
   milestone:   # a new or closed milestone adds or drops a column
     types: [created, opened, closed, edited, deleted]
