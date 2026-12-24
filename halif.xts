@@ -1,0 +1,114 @@
+# If not stated otherwise in this file or this component's LICENSE file the
+# following copyright and licenses apply:
+#
+# Copyright 2026 RDK Management
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# xts commands for this repository, used as "xts halif ...". Register once:
+#   xts alias add halif.xts
+# Each command runs a script of the checkout you are in, passes your options to
+# it, and works from any folder of that checkout. Give every command a name no
+# other group uses: xts 2.0.0 runs the first command with that name. It also
+# splits an option that contains spaces, so run the script itself for those.
+schema: xts/1
+brief: "RDK HAL AIDL interfaces: set up, build, validate, test, document and release"
+
+setup:
+  description: "Get a checkout ready: check the tools and build the Binder SDK. Run once, before anything else"
+  command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./scripts/setup.sh
+
+build:
+  description: "Build the interface libraries for this machine. Set CC and CXX to choose the compiler"
+  interfaces:
+    description: "Generate the C++ and build one component's current/, or 'all'. Example: interfaces audiomixer"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./build_interfaces.sh $@
+    params: {passthrough: true}
+  modules:
+    description: "Build libraries with more control. Options: --version <ver>, --jobs <n>, --clean, --sdk-dir <path>"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./build_modules.sh $@
+    params: {passthrough: true}
+  released:
+    description: "Build the released version of every component. Option: --file <manifest> to build another set"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./build_modules.sh manifest $@
+    params: {passthrough: true}
+  clean:
+    description: "Delete the build output in out/, including the Binder SDK"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./build_interfaces.sh clean
+
+interface:
+  description: "Work on a component's interface"
+  validate:
+    description: "Check a component's AIDL in seconds: compiles, formatted, documented. No name checks every component"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./scripts/validate_aidl.sh $@
+    params: {passthrough: true}
+  format:
+    description: "Format a component's AIDL files in place. --all for every component"
+    command: root=$(git rev-parse --show-toplevel) && "$root/scripts/format_aidl.sh" $@
+    params: {passthrough: true}
+
+test:
+  description: "Test the build system and the scripts. The HAL tests are in rdk-halif-aidl-unified-vts"
+  system:
+    description: "Test the build system. --list shows the tests, --only <ids> runs some of them"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./tests/test.sh $@
+    params: {passthrough: true}
+  scripts:
+    description: "Test the scripts in scripts/. Option: -k <name> to run some of them"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./build_interfaces.sh test $@
+    params: {passthrough: true}
+
+docs:
+  description: "Build the documentation site"
+  build:
+    description: "Build the site into site/"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./docs/build_docs.sh build $@
+    params: {passthrough: true}
+  serve:
+    description: "Serve the site on this machine, to read it in a browser"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./docs/build_docs.sh serve $@
+    params: {passthrough: true}
+
+release:
+  description: "See what the next release would contain. To release, follow docs/governance/release-runbook.md"
+  plan:
+    description: "Show the next version and the bump of each staged component. Changes nothing"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./release.sh plan $@
+    params: {passthrough: true}
+  check:
+    description: "Show the changes found in every component, or in one. Changes nothing"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./release.sh check $@
+    params: {passthrough: true}
+  audit:
+    description: "Check each component's declared change class against its AIDL. Changes nothing"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./release.sh --audit $@
+    params: {passthrough: true}
+
+pr:
+  description: "Maintain pull requests. Needs the gh command, logged in"
+  configure:
+    description: "CHANGES GITHUB: set the labels and change class of a pull request. Example: configure 1051"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./scripts/configure_pr.sh $@
+    params: {passthrough: true}
+  reviews:
+    description: "CHANGES GITHUB: request reviews from the teams that own the changed components"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./scripts/request_reviews.sh $@
+    params: {passthrough: true}
+  merge:
+    description: "CHANGES GITHUB: merge a pull request. --dry-run shows what it would do"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./scripts/merge_pr.sh $@
+    params: {passthrough: true}
+  cycle:
+    description: "Start or stop a component's review dates in metadata.yaml. Example: cycle audiomixer --start"
+    command: root=$(git rev-parse --show-toplevel) && cd "$root" && ./scripts/pr_cycle.sh $@
+    params: {passthrough: true}

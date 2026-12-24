@@ -21,7 +21,7 @@ graph TB
     end
 
     subgraph "Stage 2: HAL Modules (module-local)"
-        D["&lt;module&gt;/current/<br/>AIDL + generated C++"] -->|cmake build| F[Module Libraries]
+        D["&lt;module&gt;/current/<br/>AIDL"] -->|cmake build| F[Module Libraries]
         C -->|links against| F
         F --> G[out/target/lib/rdk-halif-aidl/]
     end
@@ -57,12 +57,11 @@ rdk-halif-aidl/
     ├── metadata.yaml         # Component identity, version, RAG status
     ├── current/              # In-development version
     │   ├── interface.yaml    # AIDL interface definition (layout: module-local)
-    │   ├── CMakeLists.txt    # Component build configuration
     │   ├── hfp-*.yaml        # HAL Feature Profile
     │   ├── com/rdk/hal/      # AIDL source files
-    │   ├── include/ src/     # Generated C++ (committed)
+    │   ├── include/ src/     # Generated C++ (ignored by git)
     │   └── docs/             # Component documentation
-    └── <version>/            # A released snapshot (e.g. 0.1.0.0) — same layout
+    └── <version>/            # A released snapshot (e.g. 0.1.0.0), generated C++ committed
         └── .hash             # Integrity hash of the released AIDL contract
 ```
 
@@ -77,23 +76,39 @@ A **release** is a plain copy of `current/` into a `<version>/` directory
 **Purpose**: modify AIDL interfaces, regenerate C++, build the libraries.
 
 ```bash
-# 1. Build the Binder SDK (once)
-./build_binder.sh
+# 1. Check the tools and build the Binder SDK (once)
+./scripts/setup.sh
 
 # 2. Edit AIDL in a component's current/ directory
 vim bootreason/current/com/rdk/hal/bootreason/IBootReason.aidl
 
-# 3. Build — regenerates the module-local C++ and compiles the library
-./build_modules.sh bootreason          # one component
-./build_modules.sh all           # every component
+# 3. Check the AIDL you changed
+./scripts/validate_aidl.sh bootreason
 
-# 4. Commit — AIDL and generated C++ live together in the component
+# 4. Build: regenerates the C++ and compiles the library
+./build_modules.sh bootreason          # one component
+./build_modules.sh all                 # every component
+
+# 5. Commit the AIDL, documentation and feature profile
 git add bootreason/current/
-git commit -m "Update boot interface"
+git commit
 ```
 
-Generated C++ is written into `bootreason/current/{include,src}/` and committed, so a
-production build needs no Python or AIDL toolchain.
+The same steps are available as [xts](https://github.com/rdkcentral/xts_core)
+commands, which run these scripts:
+
+```bash
+xts alias add halif.xts     # register the commands (once)
+xts halif setup
+xts halif interface validate bootreason
+xts halif build modules bootreason
+```
+
+[COMMANDS.md](COMMANDS.md) lists each script with its xts command.
+
+The generated C++ in `current/{include,src}/` is ignored by git. A release commits
+it with each `<version>/`, so a production build needs no Python or AIDL
+toolchain.
 
 ### Releasing
 
@@ -164,6 +179,7 @@ build with CMake directly — see [Consuming the interfaces](#consuming-the-inte
 
 | Script | Role |
 | ------ | ---- |
+| `scripts/setup.sh` | Get a checkout ready: check the tools, then run `build_binder.sh`. |
 | `build_binder.sh` | **Stage 1** — clone, build and install the Binder SDK into `out/target/`. |
 | `build_modules.sh` | **Stage 3** — compile the HAL libraries (`.so`) from each component's generated C++. The build regenerates the sources whenever an AIDL file changes. `build_modules.sh manifest` builds the set in `versions_released.yaml` (or the file passed with `--file`). |
 | `build_interfaces.sh` | **Admin / orchestration** — stages the Binder SDK then delegates the build to `build_modules.sh`; also test/clean helpers. |
