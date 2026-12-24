@@ -1,0 +1,65 @@
+name: "Script tests"
+
+# Runs the unit tests in tests/scripts/. They have their own workflow so that a
+# failing test never stops the change-class check from reporting.
+#
+# Safe on `pull_request`: read-only token, no secrets.
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    paths:
+      - "scripts/**"
+      - "tests/scripts/**"
+      - "docs/scripts/**"
+      - "docs/governance/release-runbook.md"
+      - "release.sh"
+      - "halif.xts"
+      - "skills/**"
+      - "*.md"
+      - "build_binder.sh"
+      - "binder_sdk.version"
+      - ".github/workflows/script-tests.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: script-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: "Script tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The change-class tests run the aidl compiler. The key is the one
+      # pr-change-class.yml uses, so either workflow can reuse the build.
+      - name: "Restore the binder toolchain"
+        uses: actions/cache@v4
+        with:
+          path: |
+            build-tools
+            out/target
+          key: binder-${{ runner.os }}-${{ hashFiles('binder_sdk.version', 'build_binder.sh') }}
+
+      - name: "Build the binder toolchain"
+        run: |
+          if [[ ! -x build-tools/linux_binder_idl/out/host/bin/aidl ]]; then
+            ./build_binder.sh
+          fi
+
+      # unittest passes when tests are skipped, for example when the compiler
+      # is missing, so a skipped test fails the job here.
+      - name: "Run the tests"
+        run: |
+          set -o pipefail
+          python3 -m unittest discover -v -s tests/scripts 2>&1 | tee "${RUNNER_TEMP}/tests.log"
+          if grep -E '\.\.\. skipped' "${RUNNER_TEMP}/tests.log"; then
+            echo "::error::Tests were skipped."
+            exit 1
+          fi
