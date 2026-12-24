@@ -102,6 +102,8 @@ for line in lines:
     kind, name = where.split()
     before = {aidl_surface._member_name(kind, m) for m in old[name]["members"]}
     for member in new[name]["members"]:
+        if member.startswith("const "):  # always listed, as const_added
+            continue
         added = f"  {change.replace('reordered', 'added')}  {where}  {member}"
         if aidl_surface._member_name(kind, member) not in before and added not in lines:
             print(added)
