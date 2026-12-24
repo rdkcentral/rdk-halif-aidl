@@ -21,7 +21,7 @@ graph TB
     end
 
     subgraph "Stage 2: HAL Modules (module-local)"
-        D["&lt;module&gt;/current/<br/>AIDL + generated C++"] -->|cmake build| F[Module Libraries]
+        D["&lt;module&gt;/current/<br/>AIDL"] -->|cmake build| F[Module Libraries]
         C -->|links against| F
         F --> G[out/target/lib/rdk-halif-aidl/]
     end
@@ -57,12 +57,11 @@ rdk-halif-aidl/
     ├── metadata.yaml         # Component identity, version, RAG status
     ├── current/              # In-development version
     │   ├── interface.yaml    # AIDL interface definition (layout: module-local)
-    │   ├── CMakeLists.txt    # Component build configuration
     │   ├── hfp-*.yaml        # HAL Feature Profile
     │   ├── com/rdk/hal/      # AIDL source files
-    │   ├── include/ src/     # Generated C++ (committed)
+    │   ├── include/ src/     # Generated C++ (ignored by git)
     │   └── docs/             # Component documentation
-    └── <version>/            # A released snapshot (e.g. 0.1.0.0) — same layout
+    └── <version>/            # A released snapshot (e.g. 0.1.0.0), generated C++ committed
         └── .hash             # Integrity hash of the released AIDL contract
 ```
 
@@ -77,23 +76,28 @@ A **release** is a plain copy of `current/` into a `<version>/` directory
 **Purpose**: modify AIDL interfaces, regenerate C++, build the libraries.
 
 ```bash
-# 1. Build the Binder SDK (once)
-./build_binder.sh
+# 1. Register the commands, and build the Binder SDK (once)
+uv tool install git+https://github.com/rdkcentral/xts_core.git@2.0.0
+xts alias add ./halif.xts --name halif
+xts halif setup binder
 
 # 2. Edit AIDL in a component's current/ directory
 vim bootreason/current/com/rdk/hal/bootreason/IBootReason.aidl
 
-# 3. Build — regenerates the module-local C++ and compiles the library
-./build_modules.sh bootreason          # one component
-./build_modules.sh all           # every component
+# 3. Check it, then build it
+xts halif interface validate bootreason
+xts halif build interfaces bootreason      # or all, for every component
 
-# 4. Commit — AIDL and generated C++ live together in the component
+# 4. Commit the AIDL, documentation and feature profile
 git add bootreason/current/
-git commit -m "Update boot interface"
+git commit
 ```
 
-Generated C++ is written into `bootreason/current/{include,src}/` and committed, so a
-production build needs no Python or AIDL toolchain.
+[COMMANDS.md](COMMANDS.md) lists every command and the script it runs.
+
+The generated C++ in `current/{include,src}/` is ignored by git. A release commits
+it with each `<version>/`, so a production build needs no Python or AIDL
+toolchain.
 
 ### Releasing
 

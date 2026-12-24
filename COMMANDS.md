@@ -1,163 +1,82 @@
 # RDK HAL AIDL - Command Reference
 
-Quick reference for all build scripts in this repository.
+Every task in this repository has an `xts halif` command. Each one runs a script
+from the checkout, which you can also run directly.
 
-## Setup
+## Set up
 
-### Build Toolchain
 ```bash
-./build_binder.sh
-# or
-source ./build_binder.sh  # Updates PATH in current shell
+uv tool install git+https://github.com/rdkcentral/xts_core.git@2.0.0
+xts alias add ./halif.xts --name halif    # from the root of the checkout, once
+xts halif setup binder                    # builds the Binder SDK, once per checkout
 ```
 
-Builds Android Binder AIDL toolchain (aidl compiler, binder libraries).
-Run `./build_binder.sh --help` for details.
+`xts halif --help` lists the commands, and `xts halif <group> --help` describes
+each one. Run them from any folder of the checkout. After `halif.xts` changes,
+run `xts alias refresh halif`.
 
----
+## Commands
 
-## Development Workflow
+| Command | What it does | Script |
+| --- | --- | --- |
+| `xts halif setup binder` | Build the Binder SDK and AIDL compiler | `./build_binder.sh` |
+| `xts halif build interfaces <component>` | Generate the C++ and build a component, or `all` | `./build_interfaces.sh` |
+| `xts halif build modules <component>` | Build with more control: `--version`, `--jobs`, `--clean` | `./build_modules.sh` |
+| `xts halif build released` | Build the released version of every component | `./build_modules.sh manifest` |
+| `xts halif build clean` | Delete the build output, including the Binder SDK | `./build_interfaces.sh clean` |
+| `xts halif interface validate <component>` | Check the AIDL in seconds | `./scripts/validate_aidl.sh` |
+| `xts halif interface format <component>` | Format the AIDL files | `./scripts/format_aidl.sh` |
+| `xts halif test system` | Test the build system; `--list` shows the tests | `./tests/test.sh` |
+| `xts halif test scripts` | Test the scripts | `python3 -m unittest discover -s tests/scripts` |
+| `xts halif docs build` | Build the documentation site | `./docs/build_docs.sh build` |
+| `xts halif docs serve` | Serve the site on this machine | `./docs/build_docs.sh serve` |
+| `xts halif release plan` | Show the next version of each staged component | `./release.sh plan` |
+| `xts halif release check` | Show the changes found in each component | `./release.sh check` |
+| `xts halif release audit` | Check declared change classes against the AIDL | `./release.sh --audit` |
 
-### 1. Build Interface
+For release managers and maintainers. These write release files or change GitHub:
+
+| Command | What it does | Script |
+| --- | --- | --- |
+| `xts halif release run` | Release, following the [Release Runbook](docs/governance/release-runbook.md) | `./release.sh` |
+| `xts halif pr configure <number>` | Set a pull request's labels and change class | `./scripts/configure_pr.sh` |
+| `xts halif pr reviews <number>` | Request reviews from the owning teams | `./scripts/request_reviews.sh` |
+| `xts halif pr merge <number>` | Merge a pull request | `./scripts/merge_pr.sh` |
+| `xts halif pr cycle <component>` | Start or stop a component's review dates | `./scripts/pr_cycle.sh` |
+
+`xts` answers `--help` itself. For all of a script's options, run the script with
+`--help`.
+
+## Change an interface
+
 ```bash
-./build_interfaces.sh <module>
+# Edit audiomixer/current/com/rdk/hal/audiomixer/*.aidl, then:
+xts halif interface format audiomixer
+xts halif interface validate audiomixer
+xts halif build interfaces audiomixer
 ```
 
-Examples:
+Commit the AIDL, documentation and feature profile. The generated C++ in
+`current/include/` and `current/src/` is ignored by git.
+
+## Choose the compiler
+
 ```bash
-./build_interfaces.sh bootreason
-./build_interfaces.sh videodecoder
-./build_interfaces.sh all
+CC="gcc -g" CXX="g++ -g" xts halif build interfaces audiomixer    # debug build
 ```
 
-This copies `<module>/current/` to `stable/<module>/current/`, generates C++ code, and builds libraries.
+These commands build for the machine you are on. To cross-compile, call CMake
+directly: see [Build Integration](docs/standards/build_integration.md).
 
-### 2. Build with Debug Symbols
-```bash
-CC="gcc -g" CXX="g++ -g" ./build_interfaces.sh <module>
+## Build output
+
+```text
+out/target/        Binder SDK and HAL libraries
+out/build/include/ Headers
 ```
 
-Use CC/CXX environment variables to control compiler flags.
+## Use with an AI agent
 
-### 3. Cross-Compile for Target
-```bash
-CC=arm-linux-gnueabihf-gcc CXX=arm-linux-gnueabihf-g++ ./build_interfaces.sh <module>
-```
-
-### 4. Freeze Interface (Create Version)
-```bash
-./freeze_interface.sh <module>
-```
-
-Creates a frozen version (v1, v2, etc.) from the current working copy.
-Output: `stable/<module>/v1/<module>-api/` and `stable/generated/<module>/v1/`
-
----
-
-## All Available Commands
-
-| Script | Purpose | Example |
-|--------|---------|---------|
-| `./build_binder.sh` | Build AIDL toolchain | `source ./build_binder.sh` |
-| `./build_interfaces.sh` | Build interfaces | `./build_interfaces.sh bootreason` |
-| `./freeze_interface.sh` | Freeze interface version | `./freeze_interface.sh bootreason` |
-
----
-
-## Common Workflows
-
-### Edit and Test Interface
-```bash
-# 1. Edit source files
-vim bootreason/current/com/rdk/hal/bootreason/IBootReason.aidl
-
-# 2. Build and test
-./build_interfaces.sh bootreason
-
-# 3. Repeat until satisfied
-```
-
-### Create Stable Release
-```bash
-# 1. Ensure current version is working
-./build_interfaces.sh <module>
-
-# 2. Freeze to create versioned release
-./freeze_interface.sh <module>
-
-# 3. Build frozen version
-./build_interfaces.sh <module> --version v1
-
-# 4. Commit frozen version
-git add stable/<module>/v1/
-git commit -m "Freeze <module> v1"
-```
-
-### Build All Modules
-```bash
-./build_interfaces.sh all
-```
-
-### Debug Build
-```bash
-CC="gcc -g -O0" CXX="g++ -g -O0" ./build_interfaces.sh <module>
-```
-
----
-
-## Output Directory Structure
-
-After build, everything needed for deployment is in `out/`:
-
-```
-out/
-├── include/    # All header files (.h)
-└── lib/        # All shared libraries (.so)
-```
-
-**Deploy to target:**
-```bash
-# Copy to target device
-scp -r out/* root@target:/usr/local/
-```
-
----
-
-## Source Directory Structure
-
-```
-<module>/current/              # Working source files (edit here)
-stable/
-  <module>/current/            # Copied AIDL sources
-  <module>/v1/                 # Frozen version 1
-  generated/<module>/current/  # Generated C++ code
-  generated/<module>/v1/       # Generated code (frozen)
-build/
-  current/                     # CMake build artifacts
-out/
-  include/                     # Headers for deployment
-  lib/                         # Libraries for deployment
-```
-
----
-
-## Help Text
-
-All scripts support `--help`:
-```bash
-./build_binder.sh --help
-./build_interfaces.sh --help
-./freeze_interface.sh --help
-```
-
----
-
-## Tips
-
-- Use `CC` and `CXX` environment variables to control compiler and flags
-- The `out/` directory contains everything needed for target deployment
-- **Only freeze ONE interface at a time** - freezing creates permanent API versions
-- Always build and test thoroughly before freezing
-- Commit frozen versions immediately after creation
-- Use `--version` flag to build and test frozen versions before committing
-
+`skills/halif/SKILL.md` teaches an agent these commands and the rules for changing
+an interface. Copy or link the `skills/halif` folder into your agent's skills
+folder, for example `~/.claude/skills/` or `~/.copilot/skills/`.
