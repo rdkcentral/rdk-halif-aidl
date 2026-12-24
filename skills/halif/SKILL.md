@@ -1,6 +1,6 @@
 ---
 name: halif
-description: Use when working in rdk-halif-aidl - changing an interface, adding a component, or building or validating AIDL.
+description: Use when working in rdk-halif-aidl or on a HAL service that implements its interfaces - changing an interface, adding a component, building or validating AIDL, or upgrading a service to a later interface version.
 ---
 
 # Working with the RDK HAL AIDL interfaces
@@ -65,6 +65,15 @@ Copy the shape of an existing component. The document template is `docs/standard
 1. Copy the layout of a similar component: `metadata.yaml`, and in `current/` the AIDL, `docs/`, `mkdocs.yml`, `interface.yaml` and `hfp-<component>.yaml`. Don't add a `CMakeLists.txt`.
 2. Add it to `versions_current.yaml`, to `ALL_DIRS` in `scripts/format_aidl.sh` and to the navigation in `mkdocs.yml`.
 3. Continue from step 4 of [change-an-interface](#change-an-interface), with the label `New Interface`.
+
+## Upgrade a HAL service to a later version
+
+```bash
+xts halif interface upgrade <component>                 # list the released versions
+xts halif interface upgrade <component> <old> <new>
+```
+
+This writes `interface-changes.txt`, `contract.diff` and `prompt.md` to `out/upgrade/`. Follow `prompt.md`: list every change against the code and agree it before editing anything. The compiler does not find new parcelable fields, new listener methods, new enum values or behaviour described only in comments.
 
 ## Binder
 

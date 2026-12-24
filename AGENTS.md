@@ -26,7 +26,7 @@ This codebase defines **RDK Hardware Abstraction Layer interfaces using Android 
 
 ## Quick Reference Commands
 
-`skills/halif/SKILL.md` says how to change an interface, add a component and build; read it before doing any of these. Every script has an `xts halif` command that runs it, listed in `COMMANDS.md`; either way is fine.
+`skills/halif/SKILL.md` says how to change an interface, add a component, upgrade a HAL service and build; read it before doing any of these. Every script has an `xts halif` command that runs it, listed in `COMMANDS.md`; either way is fine.
 
 ```bash
 # First-time setup (development only)
@@ -509,6 +509,7 @@ if (halcompat::atLeast(bootService, 0, 3, 0)) {  // release 0.3.0.0 added it
 
 - **Versioning Guide**: [docs/standards/versioning-guide.md](docs/standards/versioning-guide.md) - Complete versioning strategy and workflow
 - **Client Patterns**: [docs/standards/client-patterns.md](docs/standards/client-patterns.md) - Version discovery and graceful degradation patterns
+- **Upgrading a HAL Implementation**: [docs/standards/upgrading_an_implementation.md](docs/standards/upgrading_an_implementation.md) - Moving a HAL service to a later version
 - **Examples**: [examples/aidl_versioning/](examples/aidl_versioning/) - Working multi-version examples
 
 ### Testing Versioning
@@ -540,6 +541,10 @@ if (halcompat::atLeast(bootService, 0, 3, 0)) {  // release 0.3.0.0 added it
 4. Update `interface.yaml`: the module name, its `srcs` path and any `imports`. Do not add a `CMakeLists.txt`
 5. Add it to `versions_current.yaml`, to `ALL_DIRS` in `scripts/format_aidl.sh` and to `mkdocs.yml`
 6. Build: `./build_interfaces.sh {module}`
+
+### Upgrade a HAL service to a later interface version
+1. Run `./scripts/upgrade_diff.sh {module} {old-version} {new-version}`
+2. Follow the `prompt.md` it writes: list every change against the code and agree it before editing
 
 ### Prepare for production release
 1. Ensure interface is stable and tested

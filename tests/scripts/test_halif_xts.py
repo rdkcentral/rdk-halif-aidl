@@ -7,7 +7,8 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[2]
-DOCUMENTS = ("skills/halif/SKILL.md", "COMMANDS.md", "AGENTS.md", "README.md")
+DOCUMENTS = ("skills/halif/SKILL.md", "COMMANDS.md", "AGENTS.md", "README.md",
+             "docs/standards/upgrading_an_implementation.md")
 # The central stable/ tree and the script that filled it. README.md lists the
 # script as legacy.
 RETIRED = ("git add stable/", "stable/generated", "stable/aidl", "./freeze_interface.sh")

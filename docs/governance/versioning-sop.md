@@ -406,6 +406,12 @@ Releases are **not** cut on every PR merge. Multiple changes batch into one
 coherent release narrative. See the [0.20.0](../releases/0.20.0.md) and
 [0.15.0](../releases/0.15.0.md) release notes for the pattern.
 
+#### Upgrading an Implementation Between Versions
+
+Every released `<component>/<version>/` directory stays in the repository, so an
+implementer compares the version they implement with the version they are moving
+to. See [Upgrading a HAL Implementation](../standards/upgrading_an_implementation.md).
+
 ### Post-Baseline: AIDL Stable Versioning
 
 Once a component reaches AIDL Baseline and is frozen, it follows **AIDL

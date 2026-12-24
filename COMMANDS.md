@@ -96,6 +96,7 @@ C++. Release managers follow the
 | `./scripts/validate_aidl.sh` | Check AIDL you have changed, in seconds | `./scripts/validate_aidl.sh bootreason` | `xts halif interface validate` |
 | `./scripts/format_aidl.sh` | Format AIDL files | `./scripts/format_aidl.sh bootreason` | `xts halif interface format` |
 | `./build_interfaces.sh test` | Test the scripts | `./build_interfaces.sh test` | `xts halif test scripts` |
+| `./scripts/upgrade_diff.sh` | Show what changed between two released versions | `./scripts/upgrade_diff.sh audiomixer 0.3.0.0 0.4.1.0` | `xts halif interface upgrade` |
 | `./tests/test.sh` | Test the build system | `./tests/test.sh --list` | `xts halif test system` |
 | `./docs/build_docs.sh build` | Build the documentation site | | `xts halif docs build` |
 | `./docs/build_docs.sh serve` | Serve the documentation on this machine | | `xts halif docs serve` |
@@ -133,6 +134,17 @@ vim bootreason/current/com/rdk/hal/bootreason/IBootReason.aidl
 
 Commit the AIDL, documentation and feature profile. The generated C++ in
 `current/` is ignored by git.
+
+### Upgrade a HAL Service to a Later Version
+```bash
+# 1. List the released versions
+./scripts/upgrade_diff.sh audiomixer
+
+# 2. Compare the version you implement with the one you are moving to
+./scripts/upgrade_diff.sh audiomixer 0.3.0.0 0.4.1.0
+```
+
+See [Upgrading a HAL Implementation](docs/standards/upgrading_an_implementation.md).
 
 ### Create Stable Release
 ```bash
@@ -175,8 +187,9 @@ out/
 │   └── lib/
 │       ├── binder/             # Binder runtime libraries (.so)
 │       └── rdk-halif-aidl/     # HAL interface libraries (.so)
-└── build/
-    └── include/                # Header files (.h), for building only
+├── build/
+│   └── include/                # Header files (.h), for building only
+└── upgrade/                    # Version comparisons
 ```
 
 **Deploy to target:**
