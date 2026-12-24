@@ -880,6 +880,7 @@ case "${1:-}" in
         ;;
     plan)
         # `plan` is now a synonym for the bare-script table view.
+        shift
         ;;
     clean|reset)
         plan_clean
@@ -2049,6 +2050,13 @@ gh_cache_append() {
 
 gh_cache_load
 
+# True for the subject of a merge that brings a release back into develop:
+# "Merge tag '0.21.0' into develop", "Merge branch 'release/0.22.0' into
+# develop" or "Merge branch 'main' into develop".
+is_release_back_merge() {
+    [[ "$1" =~ ^Merge\ (tag\ |branch\ \'(main|release/)) ]]
+}
+
 get_pr_for_commit() {
     local sha="$1"
     local subject="$2"
@@ -2229,11 +2237,9 @@ for sha in "${FP_COMMITS[@]}"; do
     parent="$(git rev-parse "${sha}^1" 2>/dev/null || true)"
     [[ -n "${parent}" ]] || continue
 
-    # Skip merge commits (#715): in the squash-merge workflow every
-    # reviewable change is a non-merge commit; merges on develop are
-    # release back-merges (e.g. "Merge tag '0.21.0' into develop") whose
-    # thousand-file diffs would classify every component default-minor.
-    if git rev-parse -q --verify "${sha}^2" >/dev/null 2>&1; then
+    # Skip release back-merges (#715): their thousand-file diffs would
+    # classify every component default-minor. PR merges are analysed.
+    if is_release_back_merge "${subject}"; then
         continue
     fi
 
