@@ -79,7 +79,7 @@ ensure_docs_venv() {
 # docs/standards/build_integration.md). clean/help do no toolchain work, so
 # they stay usable in any environment.
 case "${1:-}" in
-    clean|cleanstable|cleanall|--help|-h|"") ;;
+    clean|cleanstable|cleanall|test|test-all|--help|-h|"") ;;
     *) source "$SCRIPT_DIR/dev_env_guard.sh"; halif_guard_dev_host_env || exit 1
        halif_host_compat_flags
        ensure_docs_venv || exit 1 ;;
@@ -195,7 +195,7 @@ preflight_check_interfaces() {
 # Run pre-flight unless the user asked for a clean/sdk command — those
 # must work in any environment state.
 case "${1:-}" in
-    clean|cleanstable|cleanall|sdk|sdk-only|--help|-h|"") : ;;  # skip preflight
+    clean|cleanstable|cleanall|sdk|sdk-only|test|test-all|--help|-h|"") : ;;  # skip preflight
     *) preflight_check_interfaces ;;
 esac
 
@@ -254,6 +254,12 @@ case "${1:-}" in
         exec python3 -m unittest discover -s tests/scripts "$@"
         ;;
     test-validation)
+        # These tests skip themselves without the compiler, which would look
+        # like a pass.
+        if [[ ! -x "${SCRIPT_DIR}/build-tools/linux_binder_idl/out/host/bin/aidl" ]]; then
+            echo "❌ The AIDL compiler is not built. Run ./scripts/setup.sh" >&2
+            exit 1
+        fi
         shift
         exec python3 -m unittest discover -s tests/scripts -p 'test_aidl_compat.py' "$@"
         ;;
