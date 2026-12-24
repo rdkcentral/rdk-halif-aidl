@@ -256,7 +256,7 @@ case "${1:-}" in
     test-validation)
         # These tests skip themselves without the compiler, which would look
         # like a pass.
-        if [[ ! -x "${SCRIPT_DIR}/build-tools/linux_binder_idl/out/host/bin/aidl" ]]; then
+        if [[ ! -x "${AIDL:-${SCRIPT_DIR}/build-tools/linux_binder_idl/out/host/bin/aidl}" ]]; then
             echo "❌ The AIDL compiler is not built. Run ./scripts/setup.sh" >&2
             exit 1
         fi
